@@ -1,0 +1,1331 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#05091b">
+<title>めのまもり</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap');
+
+:root {
+  --bg:#05091b;
+  --panel:#101832;
+  --blue:#60bfff;
+  --purple:#9570ff;
+  --pink:#d9a5ff;
+  --text:#f3f3ff;
+  --sub:#b0b8e5;
+  --green:#63dfcf;
+}
+
+* {box-sizing:border-box}
+
+body {
+  margin:0;
+  min-height:100vh;
+  background:
+    radial-gradient(ellipse at 50% 0%,#202c68 0%,transparent 48%),
+    linear-gradient(180deg,#080d25,#030615 85%);
+  color:var(--text);
+  font-family:'M PLUS Rounded 1c',sans-serif;
+}
+
+button,input {font-family:inherit}
+button {cursor:pointer;color:inherit}
+
+.app {
+  width:100%;
+  max-width:650px;
+  margin:auto;
+  padding:20px 16px 110px;
+}
+
+header {
+  text-align:center;
+  padding:22px 0 18px;
+}
+
+.logo {
+  font-size:38px;
+  font-weight:800;
+  letter-spacing:5px;
+  text-shadow:0 0 22px #8276ff;
+}
+
+.subtitle {
+  color:var(--sub);
+  font-size:13px;
+  letter-spacing:2px;
+  margin-top:5px;
+}
+
+.today {
+  background:linear-gradient(120deg,#19264e,#151a3c);
+  border:1px solid #343e75;
+  border-radius:30px;
+  padding:14px 18px;
+  margin:8px 0 22px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  font-size:14px;
+}
+
+.today strong {color:#ffe69a}
+
+.card {
+  background:linear-gradient(145deg,#111a36,#080e24);
+  border:1px solid #39477f;
+  border-radius:25px;
+  padding:23px 19px;
+  margin-bottom:19px;
+  box-shadow:0 8px 30px #0006,inset 0 0 25px #657dff0a;
+}
+
+.card-title {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin-bottom:8px;
+}
+
+.circle-icon {
+  width:52px;
+  height:52px;
+  flex-shrink:0;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  font-size:27px;
+  background:linear-gradient(135deg,#536aff,#8b4fff);
+  box-shadow:0 0 22px #755aff55;
+}
+
+.card-title h2 {font-size:20px;margin:0}
+.card-title p {color:var(--sub);font-size:12px;margin:4px 0 0}
+
+.timer-area {text-align:center;padding:22px 0 10px}
+
+.timer-ring {
+  width:220px;
+  height:220px;
+  margin:auto;
+  position:relative;
+}
+
+.timer-ring svg {
+  width:100%;
+  height:100%;
+  transform:rotate(-90deg);
+}
+
+.ring-bg {
+  fill:none;
+  stroke:#252e57;
+  stroke-width:9;
+}
+
+.ring-progress {
+  fill:none;
+  stroke:url(#gradient);
+  stroke-width:9;
+  stroke-linecap:round;
+  stroke-dasharray:565.49;
+  stroke-dashoffset:0;
+  transition:stroke-dashoffset .3s linear;
+}
+
+.timer-number {
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+}
+
+.timer-number strong {
+  font-size:65px;
+  line-height:1;
+  font-weight:500;
+}
+
+.timer-number span {
+  font-size:16px;
+  color:var(--sub);
+  margin-top:8px;
+}
+
+.timer-status {
+  color:var(--pink);
+  margin:15px 0;
+  font-size:15px;
+}
+
+.button-row {
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:15px;
+}
+
+.btn {
+  border:1px solid #6475c0;
+  border-radius:30px;
+  padding:12px 23px;
+  background:linear-gradient(120deg,#283a78,#49317c);
+  font-size:14px;
+  font-weight:700;
+  min-width:105px;
+  transition:.2s;
+}
+
+.btn:active {transform:scale(.96)}
+
+.btn.primary {
+  background:linear-gradient(110deg,#287ecb,#7550d9);
+  border:none;
+}
+
+.btn.green {
+  background:linear-gradient(110deg,#178e9c,#537bd6);
+  border:none;
+}
+
+.btn.secondary {
+  background:#171f3b;
+  border-color:#414c7b;
+}
+
+.small-note {
+  color:#8995c4;
+  font-size:11px;
+  text-align:center;
+  margin-top:14px;
+  line-height:1.7;
+}
+
+/* リラックス */
+
+.relax-steps {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  margin:22px 0;
+}
+
+.step {
+  text-align:center;
+  padding:13px 5px;
+  background:#171f3d;
+  border:1px solid #394675;
+  border-radius:18px;
+  font-size:12px;
+  color:var(--sub);
+}
+
+.step-icon {font-size:32px;margin-bottom:8px}
+
+.step.active {
+  border-color:var(--blue);
+  background:#202d5a;
+  box-shadow:0 0 15px #438cff33;
+  color:white;
+}
+
+.relax-screen {
+  display:none;
+  text-align:center;
+  padding:15px 5px;
+}
+
+.relax-screen.show {display:block}
+
+.relax-visual {
+  font-size:65px;
+  margin:20px 0;
+  filter:drop-shadow(0 0 15px #7777ff);
+}
+
+.relax-instruction {
+  font-size:19px;
+  font-weight:700;
+  min-height:32px;
+}
+
+.relax-count {
+  font-size:45px;
+  color:var(--blue);
+  margin:12px;
+}
+
+.relax-description {
+  color:var(--sub);
+  font-size:12px;
+  line-height:1.8;
+  min-height:42px;
+}
+
+.relax-progress {
+  height:5px;
+  background:#29345c;
+  border-radius:10px;
+  overflow:hidden;
+  margin:20px 0;
+}
+
+.relax-progress div {
+  height:100%;
+  width:0;
+  background:linear-gradient(90deg,var(--blue),var(--purple));
+  transition:width .2s;
+}
+
+/* 音量設定 */
+
+.sound-setting {
+  background:#171f3d;
+  border:1px solid #343f70;
+  border-radius:18px;
+  padding:16px;
+  margin-top:18px;
+}
+
+.sound-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:14px;
+}
+
+.sound-heading strong {font-size:14px}
+
+.sound-toggle {
+  background:linear-gradient(110deg,#287ecb,#7550d9);
+  border:0;
+  border-radius:20px;
+  padding:8px 15px;
+  font-size:12px;
+  font-weight:700;
+}
+
+.sound-toggle.off {
+  background:#343c59;
+  color:#aab1ce;
+}
+
+.volume-line {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.volume-line input {
+  flex:1;
+  accent-color:#8e75ff;
+  min-width:0;
+}
+
+.volume-value {
+  color:var(--blue);
+  font-size:12px;
+  min-width:38px;
+  text-align:right;
+}
+
+.sound-test {
+  background:#252f58;
+  border:1px solid #46558b;
+  border-radius:20px;
+  padding:8px 15px;
+  font-size:12px;
+  margin-top:12px;
+}
+
+/* 記録 */
+
+.week {
+  display:flex;
+  justify-content:space-around;
+  gap:5px;
+  text-align:center;
+  margin:20px 0 5px;
+}
+
+.day {font-size:11px;color:var(--sub)}
+
+.day-circle {
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  background:#202b50;
+  border:1px solid #4a568d;
+  display:grid;
+  place-items:center;
+  margin:0 auto 6px;
+  font-size:13px;
+}
+
+.day-circle.done {
+  background:linear-gradient(135deg,#397edc,#8154db);
+  border:none;
+  color:white;
+}
+
+.stats {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+  margin-top:18px;
+}
+
+.stat-box {
+  text-align:center;
+  padding:16px 8px;
+  background:#171f3d;
+  border:1px solid #333f70;
+  border-radius:17px;
+}
+
+.stat-box strong {
+  display:block;
+  font-size:27px;
+  color:var(--blue);
+}
+
+.stat-box span {font-size:11px;color:var(--sub)}
+
+.section {display:none}
+.section.active {display:block}
+
+.tip {
+  background:#171f3d;
+  padding:14px;
+  border-radius:16px;
+  margin-top:12px;
+  font-size:13px;
+  line-height:1.8;
+  color:var(--sub);
+}
+
+.tip strong {
+  color:var(--pink);
+  display:block;
+  margin-bottom:4px;
+}
+
+.bottom-nav {
+  position:fixed;
+  z-index:10;
+  bottom:0;
+  left:0;
+  right:0;
+  background:#080d21f5;
+  border-top:1px solid #343e70;
+  display:flex;
+  justify-content:center;
+  padding:10px 0 max(10px,env(safe-area-inset-bottom));
+  backdrop-filter:blur(15px);
+}
+
+.nav-item {
+  flex:1;
+  max-width:150px;
+  text-align:center;
+  background:none;
+  border:none;
+  color:#8e9acb;
+  font-size:11px;
+  padding:5px;
+}
+
+.nav-item span {
+  display:block;
+  font-size:23px;
+  margin-bottom:3px;
+}
+
+.nav-item.active {
+  color:#80bfff;
+  text-shadow:0 0 12px #598dff;
+}
+
+.nav-item.active span {transform:translateY(-2px)}
+.hidden {display:none!important}
+
+@media(max-width:380px) {
+  .logo {font-size:32px}
+  .card {padding:18px 13px}
+  .timer-ring {width:190px;height:190px}
+  .timer-number strong {font-size:55px}
+  .step {font-size:10px}
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<header>
+  <div class="logo">◉ めのまもり</div>
+  <div class="subtitle">〜 目をいたわる、やさしい習慣 〜</div>
+</header>
+
+<div class="today">
+  <span>🌙 今日の目の健康</span>
+  <strong id="todayCount">休憩 0 回</strong>
+</div>
+
+<!-- ホーム -->
+
+<div class="section active" id="home">
+
+  <div class="card">
+    <div class="card-title">
+      <div class="circle-icon">◷</div>
+      <div>
+        <h2>目の休憩タイマー</h2>
+        <p>20分ごとに、20秒 遠くを見る時間です</p>
+      </div>
+    </div>
+
+    <div class="timer-area">
+      <div class="timer-ring">
+        <svg viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="gradient">
+              <stop offset="0%" stop-color="#60c9ff"/>
+              <stop offset="100%" stop-color="#a05bff"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-bg" cx="100" cy="100" r="90"/>
+          <circle class="ring-progress" id="ring" cx="100" cy="100" r="90"/>
+        </svg>
+        <div class="timer-number">
+          <strong id="timer">20:00</strong>
+          <span id="timerUnit">作業時間</span>
+        </div>
+      </div>
+
+      <div class="timer-status" id="timerStatus">
+        目を休ませる準備をしましょう
+      </div>
+
+      <div class="button-row">
+        <button class="btn primary" id="startBtn" onclick="startTimer()">▶ スタート</button>
+        <button class="btn secondary" onclick="pauseTimer()">Ⅱ 一時停止</button>
+        <button class="btn secondary" onclick="resetTimer()">↺ リセット</button>
+      </div>
+
+      <div class="small-note">
+        作業時間が終わると20秒の休憩が始まります。<br>
+        タイマーを使う間は、この画面を開いておいてね。
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <div class="circle-icon">👁</div>
+      <div>
+        <h2>ピント調節のリラックス</h2>
+        <p>遠くを見る・まばたき・目を休ませる</p>
+      </div>
+    </div>
+
+    <div class="relax-steps">
+      <div class="step">
+        <div class="step-icon">🏞️</div>
+        遠くを見る<br>（20秒）
+      </div>
+      <div class="step">
+        <div class="step-icon">👁</div>
+        ゆっくり<br>まばたき（15秒）
+      </div>
+      <div class="step">
+        <div class="step-icon">😌</div>
+        目を閉じる<br>（10秒）
+      </div>
+    </div>
+
+    <div class="button-row">
+      <button class="btn green"
+        onclick="showSection('relax');startRelax()">
+        ▶ リラックスを始める
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <div class="circle-icon">▥</div>
+      <div>
+        <h2>今週の記録</h2>
+        <p>休憩できた日をチェック</p>
+      </div>
+    </div>
+    <div class="week" id="week"></div>
+    <div class="button-row">
+      <button class="btn secondary" onclick="showSection('records')">
+        詳しく見る →
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- リラックス -->
+
+<div class="section" id="relax">
+
+  <div class="card">
+    <h2 style="text-align:center">🌙 目のリラックスタイム</h2>
+    <p class="small-note">無理をせず、心地よい範囲で行いましょう。</p>
+
+    <div id="relaxIntro">
+      <div class="relax-steps">
+        <div class="step">
+          <div class="step-icon">🏞️</div>
+          遠くを見る
+        </div>
+        <div class="step">
+          <div class="step-icon">👁</div>
+          まばたき
+        </div>
+        <div class="step">
+          <div class="step-icon">😌</div>
+          目を閉じる
+        </div>
+      </div>
+
+      <div class="button-row">
+        <button class="btn green" onclick="startRelax()">
+          ▶ 開始する
+        </button>
+      </div>
+    </div>
+
+    <div class="relax-screen" id="relaxScreen">
+      <div class="relax-visual" id="relaxVisual">🏞️</div>
+      <div class="relax-instruction" id="relaxInstruction">遠くを見ましょう</div>
+      <div class="relax-count" id="relaxCount">20</div>
+      <div class="relax-description" id="relaxDescription">
+        窓の外など、できるだけ遠くの景色を眺めましょう。
+      </div>
+      <div class="relax-progress">
+        <div id="relaxBar"></div>
+      </div>
+      <button class="btn secondary" onclick="stopRelax()">中止する</button>
+    </div>
+
+    <!-- 音の設定 -->
+
+    <div class="sound-setting">
+      <div class="sound-heading">
+        <strong>🔔 お知らせ音の設定</strong>
+        <button class="sound-toggle" id="soundToggle" onclick="toggleSound()">
+          ♪ 音あり
+        </button>
+      </div>
+
+      <div class="volume-line">
+        <span>🔈</span>
+        <input type="range" id="volumeSlider"
+          min="0" max="100" value="45"
+          oninput="changeVolume(this.value)">
+        <span>🔊</span>
+        <span class="volume-value" id="volumeValue">45%</span>
+      </div>
+
+      <div style="text-align:center">
+        <button class="sound-test" onclick="testSound()">
+          ♪ 音を試聴する
+        </button>
+      </div>
+
+      <p class="small-note">
+        音は端末の音量設定にも左右されます。<br>
+        最初にボタンを押すと音が有効になります。
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<!-- 記録 -->
+
+<div class="section" id="records">
+  <div class="card">
+    <h2>📊 休憩の記録</h2>
+    <p class="small-note">毎日の休憩習慣を振り返りましょう。</p>
+
+    <div class="stats">
+      <div class="stat-box">
+        <strong id="totalCount">0</strong>
+        <span>累計休憩回数</span>
+      </div>
+      <div class="stat-box">
+        <strong id="todayStat">0</strong>
+        <span>今日の休憩回数</span>
+      </div>
+    </div>
+
+    <h3 style="font-size:15px;margin-top:25px">今週の記録</h3>
+    <div class="week" id="week2"></div>
+  </div>
+</div>
+
+<!-- ヒント -->
+
+<div class="section" id="tips">
+  <div class="card">
+    <h2>💡 目をいたわるヒント</h2>
+
+    <div class="tip">
+      <strong>🏞️ 1. ときどき遠くを見る</strong>
+      近くの画面を見続けず、窓の外や遠くの景色に視線を移してみましょう。
+    </div>
+
+    <div class="tip">
+      <strong>👁 2. まばたきを忘れずに</strong>
+      画面に集中していると、まばたきが減ることがあります。意識してゆっくりまばたきしましょう。
+    </div>
+
+    <div class="tip">
+      <strong>💧 3. 目の乾燥に気をつける</strong>
+      目が乾くと感じたら、画面から離れて休憩しましょう。
+    </div>
+
+    <div class="tip">
+      <strong>🌳 4. 屋外で過ごす時間も大切</strong>
+      特に子どもの近視予防では、日中に屋外で過ごす習慣が役立ちます。
+    </div>
+
+    <div class="tip">
+      <strong>⚠️ 5. 視力の変化は眼科で確認</strong>
+      このアプリは視力を回復させたり、近視・乱視・老眼を治療するものではありません。見えにくさや痛みが続く場合は眼科で相談してください。
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- ナビゲーション -->
+
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="showSection('home',this)">
+    <span>⌂</span>ホーム
+  </button>
+  <button class="nav-item" onclick="showSection('records',this)">
+    <span>▥</span>記録
+  </button>
+  <button class="nav-item" onclick="showSection('tips',this)">
+    <span>♧</span>ヒント
+  </button>
+  <button class="nav-item" onclick="showSection('relax',this)">
+    <span>♡</span>リラックス
+  </button>
+</nav>
+
+<script>
+
+/* ==========================
+   音の設定
+========================== */
+
+const SOUND_KEY = 'menomamori_sound_v1';
+
+let soundSettings = {
+  enabled:true,
+  volume:45
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem(SOUND_KEY));
+  if(saved) {
+    soundSettings = {...soundSettings,...saved};
+  }
+} catch(e) {}
+
+let audioContext = null;
+
+function saveSoundSettings() {
+  localStorage.setItem(SOUND_KEY,JSON.stringify(soundSettings));
+}
+
+function updateSoundUI() {
+  document.getElementById('soundToggle').textContent =
+    soundSettings.enabled ? '♪ 音あり' : '🔇 消音';
+
+  document.getElementById('soundToggle').classList.toggle(
+    'off',!soundSettings.enabled
+  );
+
+  document.getElementById('volumeSlider').value =
+    soundSettings.volume;
+
+  document.getElementById('volumeValue').textContent =
+    soundSettings.volume + '%';
+}
+
+// 音声エンジンを準備
+async function unlockAudio() {
+  try {
+    const AudioClass =
+      window.AudioContext || window.webkitAudioContext;
+
+    if(!AudioClass) return false;
+
+    if(!audioContext) {
+      audioContext = new AudioClass();
+    }
+
+    if(audioContext.state === 'suspended') {
+      await audioContext.resume();
+    }
+
+    return audioContext.state === 'running';
+  } catch(e) {
+    return false;
+  }
+}
+
+// 柔らかい電子音を生成
+function playTone(frequency,duration,delay=0,type='sine',volume=1) {
+  if(!soundSettings.enabled || !audioContext ||
+     audioContext.state !== 'running') return;
+
+  const now = audioContext.currentTime + delay;
+
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency,now);
+
+  const maxVolume =
+    (soundSettings.volume / 100) * 0.12 * volume;
+
+  gain.gain.setValueAtTime(0,now);
+  gain.gain.linearRampToValueAtTime(
+    maxVolume,now + 0.06
+  );
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,now + duration
+  );
+
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+
+  oscillator.start(now);
+  oscillator.stop(now + duration + 0.05);
+}
+
+// ステップ開始音
+function soundStep() {
+  playTone(660,0.45);
+  playTone(880,0.55,0.12);
+}
+
+// 作業終了音
+function soundBreakStart() {
+  playTone(523,0.7);
+  playTone(784,0.8,0.18);
+}
+
+// 休憩完了音
+function soundBreakEnd() {
+  playTone(784,0.5);
+  playTone(988,0.5,0.15);
+}
+
+// 全工程完了のチャイム
+function soundComplete() {
+  playTone(523,0.8,0);
+  playTone(659,0.8,0.18);
+  playTone(784,0.9,0.36);
+  playTone(1047,1.2,0.58);
+}
+
+async function toggleSound() {
+  soundSettings.enabled = !soundSettings.enabled;
+
+  if(soundSettings.enabled) {
+    await unlockAudio();
+    soundStep();
+  }
+
+  saveSoundSettings();
+  updateSoundUI();
+}
+
+function changeVolume(value) {
+  soundSettings.volume = Number(value);
+  saveSoundSettings();
+  updateSoundUI();
+}
+
+async function testSound() {
+  if(!soundSettings.enabled) {
+    soundSettings.enabled = true;
+    saveSoundSettings();
+    updateSoundUI();
+  }
+
+  const ready = await unlockAudio();
+
+  if(ready) soundComplete();
+}
+
+updateSoundUI();
+
+
+/* ==========================
+   基本設定
+========================== */
+
+const WORK_SECONDS = 20 * 60;
+const REST_SECONDS = 20;
+
+let phase = 'work';
+let remaining = WORK_SECONDS;
+let timerInterval = null;
+let deadline = null;
+let running = false;
+
+const STORAGE_KEY = 'menomamori_records_v1';
+
+function todayKey() {
+  const d = new Date();
+  return [
+    d.getFullYear(),
+    String(d.getMonth()+1).padStart(2,'0'),
+    String(d.getDate()).padStart(2,'0')
+  ].join('-');
+}
+
+function loadRecords() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch(e) {
+    return {};
+  }
+}
+
+let records = loadRecords();
+
+function saveRecords() {
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(records));
+}
+
+function recordRest() {
+  const key = todayKey();
+  records[key] = (records[key] || 0) + 1;
+  saveRecords();
+  updateRecords();
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+
+  return String(m).padStart(2,'0') + ':' +
+         String(s).padStart(2,'0');
+}
+
+
+/* ==========================
+   休憩タイマー
+========================== */
+
+function updateTimer() {
+  document.getElementById('timer').textContent =
+    formatTime(remaining);
+
+  document.getElementById('timerUnit').textContent =
+    phase === 'work' ? '作業時間' : '休憩時間';
+
+  document.getElementById('timerStatus').textContent =
+    phase === 'work'
+      ? '目を休ませる準備をしましょう'
+      : '🏞️ 遠くの景色を眺めましょう';
+
+  document.getElementById('startBtn').textContent =
+    running ? '▶ 再開' : '▶ スタート';
+
+  const total =
+    phase === 'work' ? WORK_SECONDS : REST_SECONDS;
+
+  const circumference = 2 * Math.PI * 90;
+
+  document.getElementById('ring').style.strokeDashoffset =
+    circumference * (1 - remaining / total);
+}
+
+async function startTimer() {
+  if(running) return;
+
+  await unlockAudio();
+
+  if('Notification' in window &&
+     Notification.permission === 'default') {
+    try {
+      Notification.requestPermission();
+    } catch(e) {}
+  }
+
+  running = true;
+  deadline = Date.now() + remaining * 1000;
+
+  timerInterval = setInterval(tickTimer,200);
+  updateTimer();
+}
+
+function pauseTimer() {
+  if(!running) return;
+
+  remaining = Math.max(
+    0,
+    Math.ceil((deadline-Date.now())/1000)
+  );
+
+  running = false;
+  clearInterval(timerInterval);
+  timerInterval = null;
+
+  updateTimer();
+}
+
+function resetTimer() {
+  running = false;
+  clearInterval(timerInterval);
+  timerInterval = null;
+
+  phase = 'work';
+  remaining = WORK_SECONDS;
+  deadline = null;
+
+  updateTimer();
+}
+
+function tickTimer() {
+  remaining = Math.max(
+    0,
+    Math.ceil((deadline-Date.now())/1000)
+  );
+
+  updateTimer();
+
+  if(remaining <= 0) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    running = false;
+
+    if(phase === 'work') {
+      beginRest();
+    } else {
+      finishRest();
+    }
+  }
+}
+
+function beginRest() {
+  phase = 'rest';
+  remaining = REST_SECONDS;
+
+  updateTimer();
+  soundBreakStart();
+
+  notifyUser(
+    '目の休憩時間です',
+    '20秒間、遠くの景色を眺めましょう。'
+  );
+
+  startTimer();
+}
+
+function finishRest() {
+  phase = 'work';
+  remaining = WORK_SECONDS;
+
+  recordRest();
+  updateTimer();
+  soundBreakEnd();
+
+  notifyUser(
+    '休憩完了！',
+    'おつかれさま。目を休ませる時間をとれました。'
+  );
+}
+
+
+/* ==========================
+   通知
+========================== */
+
+function notifyUser(title,body) {
+  if('Notification' in window &&
+     Notification.permission === 'granted') {
+    try {
+      new Notification(title,{body:body});
+    } catch(e) {}
+  }
+}
+
+
+/* ==========================
+   リラックスガイド
+========================== */
+
+const relaxSteps = [
+  {
+    icon:'🏞️',
+    title:'遠くの景色を見ましょう',
+    description:'窓の外など、できるだけ遠くの景色を眺めます。',
+    seconds:20
+  },
+  {
+    icon:'👁',
+    title:'ゆっくりまばたき',
+    description:'優しくまぶたを閉じて、ゆっくり開きましょう。',
+    seconds:15
+  },
+  {
+    icon:'😌',
+    title:'目を閉じて休憩',
+    description:'力を入れず、まぶたをそっと閉じて休みます。',
+    seconds:10
+  }
+];
+
+let relaxIndex = 0;
+let relaxRemaining = 0;
+let relaxInterval = null;
+let relaxRunning = false;
+let relaxDeadline = null;
+
+async function startRelax() {
+  stopRelax();
+
+  // ボタン操作中に音声を有効化
+  await unlockAudio();
+
+  document.getElementById('relaxIntro').classList.add('hidden');
+  document.getElementById('relaxScreen').classList.add('show');
+
+  relaxIndex = 0;
+  showRelaxStep();
+}
+
+function showRelaxStep() {
+  const step = relaxSteps[relaxIndex];
+
+  relaxRemaining = step.seconds;
+  relaxRunning = true;
+  relaxDeadline = Date.now() + step.seconds * 1000;
+
+  document.getElementById('relaxVisual').textContent =
+    step.icon;
+
+  document.getElementById('relaxInstruction').textContent =
+    step.title;
+
+  document.getElementById('relaxDescription').textContent =
+    step.description;
+
+  // 各ステップの開始を音でお知らせ
+  soundStep();
+
+  updateRelax();
+
+  clearInterval(relaxInterval);
+  relaxInterval = setInterval(tickRelax,200);
+}
+
+function updateRelax() {
+  const step = relaxSteps[relaxIndex];
+
+  document.getElementById('relaxCount').textContent =
+    relaxRemaining + '秒';
+
+  const progress =
+    (step.seconds-relaxRemaining)/step.seconds*100;
+
+  document.getElementById('relaxBar').style.width =
+    progress + '%';
+}
+
+function tickRelax() {
+  relaxRemaining = Math.max(
+    0,
+    Math.ceil((relaxDeadline-Date.now())/1000)
+  );
+
+  updateRelax();
+
+  if(relaxRemaining <= 0) {
+    clearInterval(relaxInterval);
+
+    relaxIndex++;
+
+    if(relaxIndex >= relaxSteps.length) {
+      finishRelax();
+    } else {
+      showRelaxStep();
+    }
+  }
+}
+
+function finishRelax() {
+  clearInterval(relaxInterval);
+  relaxRunning = false;
+
+  document.getElementById('relaxVisual').textContent = '✨';
+
+  document.getElementById('relaxInstruction').textContent =
+    'リラックス完了！';
+
+  document.getElementById('relaxCount').textContent =
+    'おつかれさま';
+
+  document.getElementById('relaxDescription').textContent =
+    '今日も目をいたわる時間を作れましたね。';
+
+  document.getElementById('relaxBar').style.width = '100%';
+
+  soundComplete();
+
+  setTimeout(() => {
+    document.getElementById('relaxScreen').classList.remove('show');
+    document.getElementById('relaxIntro').classList.remove('hidden');
+  },3000);
+}
+
+function stopRelax() {
+  clearInterval(relaxInterval);
+  relaxInterval = null;
+  relaxRunning = false;
+
+  document.getElementById('relaxScreen').classList.remove('show');
+  document.getElementById('relaxIntro').classList.remove('hidden');
+}
+
+
+/* ==========================
+   画面切り替え
+========================== */
+
+function showSection(name,button) {
+  document.querySelectorAll('.section').forEach(el => {
+    el.classList.remove('active');
+  });
+
+  document.getElementById(name).classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.remove('active');
+  });
+
+  if(button) {
+    button.classList.add('active');
+  } else {
+    const nav = document.querySelector(
+      '.nav-item[onclick*="' + name + '"]'
+    );
+
+    if(nav) nav.classList.add('active');
+  }
+
+  updateRecords();
+}
+
+
+/* ==========================
+   記録表示
+========================== */
+
+function getLastSevenDays() {
+  const result = [];
+  const today = new Date();
+
+  for(let i=6;i>=0;i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate()-i);
+
+    const key = [
+      d.getFullYear(),
+      String(d.getMonth()+1).padStart(2,'0'),
+      String(d.getDate()).padStart(2,'0')
+    ].join('-');
+
+    result.push({
+      key,
+      day:['日','月','火','水','木','金','土'][d.getDay()],
+      count:records[key] || 0
+    });
+  }
+
+  return result;
+}
+
+function renderWeek(elementId) {
+  const container = document.getElementById(elementId);
+  const days = getLastSevenDays();
+
+  container.innerHTML = '';
+
+  days.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'day';
+
+    const circle = document.createElement('div');
+    circle.className =
+      'day-circle' + (item.count>0?' done':'');
+
+    circle.textContent = item.count>0?'✓':'○';
+
+    const label = document.createElement('div');
+    label.textContent = item.day;
+
+    div.appendChild(circle);
+    div.appendChild(label);
+    container.appendChild(div);
+  });
+}
+
+function updateRecords() {
+  const today = records[todayKey()] || 0;
+
+  const total = Object.values(records).reduce(
+    (sum,value) => sum+(Number(value)||0),0
+  );
+
+  document.getElementById('todayCount').textContent =
+    '休憩 ' + today + ' 回';
+
+  document.getElementById('todayStat').textContent = today;
+  document.getElementById('totalCount').textContent = total;
+
+  renderWeek('week');
+  renderWeek('week2');
+}
+
+
+/* ==========================
+   初期表示
+========================== */
+
+updateTimer();
+updateRecords();
+
+</script>
+
+</body>
+</html>
