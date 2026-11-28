@@ -79,7 +79,7 @@ select{color-scheme:dark}
 .preview-body{font-size:12px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;color:#e5dfd6;min-height:150px}
 .field{margin-bottom:14px}.field label{display:block;color:#bcb5aa;font-size:11px;margin-bottom:7px}
 .field input,.field select{height:43px}.field textarea{min-height:75px;resize:vertical;line-height:1.6}
-.editor-text{min-height:360px;resize:vertical;line-height:1.9;font-size:14px;tab-size:2}
+.editor-text{min-height:1080px;resize:vertical;line-height:1.9;font-size:14px;tab-size:2}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .photo-row{display:flex;gap:12px;align-items:center}
 .photo-thumb{width:72px;height:72px;border-radius:9px;background:#292a2e;object-fit:cover;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px;flex:none;overflow:hidden}
@@ -99,7 +99,7 @@ select{color-scheme:dark}
  .card-image{height:118px}.card-body{padding:11px}.card-title{font-size:17px}.card-note{font-size:10px}
  .editor-layout{grid-template-columns:1fr}.preview-panel{order:2}.form-panel{order:1}
  .phone-stage{max-width:100%}.phone-screen{min-height:420px}
- .editor-text{min-height:280px}.detail-hero{height:230px}
+ .editor-text{min-height:840px}.detail-hero{height:230px}
  .recipe-content{padding:18px;font-size:14px}
  .mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#17181cf2;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));justify-content:space-around;z-index:10}
  .mobile-nav button{background:none;border:0;color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -196,7 +196,7 @@ select{color-scheme:dark}
       </div>
       <div class="field">
         <label for="recipeBody">レシピ本文（材料・作り方を自由に記述）</label>
-        <textarea id="recipeBody" class="editor-text" placeholder="・醤油　30g&#10;・酢　15g&#10;・ごま油　15g&#10;&#10;ボウルに入れてよく混ぜる&#10;&#10;・ほうれん草　1束&#10;ボウルに入れて和える"></textarea>
+        <textarea id="recipeBody" class="editor-text" placeholder="・醤油 30g&#10;・酢 15g&#10;・ごま油 15g&#10;&#10;ボウルに入れてよく混ぜる&#10;&#10;・ほうれん草 1束&#10;ボウルに入れて和える"></textarea>
         <div class="hint">Enterで改行。材料と作り方を分けず、いつもの書き方で自由に入力できます。</div>
       </div>
       <div class="field"><label for="recipeMemo">メモ・コツ（任意）</label><textarea id="recipeMemo" placeholder="次回作るときのメモなど"></textarea></div>
@@ -261,7 +261,7 @@ select{color-scheme:dark}
 // Firebase設定はBase64化して分離しています（難読化であり、秘密情報の保護ではありません）。
 const FIREBASE_CONFIG_B64 = 'eyJhcGlLZXkiOiJBSXphU3lDUGtaeG5NaDc5RDFPeEl4WVpiQmJMTEJpMndseWFhOFkiLCJhdXRoRG9tYWluIjoibWVtby0zMjk3OS5maXJlYmFzZWFwcC5jb20iLCJkYXRhYmFzZVVSTCI6Imh0dHBzOi8vbWVtby0zMjk3OS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20iLCJwcm9qZWN0SWQiOiJtZW1vLTMyOTc5Iiwic3RvcmFnZUJ1Y2tldCI6Im1lbW8tMzI5NzkuZmlyZWJhc2VzdG9yYWdlLmFwcCIsIm1lc3NhZ2luZ1NlbmRlcklkIjoiNzk4NDU3OTAwODU3IiwiYXBwSWQiOiIxOjc5ODQ1NzkwMDg1Nzp3ZWI6OGI1YWMyODEyYWVlOGMzYzg0MDJlOCIsIm1lYXN1cmVtZW50SWQiOiJHLTdaRkpGVFRITlcifQ==';
 const firebaseConfig = JSON.parse(decodeURIComponent(escape(atob(FIREBASE_CONFIG_B64))));
-const CATEGORIES=['肉料理','魚料理','野菜料理','副菜','汁物・スープ','ご飯・麺類','パン','お菓子・デザート','その他'];
+const CATEGORIES=['肉料理','魚料理','野菜料理','副菜','汁物・スープ','ご飯・麺類','パン','お菓子・デザート','鍋','その他'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db, auth, recipes=[], currentId=null, editingId=null, photoData=null, favoriteDraft=false;
@@ -275,7 +275,7 @@ function card(r){const img=r.photo?`<img src="${r.photo}" alt="">`:`<div class="
 function renderList(){let q=$('searchInput').value.trim().toLocaleLowerCase();let arr=recipes.filter(r=>(activeCategory==='すべて'||r.category===activeCategory)&&(!favoritesMode||r.favorite)&&(!q||[r.name,r.body,r.memo,r.category].join(' ').toLocaleLowerCase().includes(q)));const sort=$('sortSelect').value;arr.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'ja'):sort==='created'?(b.created||0)-(a.created||0):(b.updated||0)-(a.updated||0));$('countText').textContent=`${recipes.length} RECIPES IN YOUR COLLECTION`;$('recipeGrid').innerHTML=arr.length?arr.map(card).join(''):`<div class="empty"><strong>${recipes.length?'No recipes found':'A collection begins here.'}</strong>${recipes.length?'検索条件を変えてみてください。':'最初のレシピを登録してみましょう。'}</div>`;}
 function renderDetail(id){const r=recipes.find(x=>x.id===id);if(!r)return;currentId=id;$('detailContent').innerHTML=`<div class="detail-hero">${r.photo?`<img src="${r.photo}" alt="${esc(r.name)}">`:`<div class="no-photo">MY RECIPE</div>`}</div><div class="eyebrow">${esc(r.category||'その他')}</div><h1 class="detail-title">${esc(r.name)}</h1><div class="detail-meta">${r.time?`<span>◷ ${esc(r.time)} MIN</span>`:''}${r.servings?`<span>${esc(r.servings)}</span>`:''}<span>${r.favorite?'★ FAVORITE':'PERSONAL RECIPE'}</span></div><div class="recipe-content">${esc(r.body||'レシピ本文はまだありません。')}</div>${r.memo?`<div class="detail-note"><span class="eyebrow">NOTES</span><br>${esc(r.memo)}</div>`:''}<div class="detail-actions"><button class="btn primary" id="detailEdit">EDIT RECIPE</button><button class="btn" id="detailFavorite">${r.favorite?'★ お気に入り解除':'☆ お気に入り'}</button><button class="btn danger" id="detailDelete">DELETE</button></div>`;showView('detail');$('detailEdit').onclick=()=>openEditor(r);$('detailFavorite').onclick=async()=>{r.favorite=!r.favorite;r.updated=Date.now();await put(r);await refresh();renderDetail(id);};$('detailDelete').onclick=()=>confirmAction('レシピを削除しますか？','この操作は取り消せません。',async()=>{await del(id);await refresh();showView('list');toast('レシピを削除しました');});}
 function setPhotoThumb(){$('photoThumb').innerHTML=photoData?`<img src="${photoData}" alt="">`:'NO PHOTO';}
-function updatePreview(){const name=$('recipeName').value.trim()||'料理名';$('previewTitle').textContent=name;$('previewCategory').textContent=($('recipeCategory').value||'カテゴリー')+' / RECIPE';const info=[];if($('recipeTime').value)info.push($('recipeTime').value+' MIN');if($('recipeServings').value)info.push($('recipeServings').value);$('previewInfo').textContent=info.join('　·　')||'調理時間・人数';$('previewBody').textContent=$('recipeBody').value||'ここにレシピ本文が表示されます。';$('previewCover').innerHTML=photoData?`<img src="${photoData}" alt="">`:'<span>MY RECIPE</span>';setPhotoThumb();}
+function updatePreview(){const name=$('recipeName').value.trim()||'料理名';$('previewTitle').textContent=name;$('previewCategory').textContent=($('recipeCategory').value||'カテゴリー')+' / RECIPE';const info=[];if($('recipeTime').value)info.push($('recipeTime').value+' MIN');if($('recipeServings').value)info.push($('recipeServings').value);$('previewInfo').textContent=info.join(' · ')||'調理時間・人数';$('previewBody').textContent=$('recipeBody').value||'ここにレシピ本文が表示されます。';$('previewCover').innerHTML=photoData?`<img src="${photoData}" alt="">`:'<span>MY RECIPE</span>';setPhotoThumb();}
 function openEditor(r=null){editingId=r?.id||null;photoData=r?.photo||null;favoriteDraft=!!r?.favorite;$('editorHeading').textContent=r?'Edit recipe':'New recipe';$('recipeName').value=r?.name||'';$('recipeCategory').value=r?.category||CATEGORIES[0];$('recipeTime').value=r?.time||'';$('recipeServings').value=r?.servings||'';$('recipeBody').value=r?.body||'';$('recipeMemo').value=r?.memo||'';$('editorFavorite').textContent=favoriteDraft?'★ お気に入り登録済み':'☆ お気に入りに追加';$('photoInput').value='';updatePreview();showView('editor');}
 function resetEditor(){editingId=null;photoData=null;$('recipeName').value='';$('recipeCategory').value=CATEGORIES[0];$('recipeTime').value='';$('recipeServings').value='';$('recipeBody').value='';$('recipeMemo').value='';$('photoInput').value='';favoriteDraft=false;updatePreview();}
 async function save(){const name=$('recipeName').value.trim();if(!name){toast('料理名を入力してください');$('recipeName').focus();return;}const old=recipes.find(r=>r.id===editingId);const now=Date.now();const r={id:editingId||crypto.randomUUID(),name,category:$('recipeCategory').value,time:$('recipeTime').value,servings:$('recipeServings').value,body:$('recipeBody').value,memo:$('recipeMemo').value,photo:photoData,favorite:favoriteDraft,created:old?.created||now,updated:now};try{await put(r);await refresh();renderDetail(r.id);toast('レシピを保存しました');}catch(e){console.error(e);toast('保存に失敗しました。写真サイズや通信状態を確認してください');}}
@@ -324,3 +324,4 @@ $('return-entry-btn').onclick=()=>{localStorage.removeItem(PASS_KEY);sessionStor
 </script>
 </body>
 </html>
+```[cite: 1, 2]
