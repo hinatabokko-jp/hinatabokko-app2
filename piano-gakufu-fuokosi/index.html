@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Piano MP3 / MIDI to Score PNG Generator</title>
+  <!-- MIDI解析ライブラリ (@tonejs/midi) -->
+  <script src="https://unpkg.com/@tonejs/midi"></script>
+  <!-- 楽譜描画ライブラリ (VexFlow v4) -->
+  <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.3/build/cjs/vexflow.js"></script>
+  <style>
+    :root {
+      --bg-color: #121212;
+      --panel-bg: #1e1e1e;
+      --border-color: #333333;
+      --text-main: #f0f0f0;
+      --text-muted: #a0a0a0;
+      --accent: #4da6ff;
+      --accent-hover: #3388dd;
+      --btn-success: #2ea043;
+      --btn-success-hover: #238636;
+      --error-color: #ff6b6b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      line-height: 1.6;
+    }
+
+    header {
+      background-color: var(--panel-bg);
+      border-bottom: 1px solid var(--border-color);
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.03em;
+    }
+
+    .workflow-badge {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      background: #2a2a2a;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .controls {
+      background-color: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      height: fit-content;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-group label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .control-group small {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .drop-zone {
+      border: 2px dashed #555;
+      border-radius: 8px;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s;
+      background-color: #181818;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background-color: #1f2937;
+    }
+
+    .drop-zone p {
+      margin: 0 0 8px 0;
+      font-size: 0.95rem;
+      font-weight: bold;
+    }
+
+    .drop-zone span {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      background-color: #000000;
+      color: #ffffff;
+      border: 1px solid #444;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    input[type="text"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.2s;
+      text-align: center;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #000;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-success {
+      background-color: var(--btn-success);
+      color: #fff;
+    }
+
+    .btn-success:hover {
+      background-color: var(--btn-success-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .status-box {
+      font-size: 0.85rem;
+      padding: 10px;
+      background-color: #141414;
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      color: var(--text-main);
+      word-break: break-word;
+      white-space: pre-line;
+    }
+
+    .status-box.error {
+      border-left-color: var(--error-color);
+      color: var(--error-color);
+    }
+
+    .preview-wrapper {
+      background-color: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+      overflow-x: auto;
+    }
+
+    .preview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .preview-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    #score-container {
+      background-color: #ffffff;
+      border-radius: 4px;
+      padding: 10px;
+      display: inline-block;
+      min-width: 100%;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    #score-canvas {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Piano MP3 / MIDI → 楽譜画像ジェネレーター</h1>
+    <div class="workflow-badge">MP3直接AI採譜 または MIDI読込 → 大譜表整形・PNG保存</div>
+  </header>
+
+  <main class="container">
+    <aside class="controls">
+      <div class="control-group">
+        <label>1. MP3 または MIDI ファイルの読み込み</label>
+        <div id="drop-zone" class="drop-zone" role="button" tabindex="0">
+          <p>MP3 または MIDI をドロップ</p>
+          <span>またはクリックして選択 (.mp3 / .mid / .midi)</span>
+          <input type="file" id="audio-input" accept=".mp3,.mid,.midi,audio/mpeg,audio/mp3" hidden />
+        </div>
+      </div>
+
+      <div id="status-box" class="status-box">
+        .mp3 または .mid ファイルをドロップまたは選択してください。
+      </div>
+
+      <div class="control-group">
+        <label for="score-title">2. 楽譜タイトル</label>
+        <input type="text" id="score-title" value="Piano Transcription" placeholder="曲名を入力" />
+      </div>
+
+      <div class="control-group">
+        <label for="bpm-input">3. テンポ基準（BPM）</label>
+        <select id="bpm-input">
+          <option value="auto" selected>自動推定（MP3は120基準 / MIDIはファイル値）</option>
+          <option value="70">♩ = 70（バラード・ゆったり）</option>
+          <option value="90">♩ = 90（ミディアムスロー）</option>
+          <option value="110">♩ = 110（やや落ち着き）</option>
+          <option value="120">♩ = 120（標準）</option>
+          <option value="140">♩ = 140（アップテンポ）</option>
+        </select>
+        <small>小節線の区切り位置がズレる場合はBPMを変更して再描画してください。</small>
+      </div>
+
+      <div class="control-group">
+        <label for="split-pitch">4. 右手 / 左手の分割基準音</label>
+        <select id="split-pitch">
+          <option value="55">G3（低め・右手広め）</option>
+          <option value="60" selected>C4（中央のド・標準）</option>
+          <option value="64">E4（高め・左手広め）</option>
+        </select>
+        <small>この音以上をト音記号（右手）、未満をヘ音記号（左手）に振り分けます。</small>
+      </div>
+
+      <div class="control-group">
+        <label for="quantize-grid">5. リズムの整理（クオンタイズ）</label>
+        <select id="quantize-grid">
+          <option value="16" selected>16分音符単位（細かいフレーズ向け）</option>
+          <option value="8">8分音符単位（シンプル・見やすさ重視）</option>
+          <option value="4">4分音符単位（コード・伴奏確認向け）</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="measures-per-line">6. 1段あたりの小節数</label>
+        <select id="measures-per-line">
+          <option value="2">2小節 / 段（音符が大きめ）</option>
+          <option value="4" selected>4小節 / 段（標準）</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="max-measures">7. 描画する最大小節数</label>
+        <select id="max-measures">
+          <option value="16">最初の 16 小節</option>
+          <option value="32" selected>最初の 32 小節</option>
+          <option value="64">最初の 64 小節</option>
+          <option value="999">全小節（長大曲は注意）</option>
+        </select>
+      </div>
+
+      <button id="render-btn" class="btn btn-primary" disabled>楽譜を再描画する</button>
+      <button id="download-btn" class="btn btn-success" disabled>PNG画像としてダウンロード</button>
+    </aside>
+
+    <section class="preview-wrapper">
+      <div class="preview-header">
+        <h2>楽譜プレビュー（大譜表）</h2>
+      </div>
+      <div id="score-container">
+        <canvas id="score-canvas" width="900" height="400"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
