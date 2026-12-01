@@ -57,11 +57,37 @@ input[type=range]{accent-color:#e34a53}
 .close{background:#34465d;color:white}
 .test{background:#d13a43;color:white}
 #status{min-height:20px;text-align:center;color:#ffd5d7;font-size:12px;margin-top:8px}
+
+/* 事故対応画面（追加機能） */
+.accident-entry{margin-top:16px;background:linear-gradient(135deg,#52657b,#34465c);border:1px solid #71869d}
+.accident-screen{display:none;}
+.accident-screen.active{display:block;}
+.home-screen.hidden{display:none;}
+.accident-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
+.accident-head h2{font-size:21px;margin:0}
+.back-btn{border:1px solid #708197;background:#26364a;color:#fff;border-radius:999px;padding:9px 13px;font-weight:750}
+.accident-lead{font-size:13px;line-height:1.7;color:#d8e2ed;margin:0 0 14px}
+.flow-card{background:#1b2635;border:1px solid #3b4c61;border-radius:15px;padding:14px;margin:10px 0}
+.flow-card h3{font-size:16px;margin:0 0 8px;color:#fff}
+.flow-card p,.flow-card li{font-size:13px;line-height:1.7;color:#dce5ef}
+.flow-card p{margin:5px 0}
+.flow-card ul{padding-left:1.25em;margin:7px 0}
+.flow-number{display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#405a75;margin-right:7px;font-size:13px}
+.flow-arrow{text-align:center;color:#8ea6bf;font-size:22px;line-height:1;margin:2px 0}
+.branch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.branch a,.flow-link{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;border-radius:11px;padding:11px 8px;font-size:13px;font-weight:850;color:white}
+.branch .yes{background:#a92f39}.branch .no{background:#286c78}
+.flow-link{background:#286c78;margin-top:10px}
+.flow-link.police-link{background:#a92f39}
+.flow-warning{background:#39252a;border:1px solid #8e4650;border-radius:12px;padding:11px;margin-top:9px;color:#ffe1e3;font-size:12px;line-height:1.7}
+.flow-caution{background:#273849;border:1px solid #526a83;border-radius:12px;padding:11px;margin-top:9px;color:#e1edf8;font-size:12px;line-height:1.7}
+
 @media(min-width:440px){main{padding-top:28px}}
 </style>
 </head>
 <body>
 <main>
+<section class="home-screen" id="homeScreen">
 <header>
   <h1>SOS GUARD</h1>
   <div class="subtitle">もしものときに、迷わず操作。</div>
@@ -104,6 +130,82 @@ input[type=range]{accent-color:#e34a53}
 <div id="status" role="status"></div>
 <div class="tools"><button class="settings" id="settingsBtn" type="button">⚙　音の設定</button></div>
 <p class="note">このアプリは緊急通報の補助ツールです。命の危険がある場合は、ためらわず110・119へ。通話ボタンを押すと電話アプリが開き、発信前に確認できます。</p>
+<button class="btn accident-entry" id="openAccident" type="button"><span class="symbol">🚗</span><span><span class="label">事故の場合</span><span class="desc">事故を起こした・巻き込まれたときの行動手順</span></span></button>
+</section>
+
+<section class="accident-screen" id="accidentScreen" aria-label="交通事故の行動フローチャート">
+  <div class="accident-head">
+    <h2>🚗 事故の場合</h2>
+    <button class="back-btn" id="backHome" type="button">← 戻る</button>
+  </div>
+  <p class="accident-lead">事故を起こしたときも、巻き込まれたときも、落ち着いて上から順に確認してください。自分自身の安全を最優先に行動しましょう。</p>
+
+  <div class="flow-card">
+    <h3>事故発生</h3>
+    <p>まず、車を安全に止めて周囲の状況を確認します。</p>
+  </div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-card">
+    <h3><span class="flow-number">1</span>負傷者の確認・救護（最優先）</h3>
+    <p>自分・同乗者・相手・歩行者などに、けが人や体調不良の人はいませんか？</p>
+    <div class="branch">
+      <a class="yes" href="tel:119">いる／判断できない<br>119番・救急車</a>
+      <a class="no" href="#flow-step-2" id="noInjured">いない<br>次へ進む ↓</a>
+    </div>
+    <p class="hint">けが人がいる場合は119番へ。安全な範囲で応急手当を行い、救急隊の指示に従います。</p>
+  </div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-card" id="flow-step-2">
+    <h3><span class="flow-number">2</span>二次災害の防止（危険防止措置）</h3>
+    <ul>
+      <li>ハザードランプを点灯する</li>
+      <li>安全にできる場合は、発炎筒・停止表示器材を設置する</li>
+      <li>車両を路肩など安全な場所へ移動する</li>
+    </ul>
+    <div class="flow-caution">高速道路や交通量の多い道路では、車内や車両の近くにとどまることが危険な場合があります。周囲の交通に十分注意し、ガードレールの外など安全な場所へ避難してください。無理な移動・設置はしないでください。</div>
+  </div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-card">
+    <h3><span class="flow-number">3</span>警察への連絡（必ず）</h3>
+    <p>物損事故・人身事故を問わず、110番で警察へ連絡します。</p>
+    <ul>
+      <li>事故が起きた日時と場所</li>
+      <li>けが人の有無・人数</li>
+      <li>車や物の損壊状況</li>
+    </ul>
+    <a class="flow-link police-link" href="tel:110">🚨 110番　警察へ連絡</a>
+    <div class="flow-warning">警察への報告をせずに現場を離れないでください。相手が「警察を呼ばなくてよい」と言っても、必ず連絡します。</div>
+  </div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-card">
+    <h3><span class="flow-number">4</span>相手方・目撃者の確認と記録</h3>
+    <ul>
+      <li>相手の氏名・住所・連絡先・勤務先</li>
+      <li>車両のナンバー・車種・色</li>
+      <li>相手の自賠責保険・任意保険の会社名</li>
+      <li>事故現場、車両の位置・損傷などを写真撮影</li>
+      <li>ドライブレコーダーの映像を上書きされないよう保護</li>
+      <li>目撃者がいれば、氏名と連絡先を確認</li>
+    </ul>
+    <div class="flow-warning">その場で示談しないでください。口約束や現金の受け渡しはせず、保険会社などに相談して対応します。</div>
+  </div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-card">
+    <h3><span class="flow-number">5</span>保険会社への連絡</h3>
+    <p>加入している自動車保険会社または代理店へ、事故の状況を報告します。警察への届出後、保険会社の案内に従ってください。</p>
+  </div>
+  <div class="flow-arrow">↓</div>
+  <div class="flow-card">
+    <h3><span class="flow-number">6</span>病院での受診</h3>
+    <p>少しでも痛み・違和感・しびれ・気分不良などがあれば、医療機関を受診してください。</p>
+    <ul>
+      <li>事故直後は興奮などで痛みに気づきにくいことがあります</li>
+      <li>症状がある場合は、早めに医師の診断を受けてください</li>
+      <li>人身事故としての手続きについては、診断書を用意して警察に相談してください</li>
+    </ul>
+  </div>
+  <p class="note">このフローチャートは一般的な行動の目安です。負傷者の救護と安全確保を最優先にし、警察・消防・医療機関の指示に従ってください。</p>
+</section>
 </main>
 
 <dialog id="settingsDialog">
@@ -135,6 +237,21 @@ input[type=range]{accent-color:#e34a53}
   const stopBtn = document.getElementById('stopBtn');
   const caption = document.getElementById('alarmCaption');
   const status = document.getElementById('status');
+  const homeScreen = document.getElementById('homeScreen');
+  const accidentScreen = document.getElementById('accidentScreen');
+  document.getElementById('openAccident').addEventListener('click', () => {
+    homeScreen.classList.add('hidden');
+    accidentScreen.classList.add('active');
+    window.scrollTo(0, 0);
+  });
+  document.getElementById('backHome').addEventListener('click', () => {
+    accidentScreen.classList.remove('active');
+    homeScreen.classList.remove('hidden');
+    window.scrollTo(0, 0);
+  });
+  document.getElementById('noInjured').addEventListener('click', () => {
+    setTimeout(() => document.getElementById('flow-step-2').scrollIntoView({behavior:'smooth', block:'start'}), 0);
+  });
   const dialog = document.getElementById('settingsDialog');
   const soundType = document.getElementById('soundType');
   const volume = document.getElementById('volume');
