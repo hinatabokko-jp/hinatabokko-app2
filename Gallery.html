@@ -2,7 +2,7 @@
 <html lang="ja" class="dark h-full">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Gallery</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -36,11 +36,19 @@
         }
     </script>
     <style>
+        html, body {
+            height: 100%;
+            height: 100dvh;
+        }
         body {
             font-family: 'Inter', sans-serif;
             background-color: #0b0f17;
             color: #f3f4f6;
             -webkit-tap-highlight-color: transparent;
+        }
+        #app-content {
+            min-height: 100%;
+            min-height: 100dvh;
         }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -56,6 +64,7 @@
             left: 0;
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
             background: #0D0D0F;
             display: flex;
             flex-direction: column;
@@ -207,6 +216,7 @@
             left: 0;
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
             background-color: rgba(0, 0, 0, 0.75);
             backdrop-filter: blur(6px);
             z-index: 10000;
@@ -229,6 +239,7 @@
             width: 100%;
             max-width: 600px;
             max-height: 90vh;
+            max-height: 90dvh;
             display: flex;
             flex-direction: column;
             box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
@@ -676,10 +687,10 @@
 
         <div id="modal-viewport" class="relative w-full h-full flex items-center justify-center overflow-hidden touch-none">
             <div id="modal-slot-first" class="modal-pair-slot">
-                <img id="modal-img" src="" alt="Full view" class="modal-dual-img rounded-lg shadow-2xl select-none">
+                <img id="modal-img" src="" alt="Full view" decoding="async" class="modal-dual-img rounded-lg shadow-2xl select-none">
             </div>
             <div id="modal-slot-second" class="modal-pair-slot is-hidden-slot hidden">
-                <img id="modal-img-second" src="" alt="Full view second" class="modal-dual-img modal-pair-second rounded-lg shadow-2xl select-none">
+                <img id="modal-img-second" src="" alt="Full view second" decoding="async" class="modal-dual-img modal-pair-second rounded-lg shadow-2xl select-none">
             </div>
         </div>
 
@@ -802,6 +813,87 @@
     <script type="module" src="js/auth_2.js"></script>
     <script type="module" src="js/gallery_2.js"></script>
     <script type="module" src="js/record.js"></script>
+
+    <!-- 外出先モバイル表示安定化＆高音質録音（ハウリング抑制）補完スクリプト -->
+    <script type="module">
+        import { db } from "./js/config.js";
+        import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // 認証済み状態での表示抜け防止（モバイル回線・Wi-Fi切替時の保険）
+        function ensureUnlockedViewIfAuthenticated() {
+            const unlocked = localStorage.getItem('memo_app_unlocked') === 'true' || sessionStorage.getItem('memo_app_unlocked') === 'true';
+            const lockScreen = document.getElementById('lock-screen');
+            const appContent = document.getElementById('app-content');
+            if (unlocked && appContent && appContent.style.display === 'none') {
+                appContent.style.display = 'flex';
+                if (lockScreen) lockScreen.style.display = 'none';
+                if (typeof window.initGalleryApp === 'function') {
+                    window.initGalleryApp();
+                }
+            }
+        }
+
+        window.addEventListener('pageshow', ensureUnlockedViewIfAuthenticated);
+        window.addEventListener('online', ensureUnlockedViewIfAuthenticated);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                ensureUnlockedViewIfAuthenticated();
+            }
+        });
+
+        // 画像の非同期デコード・読み込み完了を確実化し、真っ暗なまま止まるのを防ぐ
+        const feedEl = document.getElementById('feed-container');
+        if (feedEl) {
+            const imgObserver = new MutationObserver(() => {
+                feedEl.querySelectorAll('img').forEach((img) => {
+                    img.decoding = 'async';
+                    if (img.loading === 'lazy') {
+                        img.loading = 'eager';
+                    }
+                    if (!img.dataset.loadGuardAttached) {
+                        img.dataset.loadGuardAttached = 'true';
+                        img.addEventListener('error', () => {
+                            img.style.opacity = '0.25';
+                        }, { once: true });
+                    }
+                });
+            });
+            imgObserver.observe(feedEl, { childList: true, subtree: true });
+        }
+
+        // 録音ボタン押下時にハウリング抑制・ノイズ抑制付きのマイク制約を優先適用
+        const startBtn = document.getElementById('startButton');
+        if (startBtn && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+            navigator.mediaDevices.getUserMedia = (constraints) => {
+                if (constraints && constraints.audio) {
+                    const enhancedAudio = typeof constraints.audio === 'object'
+                        ? {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true,
+                            channelCount: 1,
+                            ...constraints.audio
+                        }
+                        : {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true,
+                            channelCount: 1
+                        };
+                    return origGetUserMedia({ ...constraints, audio: enhancedAudio });
+                }
+                return origGetUserMedia(constraints);
+            };
+        }
+
+        // DB接続確認用（ネットワーク復帰時の再同期トリガー）
+        onValue(ref(db, '.info/connected'), (snap) => {
+            if (snap.val() === true) {
+                ensureUnlockedViewIfAuthenticated();
+            }
+        });
+    </script>
 
     <!-- アプリ内無音カメラ & 自動投稿スクリプト -->
     <script type="module">
