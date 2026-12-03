@@ -2,8 +2,16 @@ import { db } from "./config.js";
 import { ref, onValue, set, update, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 const imagesRef = ref(db, 'gallery_images');
+const OFFLINE_DB_NAME = 'gallery_offline_db';
+const OFFLINE_DB_VERSION = 1;
+const OFFLINE_STORE_NAME = 'gallery_images';
+
 let itemToDeleteId = null;
 let cachedImages = [];
+let latestRemoteCount = null;
+let lastSyncErrorMessage = '';
+let lastSyncAt = null;
+let offlineDbPromise = null;
 
 // 並び替えモーダル用状態管理
 let reorderPostId = null;
@@ -26,6 +34,370 @@ let startY = 0;
 let initialPinchDistance = 0;
 let initialScale = 1;
 let lastTapTime = 0;
+
+/* =========================================================
+ * IndexedDB 端末複製ストレージ管理
+ * ========================================================= */
+function openOfflineDb() {
+    if (offlineDbPromise) return offlineDbPromise;
+    if (!('indexedDB' in window)) {
+        return Promise.reject(new Error('IndexedDBが利用できない環境です'));
+    }
+
+    offlineDbPromise = new Promise((resolve, reject) => {
+        const request = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
+
+        request.onupgradeneeded = (event) => {
+            const database = event.target.result;
+            if (!database.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
+                database.createObjectStore(OFFLINE_STORE_NAME, { keyPath: 'id' });
+            }
+        };
+
+        request.onsuccess = () => {
+            resolve(request.result);
+        };
+
+        request.onerror = () => {
+            offlineDbPromise = null;
+            reject(request.error || new Error('IndexedDBのオープンに失敗しました'));
+        };
+    });
+
+    return offlineDbPromise;
+}
+
+function estimateItemBytes(item) {
+    try {
+        const jsonStr = JSON.stringify(item);
+        return new Blob([jsonStr]).size;
+    } catch {
+        return 0;
+    }
+}
+
+function prepareOfflineRecord(item) {
+    const cleanItem = {
+        ...item,
+        id: String(item.id),
+        timestamp: Number(item.timestamp || 0),
+        _savedToDevice: true,
+        _savedAt: item._savedAt || Date.now(),
+        _byteSize: estimateItemBytes(item)
+    };
+    return cleanItem;
+}
+
+async function getAllOfflineItems() {
+    const database = await openOfflineDb();
+    return new Promise((resolve, reject) => {
+        const tx = database.transaction(OFFLINE_STORE_NAME, 'readonly');
+        const store = tx.objectStore(OFFLINE_STORE_NAME);
+        const req = store.getAll();
+
+        req.onsuccess = () => {
+            const rows = Array.isArray(req.result) ? req.result : [];
+            rows.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            resolve(rows);
+        };
+        req.onerror = () => reject(req.error || new Error('端末データの読み込みに失敗しました'));
+    });
+}
+
+async function putOfflineItem(item) {
+    const database = await openOfflineDb();
+    const record = prepareOfflineRecord(item);
+
+    return new Promise((resolve, reject) => {
+        const tx = database.transaction(OFFLINE_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(OFFLINE_STORE_NAME);
+        const req = store.put(record);
+
+        req.onsuccess = () => resolve(record);
+        req.onerror = () => reject(req.error || new Error('端末への保存に失敗しました'));
+    });
+}
+
+async function deleteOfflineItem(id) {
+    if (!id) return;
+    const database = await openOfflineDb();
+    return new Promise((resolve, reject) => {
+        const tx = database.transaction(OFFLINE_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(OFFLINE_STORE_NAME);
+        const req = store.delete(String(id));
+
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error || new Error('端末データの削除に失敗しました'));
+    });
+}
+
+async function clearOfflineItems() {
+    const database = await openOfflineDb();
+    return new Promise((resolve, reject) => {
+        const tx = database.transaction(OFFLINE_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(OFFLINE_STORE_NAME);
+        const req = store.clear();
+
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error || new Error('端末データの全消去に失敗しました'));
+    });
+}
+
+function hasItemChanged(remoteItem, localItem) {
+    if (!localItem) return true;
+    if ((remoteItem.timestamp || 0) !== (localItem.timestamp || 0)) return true;
+    if ((remoteItem.name || '') !== (localItem.name || '')) return true;
+    if ((remoteItem.caption || '') !== (localItem.caption || '')) return true;
+    if ((remoteItem.src || '') !== (localItem.src || '')) return true;
+
+    const remoteImages = Array.isArray(remoteItem.images) ? remoteItem.images : null;
+    const localImages = Array.isArray(localItem.images) ? localItem.images : null;
+    if (Boolean(remoteImages) !== Boolean(localImages)) return true;
+    if (remoteImages && localImages) {
+        if (remoteImages.length !== localImages.length) return true;
+        for (let i = 0; i < remoteImages.length; i++) {
+            const rImg = typeof remoteImages[i] === 'string' ? remoteImages[i] : (remoteImages[i] && remoteImages[i].src);
+            const lImg = typeof localImages[i] === 'string' ? localImages[i] : (localImages[i] && localImages[i].src);
+            if (rImg !== lImg) return true;
+        }
+    }
+    return false;
+}
+
+async function loadFromOfflineCacheAndRender() {
+    try {
+        const offlineItems = await getAllOfflineItems();
+        cachedImages = offlineItems;
+        renderFeed(cachedImages);
+        refreshStorageStatusModalIfOpen();
+        return offlineItems;
+    } catch (err) {
+        console.warn('オフラインキャッシュ読み込み警告:', err);
+        return cachedImages;
+    }
+}
+
+async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
+    const remoteItems = [];
+    if (snapshotData && typeof snapshotData === 'object') {
+        Object.entries(snapshotData).forEach(([firebaseKey, val]) => {
+            if (val && typeof val === 'object') {
+                remoteItems.push({
+                    ...val,
+                    id: String(val.id ? val.id : firebaseKey)
+                });
+            }
+        });
+    }
+
+    latestRemoteCount = remoteItems.length;
+    lastSyncErrorMessage = '';
+
+    let existingOffline = [];
+    try {
+        existingOffline = await getAllOfflineItems();
+    } catch (err) {
+        console.error('端末既存データ取得エラー:', err);
+        lastSyncErrorMessage = '端末ストレージの読み込みに問題があります';
+    }
+
+    const offlineMap = new Map(existingOffline.map(item => [String(item.id), item]));
+    const remoteMap = new Map(remoteItems.map(item => [String(item.id), item]));
+
+    // 1. Firebaseに存在しない（削除された）端末データを削除
+    for (const [localId] of offlineMap.entries()) {
+        if (!remoteMap.has(localId)) {
+            try {
+                await deleteOfflineItem(localId);
+                offlineMap.delete(localId);
+            } catch (err) {
+                console.error('端末側削除同期エラー:', localId, err);
+            }
+        }
+    }
+
+    // 2. 新規・更新されたFirebaseデータを端末へ保存
+    let saveErrors = 0;
+    for (const remoteItem of remoteItems) {
+        const localItem = offlineMap.get(remoteItem.id);
+        if (hasItemChanged(remoteItem, localItem)) {
+            try {
+                const saved = await putOfflineItem({
+                    ...remoteItem,
+                    _savedAt: Date.now()
+                });
+                offlineMap.set(remoteItem.id, saved);
+            } catch (err) {
+                console.error('端末保存同期エラー:', remoteItem.id, err);
+                saveErrors++;
+                offlineMap.set(remoteItem.id, {
+                    ...remoteItem,
+                    _savedToDevice: false,
+                    _saveError: err && err.message ? err.message : '保存エラー'
+                });
+            }
+        } else if (localItem && localItem._savedToDevice === false) {
+            try {
+                const saved = await putOfflineItem({
+                    ...remoteItem,
+                    _savedAt: Date.now()
+                });
+                offlineMap.set(remoteItem.id, saved);
+            } catch {
+                saveErrors++;
+            }
+        }
+    }
+
+    if (saveErrors > 0) {
+        lastSyncErrorMessage = `${saveErrors}件の画像を端末に保存できませんでした（空き容量を確認してください）`;
+    }
+
+    lastSyncAt = Date.now();
+
+    // 3. 端末保存済みの最新リストを降順ソートして描画
+    const mergedList = Array.from(offlineMap.values());
+    mergedList.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    cachedImages = mergedList;
+    renderFeed(cachedImages);
+    refreshStorageStatusModalIfOpen();
+}
+
+window.syncGalleryWithDevice = async function(showFeedback = false) {
+    // まず端末キャッシュを即時表示
+    await loadFromOfflineCacheAndRender();
+
+    if (navigator.onLine === false) {
+        if (showFeedback) {
+            showToast('オフライン中のため端末保存データを表示しています');
+        }
+        return;
+    }
+
+    try {
+        const { get } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
+        const snap = await get(imagesRef);
+        await syncRemoteSnapshotWithOfflineDb(snap.val());
+        if (showFeedback) {
+            showToast('端末の保存データを最新状態に同期しました');
+        }
+    } catch (err) {
+        console.warn('手動同期時の通信エラー（端末データを表示中）:', err);
+        if (showFeedback) {
+            showToast('通信できないため端末保存データを表示しています');
+        }
+    }
+};
+
+/* =========================================================
+ * 保存状況確認モーダル制御
+ * ========================================================= */
+function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return '0 KB';
+    if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function openStorageStatusModal() {
+    const modal = document.getElementById('storage-status-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    await renderStorageStatusDetails();
+}
+
+function closeStorageStatusModal() {
+    const modal = document.getElementById('storage-status-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function refreshStorageStatusModalIfOpen() {
+    const modal = document.getElementById('storage-status-modal');
+    if (modal && !modal.classList.contains('hidden')) {
+        renderStorageStatusDetails();
+    }
+}
+
+async function renderStorageStatusDetails() {
+    const summaryEl = document.getElementById('storage-status-summary');
+    const listEl = document.getElementById('storage-status-list');
+    const warnEl = document.getElementById('storage-status-warning');
+    if (!summaryEl || !listEl) return;
+
+    let offlineItems = [];
+    try {
+        offlineItems = await getAllOfflineItems();
+    } catch {
+        offlineItems = cachedImages || [];
+    }
+
+    const savedCount = offlineItems.filter(it => it && it._savedToDevice !== false).length;
+    const unsavedCount = offlineItems.length - savedCount;
+    const totalBytes = offlineItems.reduce((acc, it) => acc + (it._byteSize || estimateItemBytes(it)), 0);
+    const originalTotal = latestRemoteCount !== null ? latestRemoteCount : offlineItems.length;
+    const isAllSaved = originalTotal > 0 ? (savedCount >= originalTotal && unsavedCount === 0) : true;
+    const syncText = lastSyncAt
+        ? new Date(lastSyncAt).toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '端末キャッシュ表示中';
+
+    summaryEl.innerHTML = `
+        <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-darkBg/80 border border-gray-800 rounded-xl p-2.5">
+                <div class="text-[10px] text-gray-400">原本データ数</div>
+                <div class="text-base font-bold text-gray-100 mt-0.5">${originalTotal}件</div>
+            </div>
+            <div class="bg-darkBg/80 border border-gray-800 rounded-xl p-2.5">
+                <div class="text-[10px] text-gray-400">端末保存済み</div>
+                <div class="text-base font-bold ${isAllSaved ? 'text-emerald-400' : 'text-amber-300'} mt-0.5">${savedCount}件</div>
+            </div>
+            <div class="bg-darkBg/80 border border-gray-800 rounded-xl p-2.5">
+                <div class="text-[10px] text-gray-400">端末使用量</div>
+                <div class="text-base font-bold text-indigo-300 mt-0.5">${formatBytes(totalBytes)}</div>
+            </div>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-[11px] text-gray-400 px-1">
+            <span>状態: <strong class="${isAllSaved ? 'text-emerald-400' : 'text-amber-300'}">${isAllSaved ? '全件端末保存済み（オフライン表示可）' : '未保存または要確認あり'}</strong></span>
+            <span>最終確認: ${syncText}</span>
+        </div>
+    `;
+
+    if (warnEl) {
+        if (lastSyncErrorMessage || unsavedCount > 0) {
+            warnEl.textContent = lastSyncErrorMessage || `${unsavedCount}件が端末に未保存です。「端末へ再同期」をお試しください。`;
+            warnEl.classList.remove('hidden');
+        } else {
+            warnEl.textContent = '';
+            warnEl.classList.add('hidden');
+        }
+    }
+
+    if (offlineItems.length === 0) {
+        listEl.innerHTML = `<div class="text-center text-xs text-gray-400 py-6">端末に保存された画像はありません</div>`;
+        return;
+    }
+
+    listEl.innerHTML = offlineItems.map(item => {
+        const slides = normalizeSlides(item);
+        const isSaved = item._savedToDevice !== false;
+        const sizeLabel = formatBytes(item._byteSize || estimateItemBytes(item));
+        const countLabel = slides.length > 1 ? ` (${slides.length}枚)` : '';
+        return `
+            <div class="flex items-center justify-between gap-2 bg-darkBg/70 border border-gray-800/80 rounded-xl px-3 py-2 text-xs">
+                <div class="min-w-0 flex-1">
+                    <div class="font-medium text-gray-200 truncate">${escapeHtml((item.name || '無題') + countLabel)}</div>
+                    <div class="text-[10px] text-gray-400">容量: ${sizeLabel}</div>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${isSaved ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
+                    ${isSaved ? '保存済み' : '未保存'}
+                </span>
+            </div>
+        `;
+    }).join('');
+}
 
 function isWideLandscapeView() {
     return window.innerWidth >= 768 || (window.innerWidth > window.innerHeight && window.innerWidth >= 640);
@@ -76,30 +448,29 @@ function fitModalImagesToViewport() {
     }
 }
 
-// 認証解除（アンロック）後にGalleryのデータを読み込み開始
+// 認証解除（アンロック）後にGalleryのデータを読み込み開始（端末複製優先＋Firebase同期）
 window.initGalleryApp = function() {
+    // まず端末保存データから即時描画
+    loadFromOfflineCacheAndRender();
+
     if (window._galleryDbUnsubscribed) return;
     window._galleryDbUnsubscribed = true;
 
     onValue(imagesRef, async (snapshot) => {
-        const data = snapshot.val();
-        let items = [];
-        if (data && typeof data === 'object') {
-            items = Object.entries(data).map(([firebaseKey, val]) => ({
-                ...val,
-                id: val && val.id ? val.id : firebaseKey
-            }));
-        }
-
-        items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        cachedImages = items;
-        renderFeed(cachedImages);
+        await syncRemoteSnapshotWithOfflineDb(snapshot.val());
+    }, async (err) => {
+        console.warn('Firebase購読エラー（オフライン複製データを維持）:', err);
+        lastSyncErrorMessage = '通信できないため端末に保存された画像を表示しています';
+        await loadFromOfflineCacheAndRender();
     });
 };
 
 // すでにログイン状態の場合は即時初期化
 if (localStorage.getItem('memo_app_unlocked') === 'true' || sessionStorage.getItem('memo_app_unlocked') === 'true') {
     window.initGalleryApp();
+} else {
+    // ロック前でも裏側で端末キャッシュを用意しておく
+    loadFromOfflineCacheAndRender();
 }
 
 // 認証画面からのアンロック検知
@@ -114,6 +485,11 @@ const appContentEl = document.getElementById('app-content');
 if (appContentEl) {
     observer.observe(appContentEl, { attributes: true, attributeFilter: ['style'] });
 }
+
+// オンライン復帰時に再同期
+window.addEventListener('online', () => {
+    window.syncGalleryWithDevice(false);
+});
 
 // 投稿アイテムから表示用スライド配列を正規化（複数画像・単一画像・音声対応）
 function normalizeSlides(item) {
@@ -214,7 +590,7 @@ function createCardElement(item) {
         </div>
 
         <div class="relative w-full aspect-[9/16] bg-black overflow-hidden cursor-pointer group image-container">
-            <img src="${slides[0].src}" alt="${escapeHtml(slides[0].name)}" class="card-slide-img w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
+            <img src="${slides[0].src}" alt="${escapeHtml(slides[0].name)}" class="card-slide-img w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" decoding="async">
             
             <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                 <span class="bg-black/60 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-md flex items-center gap-1.5 border border-white/10">
@@ -529,10 +905,20 @@ async function saveReorderedSlides() {
     }
 
     try {
-        await update(ref(db, 'gallery_images/' + reorderPostId), {
+        const patch = {
             src: reorderSlides[0].src,
             images: reorderSlides
+        };
+        await update(ref(db, 'gallery_images/' + reorderPostId), patch);
+
+        const existing = cachedImages.find(it => String(it.id) === String(reorderPostId));
+        await putOfflineItem({
+            ...(existing || { id: reorderPostId, timestamp: Date.now() }),
+            ...patch,
+            _savedAt: Date.now()
         });
+        await loadFromOfflineCacheAndRender();
+
         closeReorderModal();
         showToast('画像の並び順を保存しました');
     } catch (err) {
@@ -557,6 +943,46 @@ function initGalleryEvents() {
             el.addEventListener('change', handleFileSelect);
         }
     });
+
+    const openStorageStatusBtn = document.getElementById('btn-open-storage-status');
+    if (openStorageStatusBtn) {
+        openStorageStatusBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openStorageStatusModal();
+        });
+    }
+
+    const closeStorageStatusBtn = document.getElementById('close-storage-status-modal');
+    if (closeStorageStatusBtn) {
+        closeStorageStatusBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeStorageStatusModal();
+        });
+    }
+
+    const closeStorageStatusFooterBtn = document.getElementById('close-storage-status-footer-btn');
+    if (closeStorageStatusFooterBtn) {
+        closeStorageStatusFooterBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeStorageStatusModal();
+        });
+    }
+
+    const resyncStorageBtn = document.getElementById('resync-storage-btn');
+    if (resyncStorageBtn) {
+        resyncStorageBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            resyncStorageBtn.disabled = true;
+            resyncStorageBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 同期中...';
+            try {
+                await window.syncGalleryWithDevice(true);
+                await renderStorageStatusDetails();
+            } finally {
+                resyncStorageBtn.disabled = false;
+                resyncStorageBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> 端末へ再同期';
+            }
+        });
+    }
 
     const closeReorderBtn = document.getElementById('close-reorder-modal');
     if (closeReorderBtn) {
@@ -595,6 +1021,8 @@ function initGalleryEvents() {
         resetDemoBtn.addEventListener('click', async () => {
             if (confirm('保存されているすべての画像を完全に削除しますか？')) {
                 await remove(imagesRef);
+                await clearOfflineItems();
+                await loadFromOfflineCacheAndRender();
                 showToast('すべての画像を削除しました', 'delete');
             }
         });
@@ -676,8 +1104,11 @@ function initGalleryEvents() {
     if (confirmDeleteBtn) {
         confirmDeleteBtn.addEventListener('click', async () => {
             if (itemToDeleteId) {
-                await remove(ref(db, 'gallery_images/' + itemToDeleteId));
+                const targetId = itemToDeleteId;
+                await remove(ref(db, 'gallery_images/' + targetId));
+                await deleteOfflineItem(targetId);
                 closeDeleteModal();
+                await loadFromOfflineCacheAndRender();
                 showToast('画像を削除しました', 'delete');
             }
         });
@@ -749,6 +1180,13 @@ async function handleFileSelect(e) {
         };
 
         await set(ref(db, 'gallery_images/' + newId), newItem);
+        try {
+            await putOfflineItem({ ...newItem, _savedAt: Date.now() });
+            await loadFromOfflineCacheAndRender();
+        } catch (err) {
+            console.error('新規画像端末保存エラー:', err);
+            lastSyncErrorMessage = '一部の画像を端末に保存できませんでした';
+        }
 
         let msg = '';
         if (collectedSlides.length > 1) {
@@ -1187,7 +1625,6 @@ function setupImageZoomAndPan() {
                         return;
                     }
                 }
-                // 切り替わらなかった場合は元の位置に戻す
                 updateTransform(true);
             }
 
