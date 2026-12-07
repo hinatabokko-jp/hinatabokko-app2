@@ -11,8 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 
-  <!-- Firebase Compat SDK (Realtime Database) -->
+  <!-- Firebase Compat SDK (Auth + Realtime Database) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
   <script>
@@ -456,7 +457,7 @@
   <!-- ==================== JavaScript ロジック ==================== -->
   <script>
     // -------------------------------------------------------------------------
-    // 1. Firebase 難読化設定＆初期化（FamilyChat2.html と同一DB）
+    // 1. Firebase 難読化設定＆匿名認証＆初期化
     // -------------------------------------------------------------------------
     const _fbEncoded = {
       a: "QUl6YVN5Q2ZIRTRneThFRkUzVHhIUWt3NGp0aXVNRDlEM0JyWDZN",
@@ -486,16 +487,33 @@
 
     let dbRefMenu = null;
     let dbRefOrders = null;
+    let firebaseListenersStarted = false;
 
-    try {
-      if (!firebase.apps.length) {
-        firebase.initializeApp(firebaseConfig);
+    function initFirebaseAndAuth() {
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        const rtdb = firebase.database();
+        dbRefMenu = rtdb.ref('asagohan/menu');
+        dbRefOrders = rtdb.ref('asagohan/orders');
+
+        const auth = firebase.auth();
+        auth.onAuthStateChanged((user) => {
+          if (user) {
+            if (!firebaseListenersStarted) {
+              firebaseListenersStarted = true;
+              initFirebaseListeners();
+            }
+          } else {
+            auth.signInAnonymously().catch((authErr) => {
+              console.warn('Firebase anonymous sign-in error:', authErr);
+            });
+          }
+        });
+      } catch (err) {
+        console.warn('Firebase init fallback to local:', err);
       }
-      const rtdb = firebase.database();
-      dbRefMenu = rtdb.ref('asagohan/menu');
-      dbRefOrders = rtdb.ref('asagohan/orders');
-    } catch (err) {
-      console.warn('Firebase init fallback to local:', err);
     }
 
     // -------------------------------------------------------------------------
@@ -576,7 +594,7 @@
       renderCart();
       updateOrderBadge();
       updateSoundUI();
-      initFirebaseListeners();
+      initFirebaseAndAuth();
     });
 
     function loadLocalCache() {
@@ -611,7 +629,7 @@
             renderAdminMenuList();
           }
         } else {
-          dbRefMenu.set(menuItems);
+          dbRefMenu.set(menuItems).catch((e) => console.warn('Firebase menu initial set error:', e));
         }
       });
 
@@ -774,7 +792,6 @@
         `;
       };
 
-      // 「すべて」選択時はカテゴリーごとにグループ化し、間に区切りの横線を入れる
       if (currentCategory === 'all') {
         const displayCategories = CATEGORIES.filter(c => c.id !== 'all');
         let sectionIndex = 0;
