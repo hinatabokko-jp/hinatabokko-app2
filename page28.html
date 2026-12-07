@@ -1124,6 +1124,7 @@
   <!-- Firebase SDK (v10) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { getDatabase, ref, push, onValue, remove, update, get, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
     // Firebase接続キーの難読化（Base64デコード処理による復元）
@@ -1140,6 +1141,7 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getDatabase(app);
     const messagesRef = ref(db, 'messages');
     const stampHistoryRef = ref(db, 'stamp_history');
@@ -1177,21 +1179,53 @@
 
     let registeredUsersList = [];
     let roomLockedState = false;
+    let dbListenersStarted = false;
 
-    onValue(usersRef, (snapshot) => {
-      const data = snapshot.val() || {};
-      registeredUsersList = Object.keys(data).map(k => ({ id: k, ...data[k] }));
-      renderAdminUserList();
-    });
+    // 匿名認証を確実に完了させるヘルパー
+    async function ensureAnonymousAuth() {
+      if (auth.currentUser) return auth.currentUser;
+      const cred = await signInAnonymously(auth);
+      return cred.user;
+    }
 
-    onValue(roomConfigRef, (snapshot) => {
-      const data = snapshot.val() || {};
-      roomLockedState = !!data.roomLocked;
-      roomLockToggle.checked = roomLockedState;
-    });
+    function startRealtimeListeners() {
+      if (dbListenersStarted) return;
+      dbListenersStarted = true;
+
+      onValue(usersRef, (snapshot) => {
+        const data = snapshot.val() || {};
+        registeredUsersList = Object.keys(data).map(k => ({ id: k, ...data[k] }));
+        renderAdminUserList();
+      });
+
+      onValue(roomConfigRef, (snapshot) => {
+        const data = snapshot.val() || {};
+        roomLockedState = !!data.roomLocked;
+        roomLockToggle.checked = roomLockedState;
+      });
+
+      onValue(stampHistoryRef, (snapshot) => {
+        cachedStampHistory = snapshot.val() || {};
+        if (historyModalOverlay.classList.contains('active')) renderStampHistory();
+      });
+
+      onValue(messagesRef, (snapshot) => {
+        cachedMessages = snapshot.val() || {};
+        renderMessages();
+      });
+
+      onValue(calendarEventsRef, (snapshot) => {
+        const data = snapshot.val() || {};
+        calendarEvents = Object.keys(data).map(k => ({ id: k, ...data[k] }));
+        if (calendarModalOverlay.classList.contains('active')) {
+          renderCalendarApp();
+        }
+      });
+    }
 
     async function updateAdminOpenedPresence() {
       try {
+        await ensureAnonymousAuth();
         const userRef = ref(db, `users/${safeDeviceUID}`);
         await update(userRef, { lastAdminOpenAt: Date.now() });
       } catch (e) {
@@ -1215,25 +1249,36 @@
       const id = adminIdInput.value.trim();
       const pass = adminPassInput.value.trim();
       if (id === 'master' && pass === '0813') {
-        adminAuthModal.classList.remove('active');
-        lockScreen.style.display = 'none';
-        adminScreen.style.display = 'flex';
-        await updateAdminOpenedPresence();
+        try {
+          await ensureAnonymousAuth();
+          startRealtimeListeners();
+          adminAuthModal.classList.remove('active');
+          lockScreen.style.display = 'none';
+          adminScreen.style.display = 'flex';
+          await updateAdminOpenedPresence();
+        } catch (e) {
+          authErrorMessage.textContent = '認証サーバーとの接続に失敗しました';
+          authErrorMessage.style.display = 'block';
+        }
       } else {
+        authErrorMessage.textContent = 'IDまたはパスワードが違います';
         authErrorMessage.style.display = 'block';
       }
     });
 
     roomLockToggle.addEventListener('change', async () => {
+      await ensureAnonymousAuth();
       await set(roomConfigRef, { roomLocked: roomLockToggle.checked });
     });
 
     window.toggleUserAccess = async function(userId, isDenied) {
+      await ensureAnonymousAuth();
       await update(ref(db, `users/${userId}`), { accessDenied: isDenied });
     };
 
     window.promptDeleteUser = async function(userId, nickname) {
       if (confirm(`「${nickname}」のデータを削除しますか？`)) {
+        await ensureAnonymousAuth();
         await remove(ref(db, `users/${userId}`));
       }
     };
@@ -1294,6 +1339,9 @@
       }
 
       try {
+        await ensureAnonymousAuth();
+        startRealtimeListeners();
+
         const snap = await get(passcodeRef);
         // データベースから取得したあいことば（設定がない場合はデフォルトとして '0218' を使用）
         const correctPass = snap.exists() ? snap.val() : '0218';
@@ -1321,6 +1369,8 @@
 
     async function registerCurrentDeviceUser() {
       try {
+        await ensureAnonymousAuth();
+
         const configSnap = await get(roomConfigRef);
         const roomConfig = configSnap.exists() ? configSnap.val() : {};
         const isLocked = roomConfig.roomLocked || false;
@@ -1350,6 +1400,7 @@
         const userRef = ref(db, `users/${safeDeviceUID}`);
         await update(userRef, {
           userId: safeDeviceUID,
+          authUid: auth.currentUser ? auth.currentUser.uid : null,
           nickname: currentRole,
           selectedRole: currentRole,
           userAgent: navigator.userAgent,
@@ -1360,11 +1411,21 @@
         return true;
       } catch (err) {
         console.error("User registration error:", err);
-        return true;
+        return false;
       }
     }
 
     async function unlockApp() {
+      try {
+        await ensureAnonymousAuth();
+        startRealtimeListeners();
+      } catch (err) {
+        console.error("Anonymous auth error:", err);
+        passError.textContent = '認証に失敗しました';
+        passError.style.display = 'block';
+        return false;
+      }
+
       const canAccess = await registerCurrentDeviceUser();
 
       if (canAccess) {
@@ -1527,15 +1588,16 @@
     modalCloseBtn.addEventListener('click', closeModal);
     modalClearBtn.addEventListener('click', () => { modalTextInput.value = ''; modalTextInput.focus(); });
 
-    modalSubmitBtn.addEventListener('click', () => {
+    modalSubmitBtn.addEventListener('click', async () => {
       const text = modalTextInput.value.trim();
       const senderName = userSelect.value;
       if (text) {
+        await ensureAnonymousAuth();
         if (editingMessageKey) {
-          update(ref(db, `messages/${editingMessageKey}`), { text: text });
+          await update(ref(db, `messages/${editingMessageKey}`), { text: text });
           editingMessageKey = null;
         } else {
-          push(messagesRef, { sender: senderName, text: text, timestamp: Date.now() });
+          await push(messagesRef, { sender: senderName, text: text, timestamp: Date.now() });
         }
         modalTextInput.value = '';
         messageInput.value = '';
@@ -1825,7 +1887,7 @@
       targetCanvas.addEventListener('touchend', endDraw);
     });
 
-    stampSubmitBtn.addEventListener('click', () => {
+    stampSubmitBtn.addEventListener('click', async () => {
       const exportCanvas = document.createElement('canvas');
       exportCanvas.width = 250; exportCanvas.height = 250;
       const expCtx = exportCanvas.getContext('2d');
@@ -1834,8 +1896,9 @@
       const stampDataUrl = exportCanvas.toDataURL('image/png');
       const senderName = userSelect.value;
       
-      push(messagesRef, { sender: senderName, text: '', fileData: stampDataUrl, fileName: `stamp_${Date.now()}.png`, isStamp: true, timestamp: Date.now() });
-      push(stampHistoryRef, { dataUrl: stampDataUrl, creator: senderName, timestamp: Date.now() });
+      await ensureAnonymousAuth();
+      await push(messagesRef, { sender: senderName, text: '', fileData: stampDataUrl, fileName: `stamp_${Date.now()}.png`, isStamp: true, timestamp: Date.now() });
+      await push(stampHistoryRef, { dataUrl: stampDataUrl, creator: senderName, timestamp: Date.now() });
       
       ctxA.clearRect(0, 0, canvasA.width, canvasA.height);
       ctxB.clearRect(0, 0, canvasB.width, canvasB.height);
@@ -1847,13 +1910,9 @@
       const file = e.target.files[0];
       if (!file) return;
       const dataUrl = await normalizeImageFile(file);
-      push(stampHistoryRef, { dataUrl: dataUrl, creator: userSelect.value, timestamp: Date.now() });
+      await ensureAnonymousAuth();
+      await push(stampHistoryRef, { dataUrl: dataUrl, creator: userSelect.value, timestamp: Date.now() });
       stampUploadInput.value = '';
-    });
-
-    onValue(stampHistoryRef, (snapshot) => {
-      cachedStampHistory = snapshot.val() || {};
-      if (historyModalOverlay.classList.contains('active')) renderStampHistory();
     });
 
     function renderStampHistory() {
@@ -1874,12 +1933,16 @@
             <button class="stamp-nav-btn del-hist" data-key="${key}" style="flex:1; padding:6px; font-size:0.75rem; background:rgba(244,63,94,0.2); color:#fda4af;">削除</button>
           </div>
         `;
-        card.querySelector('.send-hist').addEventListener('click', () => {
-          push(messagesRef, { sender: userSelect.value, text: '', fileData: item.dataUrl, fileName: `stamp_${Date.now()}.png`, isStamp: true, timestamp: Date.now() });
+        card.querySelector('.send-hist').addEventListener('click', async () => {
+          await ensureAnonymousAuth();
+          await push(messagesRef, { sender: userSelect.value, text: '', fileData: item.dataUrl, fileName: `stamp_${Date.now()}.png`, isStamp: true, timestamp: Date.now() });
           historyModalOverlay.classList.remove('active');
         });
-        card.querySelector('.del-hist').addEventListener('click', () => {
-          if (confirm('削除しますか？')) remove(ref(db, `stamp_history/${key}`));
+        card.querySelector('.del-hist').addEventListener('click', async () => {
+          if (confirm('削除しますか？')) {
+            await ensureAnonymousAuth();
+            await remove(ref(db, `stamp_history/${key}`));
+          }
         });
         historyGrid.appendChild(card);
       });
@@ -1889,10 +1952,11 @@
     backToStampDrawBtn.addEventListener('click', () => { historyModalOverlay.classList.remove('active'); stampModalOverlay.classList.add('active'); });
     historyModalCloseX.addEventListener('click', () => historyModalOverlay.classList.remove('active'));
 
-    function sendMessage() {
+    async function sendMessage() {
       const text = messageInput.value.trim();
       if (!text) return;
-      push(messagesRef, { sender: userSelect.value, text: text, timestamp: Date.now() });
+      await ensureAnonymousAuth();
+      await push(messagesRef, { sender: userSelect.value, text: text, timestamp: Date.now() });
       messageInput.value = '';
     }
 
@@ -1903,11 +1967,17 @@
       const fileData = isImage ? await normalizeImageFile(file) : await new Promise(r => {
         const fr = new FileReader(); fr.onload = (evt) => r(evt.target.result); fr.readAsDataURL(file);
       });
-      push(messagesRef, { sender: userSelect.value, text: '', fileData: fileData, fileName: file.name, isImage: isImage, timestamp: Date.now() });
+      await ensureAnonymousAuth();
+      await push(messagesRef, { sender: userSelect.value, text: '', fileData: fileData, fileName: file.name, isImage: isImage, timestamp: Date.now() });
       fileInput.value = '';
     });
 
-    function deleteMessage(key) { if (confirm('削除しますか？')) remove(ref(db, `messages/${key}`)); }
+    async function deleteMessage(key) {
+      if (confirm('削除しますか？')) {
+        await ensureAnonymousAuth();
+        await remove(ref(db, `messages/${key}`));
+      }
+    }
     function editMessage(key, currentText) {
       editingMessageKey = key;
       modalTextInput.value = currentText || '';
@@ -2006,11 +2076,6 @@
       scrollToBottom();
     }
 
-    onValue(messagesRef, (snapshot) => {
-      cachedMessages = snapshot.val() || {};
-      renderMessages();
-    });
-
     sendBtn.addEventListener('click', sendMessage);
     messageInput.addEventListener('keydown', (e) => {
       if (!e.isComposing && e.key === 'Enter' && !e.shiftKey) {
@@ -2066,14 +2131,6 @@
     calendarModalCloseBtn.addEventListener('click', () => calendarModalOverlay.classList.remove('active'));
     calendarModalOverlay.addEventListener('click', (e) => {
       if (e.target === calendarModalOverlay) calendarModalOverlay.classList.remove('active');
-    });
-
-    onValue(calendarEventsRef, (snapshot) => {
-      const data = snapshot.val() || {};
-      calendarEvents = Object.keys(data).map(k => ({ id: k, ...data[k] }));
-      if (calendarModalOverlay.classList.contains('active')) {
-        renderCalendarApp();
-      }
     });
 
     function isJapaneseHoliday(dateObj) {
@@ -2220,6 +2277,7 @@
 
     calEventForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      await ensureAnonymousAuth();
       const id = calEventIdInput.value;
       const newEvent = {
         date: calEventDateInput.value,
@@ -2240,6 +2298,7 @@
       const id = calEventIdInput.value;
       if (!id) return;
       if (confirm('この予定が削除されます。よろしいですか？')) {
+        await ensureAnonymousAuth();
         await remove(ref(db, `calendar_events/${id}`));
         closeCalModal();
         renderCalendarApp();
@@ -2442,6 +2501,7 @@
           deleteSingleBtn.addEventListener('click', async (e) => {
             e.stopPropagation();
             if (confirm('この予定を削除しますか？')) {
+              await ensureAnonymousAuth();
               await remove(ref(db, `calendar_events/${evt.id}`));
               openCalViewModalForDate(dateStr);
               renderCalendarApp();
@@ -2497,6 +2557,13 @@
       const d = String(date.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
     }
+
+    // 認証状態の監視（自動ログイン時も匿名認証セッションを復元してリスナー開始）
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        startRealtimeListeners();
+      }
+    });
 
     if (localStorage.getItem('family_chat_unlocked') === 'true' || sessionStorage.getItem('family_chat_unlocked') === 'true') {
       const savedUser = localStorage.getItem(userStorageKey);
