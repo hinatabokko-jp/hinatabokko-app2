@@ -1,7 +1,6 @@
 import { get, set as dbSet } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { doc, setDoc, getDoc, deleteDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-import { signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { auth, firestore, passcodeRef, appId, showModal } from "./config.js";
+import { firestore, passcodeRef, appId, showModal, waitForFirebaseAuth } from "./config.js";
 import { renderMessages, scrollToBottom } from "./memo.js";
 
 const lockScreen = document.getElementById('lock-screen');
@@ -34,6 +33,9 @@ async function handleAuth() {
     return;
   }
 
+  // 先に匿名認証を通してからパスコードを取得する
+  await waitForFirebaseAuth();
+
   try {
     const snap = await get(passcodeRef);
     const correctPass = snap.exists() ? snap.val() : '1234';
@@ -56,11 +58,7 @@ async function handleAuth() {
 }
 
 async function verifyAndUnlock() {
-  try {
-    await signInAnonymously(auth);
-  } catch (error) {
-    console.error("認証エラー:", error);
-  }
+  await waitForFirebaseAuth();
 
   if (rememberMeCheckbox.checked) {
     localStorage.setItem('memo_app_unlocked', 'true');
@@ -95,11 +93,11 @@ async function registerCurrentDeviceUser() {
     }
 
     const userRef = doc(firestore, 'artifacts', appId, 'public', 'data', 'users', myUid);
-    await setDoc(userRef, { 
-      userId: myUid, 
-      userAgent: navigator.userAgent, 
-      lastLoginAt: new Date().toISOString(), 
-      accessDenied: (foundUserByUid ? foundUserByUid.accessDenied : false) 
+    await setDoc(userRef, {
+      userId: myUid,
+      userAgent: navigator.userAgent,
+      lastLoginAt: new Date().toISOString(),
+      accessDenied: (foundUserByUid ? foundUserByUid.accessDenied : false)
     }, { merge: true });
 
     return true;
@@ -110,6 +108,7 @@ async function registerCurrentDeviceUser() {
 }
 
 export async function unlockApp() {
+  await waitForFirebaseAuth();
   const canAccess = await registerCurrentDeviceUser();
 
   if (canAccess) {
@@ -178,6 +177,7 @@ updatePasscodeBtn.addEventListener('click', async () => {
     showModal("エラー", "新しいあいことばを入力してください。");
     return;
   }
+  await waitForFirebaseAuth();
   try {
     await dbSet(passcodeRef, newPass);
     showModal("成功", "あいことばを変更しました。");
@@ -193,6 +193,8 @@ async function openAdminPanel() {
   const usersListContainer = document.getElementById('admin-users-list');
   usersListContainer.innerHTML = '<div style="color:var(--text-muted); font-size:0.85rem; text-align:center; padding:10px;">読み込み中...</div>';
 
+  await waitForFirebaseAuth();
+
   try {
     const configSnap = await getDoc(doc(firestore, 'artifacts', appId, 'public', 'data', 'settings', 'roomConfig'));
     const roomLocked = configSnap.exists() ? (configSnap.data().roomLocked || false) : false;
@@ -202,7 +204,7 @@ async function openAdminPanel() {
 
     const usersSnap = await getDocs(collection(firestore, 'artifacts', appId, 'public', 'data', 'users'));
     usersListContainer.innerHTML = '';
-    
+
     if (usersSnap.empty) {
       usersListContainer.innerHTML = '<div style="color:var(--text-muted); font-size:0.85rem; text-align:center; padding:10px;">登録ユーザーはありません</div>';
       return;
