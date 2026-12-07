@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 // 1. MEMO専用のFirebase設定
 const memoFirebaseConfig = {
@@ -36,12 +36,47 @@ export const db = getDatabase(memoApp);
 export const calendarDb = getDatabase(familyChatApp);
 export const firestore = getFirestore(memoApp);
 export const auth = getAuth(memoApp);
+export const calendarAuth = getAuth(familyChatApp);
 export const appId = "memo_app_v2";
 
 export const messagesRef = ref(db, 'memos');
 export const stampHistoryRef = ref(db, 'stamp_history');
 export const passcodeRef = ref(db, 'settings/passcode');
 export const calendarEventsRef = ref(calendarDb, 'calendar_events');
+
+// 両方のFirebaseプロジェクトで匿名認証を完了させる共通関数
+function ensureAnonSignIn(authInstance) {
+  return new Promise((resolve) => {
+    const unsubscribe = onAuthStateChanged(authInstance, (user) => {
+      if (user) {
+        unsubscribe();
+        resolve(user);
+      } else {
+        signInAnonymously(authInstance)
+          .then((cred) => {
+            unsubscribe();
+            resolve(cred.user);
+          })
+          .catch((err) => {
+            console.warn("匿名認証エラー:", err);
+            unsubscribe();
+            resolve(null);
+          });
+      }
+    });
+  });
+}
+
+let authReadyPromise = null;
+export function waitForFirebaseAuth() {
+  if (!authReadyPromise) {
+    authReadyPromise = Promise.all([
+      ensureAnonSignIn(auth),
+      ensureAnonSignIn(calendarAuth)
+    ]);
+  }
+  return authReadyPromise;
+}
 
 export function showModal(title, msg) {
   document.getElementById('alert-modal-title').textContent = title;
