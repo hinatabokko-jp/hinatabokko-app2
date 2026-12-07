@@ -1,5 +1,5 @@
 import { ref, push, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { db, messagesRef, stampHistoryRef } from "./config.js";
+import { db, messagesRef, stampHistoryRef, waitForFirebaseAuth } from "./config.js";
 
 const chatBox = document.getElementById('chat-box');
 const messageInput = document.getElementById('message-input');
@@ -69,9 +69,10 @@ modalCloseX.addEventListener('click', closeModal);
 modalCloseBtn.addEventListener('click', closeModal);
 modalClearBtn.addEventListener('click', () => { modalTextInput.value = ''; modalTextInput.focus(); });
 
-modalSubmitBtn.addEventListener('click', () => {
+modalSubmitBtn.addEventListener('click', async () => {
   const text = modalTextInput.value.trim();
   if (text) {
+    await waitForFirebaseAuth();
     push(messagesRef, { text: text, timestamp: Date.now() });
     modalTextInput.value = '';
     messageInput.value = '';
@@ -85,20 +86,16 @@ footerStampHistoryBtn.addEventListener('click', () => {
   historyModalOverlay.classList.add('active');
 });
 
-stampUploadInput.addEventListener('change', (e) => {
+stampUploadInput.addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  await waitForFirebaseAuth();
   const reader = new FileReader();
   reader.onload = (event) => {
     push(stampHistoryRef, { dataUrl: event.target.result, timestamp: Date.now() });
     stampUploadInput.value = '';
   };
   reader.readAsDataURL(file);
-});
-
-onValue(stampHistoryRef, (snapshot) => {
-  cachedStampHistory = snapshot.val() || {};
-  if (historyModalOverlay.classList.contains('active')) renderStampHistory();
 });
 
 function renderStampHistory() {
@@ -119,12 +116,16 @@ function renderStampHistory() {
         <button class="history-action-btn del" data-key="${key}">🗑 削除</button>
       </div>
     `;
-    card.querySelector('.send').addEventListener('click', () => {
+    card.querySelector('.send').addEventListener('click', async () => {
+      await waitForFirebaseAuth();
       push(messagesRef, { text: '', fileData: item.dataUrl, fileName: `stamp_${Date.now()}.png`, isStamp: true, timestamp: Date.now() });
       historyModalOverlay.classList.remove('active');
     });
-    card.querySelector('.del').addEventListener('click', () => {
-      if (confirm('削除しますか？')) remove(ref(db, `stamp_history/${key}`));
+    card.querySelector('.del').addEventListener('click', async () => {
+      if (confirm('削除しますか？')) {
+        await waitForFirebaseAuth();
+        remove(ref(db, `stamp_history/${key}`));
+      }
     });
     historyGrid.appendChild(card);
   });
@@ -136,17 +137,19 @@ historyModalCloseBtn.addEventListener('click', () => historyModalOverlay.classLi
 hamburgerBtn.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('active'); });
 overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('active'); });
 
-function sendMessage() {
+async function sendMessage() {
   const text = messageInput.value.trim();
   if (!text) return;
+  await waitForFirebaseAuth();
   push(messagesRef, { text: text, timestamp: Date.now() });
   messageInput.value = '';
   messageInput.style.height = '42px';
 }
 
-fileInput.addEventListener('change', (e) => {
+fileInput.addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  await waitForFirebaseAuth();
 
   if (file.type.startsWith('image/')) {
     const reader = new FileReader();
@@ -182,12 +185,16 @@ fileInput.addEventListener('change', (e) => {
   }
 });
 
-function deleteMessage(key) {
-  if (confirm('削除しますか？')) remove(ref(db, `memos/${key}`));
+async function deleteMessage(key) {
+  if (confirm('削除しますか？')) {
+    await waitForFirebaseAuth();
+    remove(ref(db, `memos/${key}`));
+  }
 }
 
-function updateMessage(key, newText) {
+async function updateMessage(key, newText) {
   if (!newText.trim()) return;
+  await waitForFirebaseAuth();
   update(ref(db, `memos/${key}`), { text: newText.trim() });
 }
 
@@ -305,7 +312,7 @@ export function renderMessages() {
       });
       metaInfo.appendChild(dlBtn);
     }
-    
+
     const delBtn = document.createElement('button');
     delBtn.className = 'delete-btn'; delBtn.textContent = '削除';
     delBtn.addEventListener('click', () => deleteMessage(key));
@@ -315,16 +322,11 @@ export function renderMessages() {
     msgDiv.appendChild(metaInfo);
     chatBox.appendChild(msgDiv);
   });
-  
+
   scrollToBottom();
 }
 
-function initChat() {
-  onValue(messagesRef, (snapshot) => {
-    cachedMessages = snapshot.val() || {};
-    renderMessages();
-  });
-
+async function initChat() {
   sendBtn.addEventListener('click', sendMessage);
   messageInput.addEventListener('keydown', (e) => {
     if (!e.isComposing && e.key === 'Enter' && !e.shiftKey) {
@@ -335,6 +337,18 @@ function initChat() {
   messageInput.addEventListener('input', () => {
     messageInput.style.height = 'auto';
     messageInput.style.height = Math.min(messageInput.scrollHeight, 120) + 'px';
+  });
+
+  await waitForFirebaseAuth();
+
+  onValue(messagesRef, (snapshot) => {
+    cachedMessages = snapshot.val() || {};
+    renderMessages();
+  });
+
+  onValue(stampHistoryRef, (snapshot) => {
+    cachedStampHistory = snapshot.val() || {};
+    if (historyModalOverlay.classList.contains('active')) renderStampHistory();
   });
 }
 
