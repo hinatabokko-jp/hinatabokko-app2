@@ -1,5 +1,5 @@
 import { ref, push, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { calendarDb, calendarEventsRef } from "./config.js";
+import { calendarDb, calendarEventsRef, waitForFirebaseAuth } from "./config.js";
 
 let calCurrentDate = new Date();
 let calSelectedView = 'month';
@@ -45,14 +45,6 @@ calendarModalOpenBtn.addEventListener('click', () => {
 calendarModalCloseBtn.addEventListener('click', () => calendarModalOverlay.classList.remove('active'));
 calendarModalOverlay.addEventListener('click', (e) => {
   if (e.target === calendarModalOverlay) calendarModalOverlay.classList.remove('active');
-});
-
-onValue(calendarEventsRef, (snapshot) => {
-  const data = snapshot.val() || {};
-  calendarEvents = Object.keys(data).map(k => ({ id: k, ...data[k] }));
-  if (calendarModalOverlay.classList.contains('active')) {
-    renderCalendarApp();
-  }
 });
 
 function isJapaneseHoliday(dateObj) {
@@ -174,6 +166,7 @@ calViewEditBtn.addEventListener('click', () => {
 
 calEventForm.addEventListener('submit', async (e) => {
   e.preventDefault();
+  await waitForFirebaseAuth();
   const id = calEventIdInput.value;
   const newEvent = {
     date: calEventDateInput.value,
@@ -194,6 +187,7 @@ calDeleteEventBtn.addEventListener('click', async () => {
   const id = calEventIdInput.value;
   if (!id) return;
   if (confirm('この予定が削除されます。よろしいですか？')) {
+    await waitForFirebaseAuth();
     await remove(ref(calendarDb, `calendar_events/${id}`));
     closeCalModal();
     renderCalendarApp();
@@ -269,7 +263,7 @@ function createCalDayCell(dateObj, isOtherMonth = false, isToday = false) {
 
   const dayHeader = document.createElement('div');
   dayHeader.style.cssText = "display: flex; align-items: center; justify-content: space-between; padding: 0 4px; margin-bottom: 2px; flex-shrink: 0;";
-  
+
   const dayNumSpan = document.createElement('span');
   dayNumSpan.className = `day-number text-xs font-bold ${isSundayOrHoliday ? 'text-rose-400' : 'text-slate-200'}`;
   dayNumSpan.textContent = dateObj.getDate();
@@ -326,7 +320,7 @@ function openCalViewModalForDate(dateStr) {
   const dateObj = new Date(y, m - 1, d);
   const weekDays = ['日', '月', '火', '水', '木', '金', '土'];
   calViewDate.textContent = `${y}年${parseInt(m, 10)}月${parseInt(d, 10)}日(${weekDays[dateObj.getDay()]})`;
-  
+
   const dayEvents = calendarEvents.filter(evt => evt.date === dateStr);
   calViewDescriptionList.innerHTML = '';
 
@@ -336,7 +330,7 @@ function openCalViewModalForDate(dateStr) {
     dayEvents.forEach(evt => {
       const itemDiv = document.createElement('div');
       itemDiv.className = `p-2.5 rounded-xl text-xs whitespace-pre-wrap break-all flex justify-between items-start gap-2 ${evt.color}`;
-      
+
       const textSpan = document.createElement('div');
       textSpan.style.flex = "1";
       textSpan.textContent = evt.description || '(詳細なし)';
@@ -364,6 +358,7 @@ function openCalViewModalForDate(dateStr) {
       deleteSingleBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (confirm('この予定を削除しますか？')) {
+          await waitForFirebaseAuth();
           await remove(ref(calendarDb, `calendar_events/${evt.id}`));
           openCalViewModalForDate(dateStr);
           renderCalendarApp();
@@ -419,3 +414,17 @@ function formatDate(date) {
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+async function initCalendar() {
+  await waitForFirebaseAuth();
+
+  onValue(calendarEventsRef, (snapshot) => {
+    const data = snapshot.val() || {};
+    calendarEvents = Object.keys(data).map(k => ({ id: k, ...data[k] }));
+    if (calendarModalOverlay.classList.contains('active')) {
+      renderCalendarApp();
+    }
+  });
+}
+
+initCalendar();
