@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>時間計算アプリ</title>
+    <title>医療時間計算アプリ</title>
 
     <!-- PWA Web Meta Tags -->
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="時間計算">
+    <meta name="apple-mobile-web-app-title" content="医療時間計算">
     <link rel="manifest" id="pwaManifest">
 
     <!-- Tailwind CSS -->
@@ -202,22 +202,11 @@
     <script>
         function combinedApp() {
             return {
-                currentTab: 'anesthesia', // 初期タブ: 'd2b', 'igel', 'anesthesia', 'work', 'calc'
+                currentTab: 'anesthesia', // 初期タブ: 'd2b', 'igel', 'anesthesia', 'anesthesia_other', 'lung_isolation'
 
                 toast: {
                     show: false,
                     message: ''
-                },
-
-                // 今日の日付文字列を計算 (年月日・曜日)
-                get todayDateString() {
-                    const now = new Date();
-                    const year = now.getFullYear();
-                    const month = now.getMonth() + 1;
-                    const date = now.getDate();
-                    const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
-                    const dayName = dayNames[now.getDay()];
-                    return `${year}年${month}月${date}日 (${dayName})`;
                 },
 
                 // 共通: 数字4桁をHH:MM表示に変換
@@ -276,6 +265,15 @@
                     setTimeout(() => {
                         this.toast.show = false;
                     }, 2000);
+                },
+
+                minsToHM(mins) {
+                    if (mins <= 0) return '0分';
+                    const h = Math.floor(mins / 60);
+                    const m = mins % 60;
+                    if (h === 0) return `${m}分`;
+                    if (m === 0) return `${h}時間`;
+                    return `${h}時間${m}分`;
                 },
 
                 // 1. D2B Time App State & Functions (デフォルトNull設定)
@@ -446,193 +444,134 @@
                     };
                 },
 
-                // 4. Work Time App State & Functions
-                work: {
-                    startRaw: '0852',
-                    endRaw: '1607',
-                    breakMin: 45,
-                    otStartRaw: '1607',
+                // 4. Anesthesia Other Time App State & Functions (麻酔その他)
+                anesthesiaOther: {
+                    jikoku1: '', // 1. 全身麻酔
+                    jikoku2: '', // 2. 麻酔終了
                     isNextDay: false,
                     clear() {
-                        this.startRaw = '';
-                        this.endRaw = '';
-                        this.breakMin = 45;
-                        this.otStartRaw = '';
+                        this.jikoku1 = '';
+                        this.jikoku2 = '';
                         this.isNextDay = false;
                     }
                 },
-                minsToHM(mins) {
-                    if (mins <= 0) return '0分';
-                    const h = Math.floor(mins / 60);
-                    const m = mins % 60;
-                    if (h === 0) return `${m}分`;
-                    if (m === 0) return `${h}時間`;
-                    return `${h}時間${m}分`;
-                },
-                get workResult() {
-                    const startStr = this.formatDisplay(this.work.startRaw);
-                    const endStr = this.formatDisplay(this.work.endRaw);
+                get anesthesiaOtherResult() {
+                    const s1 = this.formatDisplay(this.anesthesiaOther.jikoku1);
+                    const s2 = this.formatDisplay(this.anesthesiaOther.jikoku2);
 
-                    if (!/^\d{2}:\d{2}$/.test(startStr) || !/^\d{2}:\d{2}$/.test(endStr)) {
-                        return { valid: false, text: '出勤・退勤時刻を数字4桁で入力してください' };
+                    if (!/^\d{2}:\d{2}$/.test(s1) || !/^\d{2}:\d{2}$/.test(s2)) {
+                        return { valid: false, text: '全ての項目に数字4桁を入力してください' };
                     }
 
-                    const [sH, sM] = startStr.split(':').map(Number);
-                    const [eH, eM] = endStr.split(':').map(Number);
+                    const toMin = (str) => {
+                        const [h, m] = str.split(':').map(Number);
+                        return h * 60 + m;
+                    };
 
-                    let startMinVal = sH * 60 + sM;
-                    let endMinVal = eH * 60 + eM;
+                    let m1 = toMin(s1);
+                    let m2 = toMin(s2);
 
-                    if (this.work.isNextDay) endMinVal += 1440;
-
-                    let totalSpanMin = endMinVal - startMinVal;
-
-                    if (totalSpanMin < 0) {
-                        return { valid: false, text: '退勤時刻は出勤時刻より後の時間を指定してください（翌日の場合は「翌日」を選択）' };
+                    if (this.anesthesiaOther.isNextDay) {
+                        if (m2 < m1) m2 += 1440;
                     }
 
-                    const bMin = parseInt(this.work.breakMin, 10) || 0;
-                    let totalWorkMin = Math.max(0, totalSpanMin - bMin);
+                    const heisa5 = m2 - m1;
 
-                    let overtimeMin = 0;
-                    const otStr = this.formatDisplay(this.work.otStartRaw);
-                    
-                    if (/^\d{2}:\d{2}$/.test(otStr)) {
-                        const [otH, otM] = otStr.split(':').map(Number);
-                        let otMinVal = otH * 60 + otM;
-
-                        if (otMinVal < startMinVal && this.work.isNextDay) otMinVal += 1440;
-
-                        if (endMinVal > otMinVal) overtimeMin = endMinVal - otMinVal;
+                    if (heisa5 < 0) {
+                        return { valid: false, text: '時刻の前後関係（同日・翌日）を確認してください' };
                     }
 
                     return {
                         valid: true,
-                        totalWorkMin: totalWorkMin,
-                        totalWorkText: this.minsToHM(totalWorkMin),
-                        totalWorkDecimal: (totalWorkMin / 60).toFixed(2),
-                        overtimeMin: overtimeMin,
-                        overtimeText: this.minsToHM(overtimeMin),
-                        overtimeDecimal: (overtimeMin / 60).toFixed(2)
+                        heisa5: heisa5,
+                        heisa5HM: this.minsToHM(heisa5)
                     };
                 },
 
-                // 5. Time Calculator App State & Functions (筆算)
-                calc: {
-                    mode: 'time',
-                    h1: '',
-                    m1: '',
-                    op: '+',
-                    h2: '',
-                    m2: '',
+                // 5. Lung Isolation Time App State & Functions (分離肺換気)
+                lungIsolation: {
+                    masuikaisi: '',
+                    hidarisokugai: '',
+                    bunrikaisi: '',
+                    bunrishuuryou: '',
+                    gyougai: '',
+                    masuishuuryou: '',
                     isNextDay: false,
-                    activeField: 'h1',
-                    pressNum(num) {
-                        let val = this[this.activeField] || '';
-                        if (val === '0') val = '';
-
-                        if (this.activeField.startsWith('h')) {
-                            if (val.length < 3) this[this.activeField] = val + num.toString();
-                        } else {
-                            if (val.length < 2) this[this.activeField] = val + num.toString();
-                        }
-                    },
-                    setFocus(field) {
-                        this.activeField = field;
-                    },
-                    backspace() {
-                        let val = this[this.activeField] || '';
-                        if (val.length > 0) {
-                            this[this.activeField] = val.slice(0, -1);
-                        }
-                    },
                     clear() {
-                        this.h1 = '';
-                        this.m1 = '';
-                        this.h2 = '';
-                        this.m2 = '';
-                        this.op = '+';
+                        this.masuikaisi = '';
+                        this.hidarisokugai = '';
+                        this.bunrikaisi = '';
+                        this.bunrishuuryou = '';
+                        this.gyougai = '';
+                        this.masuishuuryou = '';
                         this.isNextDay = false;
-                        this.activeField = 'h1';
                     }
                 },
-                toMins(h, m) {
-                    const hours = parseInt(h, 10) || 0;
-                    const mins = parseInt(m, 10) || 0;
-                    return hours * 60 + mins;
-                },
-                formatMins(totalMins) {
-                    const isNegative = totalMins < 0;
-                    const absMins = Math.abs(totalMins);
-                    const h = Math.floor(absMins / 60);
-                    const m = absMins % 60;
+                get lungIsolationResult() {
+                    const s1 = this.formatDisplay(this.lungIsolation.masuikaisi);
+                    const s2 = this.formatDisplay(this.lungIsolation.hidarisokugai);
+                    const s3 = this.formatDisplay(this.lungIsolation.bunrikaisi);
+                    const s4 = this.formatDisplay(this.lungIsolation.bunrishuuryou);
+                    const s5 = this.formatDisplay(this.lungIsolation.gyougai);
+                    const s6 = this.formatDisplay(this.lungIsolation.masuishuuryou);
 
-                    let str = '';
-                    if (h > 0) str += `${h}時間`;
-                    if (m > 0 || h === 0) str += `${m}分`;
-                    return isNegative ? `-${str}` : str;
-                },
-                formatTimeResult(targetMins) {
-                    let dayShift = Math.floor(targetMins / 1440);
-                    let modMins = ((targetMins % 1440) + 1440) % 1440;
-                    let h = Math.floor(modMins / 60);
-                    let m = modMins % 60;
+                    if (
+                        !/^\d{2}:\d{2}$/.test(s1) ||
+                        !/^\d{2}:\d{2}$/.test(s2) ||
+                        !/^\d{2}:\d{2}$/.test(s3) ||
+                        !/^\d{2}:\d{2}$/.test(s4) ||
+                        !/^\d{2}:\d{2}$/.test(s5) ||
+                        !/^\d{2}:\d{2}$/.test(s6)
+                    ) {
+                        return { valid: false, text: '全ての項目に数字4桁を入力してください' };
+                    }
 
-                    let dayPrefix = '';
-                    if (dayShift === 1) dayPrefix = '翌日 ';
-                    else if (dayShift > 1) dayPrefix = `${dayShift}日後 `;
-                    else if (dayShift === -1) dayPrefix = '前日 ';
-                    else if (dayShift < -1) dayPrefix = `${Math.abs(dayShift)}日前 `;
+                    const toMin = (str) => {
+                        const [h, m] = str.split(':').map(Number);
+                        return h * 60 + m;
+                    };
 
-                    const formattedH = h.toString().padStart(2, '0');
-                    const formattedM = m.toString().padStart(2, '0');
+                    let masuikaisi = toMin(s1);
+                    let hidarisokugai = toMin(s2);
+                    let bunrikaisi = toMin(s3);
+                    let bunrishuuryou = toMin(s4);
+                    let gyougai = toMin(s5);
+                    let masuishuuryou = toMin(s6);
+
+                    if (this.lungIsolation.isNextDay) {
+                        if (hidarisokugai < masuikaisi) hidarisokugai += 1440;
+                        if (bunrikaisi < masuikaisi) bunrikaisi += 1440;
+                        if (bunrishuuryou < masuikaisi) bunrishuuryou += 1440;
+                        if (gyougai < masuikaisi) gyougai += 1440;
+                        if (masuishuuryou < masuikaisi) masuishuuryou += 1440;
+                    }
+
+                    // 計算結果１：閉鎖循環式全身麻酔４（側臥位） = (bunrikaisi-hidarisokugai)+(gyougai-bunrishuuryou)
+                    const res1 = (bunrikaisi - hidarisokugai) + (gyougai - bunrishuuryou);
+                    // 計算結果２：閉鎖循環式全身麻酔２（分離肺換気） = (bunrishuuryou-bunrikaisi)
+                    const res2 = (bunrishuuryou - bunrikaisi);
+                    // 計算結果３：閉鎖循環式全身麻酔５ = (masuishuuryou-masuikaisi)-(gyougai-hidarisokugai)
+                    const res3 = (masuishuuryou - masuikaisi) - (gyougai - hidarisokugai);
+
+                    if (
+                        (bunrikaisi - hidarisokugai) < 0 ||
+                        (gyougai - bunrishuuryou) < 0 ||
+                        res1 < 0 ||
+                        res2 < 0 ||
+                        res3 < 0
+                    ) {
+                        return { valid: false, text: '時刻の前後関係（同日・翌日）を確認してください' };
+                    }
 
                     return {
-                        timeText: `${dayPrefix}${h}時${m}分`,
-                        digitalText: `${dayPrefix}${formattedH}:${formattedM}`
+                        valid: true,
+                        res1: res1,
+                        res1HM: this.minsToHM(res1),
+                        res2: res2,
+                        res2HM: this.minsToHM(res2),
+                        res3: res3,
+                        res3HM: this.minsToHM(res3)
                     };
-                },
-                get calcResult() {
-                    const mins1 = this.toMins(this.calc.h1, this.calc.m1);
-                    const mins2 = this.toMins(this.calc.h2, this.calc.m2);
-
-                    if (this.calc.mode === 'diff') {
-                        let startMins = mins1;
-                        let endMins = mins2;
-                        if (this.calc.isNextDay) {
-                            endMins += 1440;
-                        }
-
-                        let diff = endMins - startMins;
-                        
-                        return {
-                            mode: 'diff',
-                            totalMins: diff,
-                            isValid: diff >= 0,
-                            hmText: this.formatMins(diff),
-                            minutesText: `${diff}分`,
-                            decimalText: (diff / 60).toFixed(2),
-                            text: diff >= 0 ? `${this.formatMins(diff)} (${diff}分)` : '時刻設定を確認してください'
-                        };
-                    } else if (this.calc.mode === 'time') {
-                        let total = this.calc.op === '+' ? mins1 + mins2 : mins1 - mins2;
-                        const timeRes = this.formatTimeResult(total);
-                        return {
-                            mode: 'time',
-                            totalMins: total,
-                            text: timeRes.timeText,
-                            subText: timeRes.digitalText
-                        };
-                    } else {
-                        let total = this.calc.op === '+' ? mins1 + mins2 : mins1 - mins2;
-                        return {
-                            mode: 'duration',
-                            totalMins: total,
-                            hmText: this.formatMins(total),
-                            decimalText: (total / 60).toFixed(2),
-                            text: this.formatMins(total)
-                        };
-                    }
                 }
             };
         }
@@ -725,8 +664,8 @@
                         <i class="fa-solid fa-toolbox"></i>
                     </div>
                     <div>
-                        <h1 class="text-base font-black tracking-wide text-slate-100 leading-tight">医療・業務時間計算</h1>
-                        <p class="text-[10px] text-slate-400">統合時間管理ツール</p>
+                        <h1 class="text-base font-black tracking-wide text-slate-100 leading-tight">時間計算アプリ</h1>
+                        <p class="text-[10px] text-slate-400">D2B・i-gel・麻酔時間ツール</p>
                     </div>
                 </div>
 
@@ -745,19 +684,19 @@
                         <i class="fa-solid fa-rotate-left"></i> クリア
                     </button>
                 </template>
-                <template x-if="currentTab === 'work'">
-                    <button @click="work.clear(); showToast('クリアしました')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1">
+                <template x-if="currentTab === 'anesthesia_other'">
+                    <button @click="anesthesiaOther.clear(); showToast('クリアしました')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1">
                         <i class="fa-solid fa-rotate-left"></i> クリア
                     </button>
                 </template>
-                <template x-if="currentTab === 'calc'">
-                    <button @click="calc.clear(); showToast('クリアしました')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1">
+                <template x-if="currentTab === 'lung_isolation'">
+                    <button @click="lungIsolation.clear(); showToast('クリアしました')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1">
                         <i class="fa-solid fa-rotate-left"></i> クリア
                     </button>
                 </template>
             </div>
 
-            <!-- Tab Navigation Buttons (5タブ構成: i-gelの次に麻酔時間) -->
+            <!-- Tab Navigation Buttons (5タブ構成) -->
             <nav class="grid grid-cols-5 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[11px] sm:text-xs font-bold">
                 <button @click="currentTab = 'd2b'"
                         :class="currentTab === 'd2b' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
@@ -777,17 +716,17 @@
                     <i class="fa-solid fa-syringe text-sm"></i>
                     <span>麻酔時間</span>
                 </button>
-                <button @click="currentTab = 'work'"
-                        :class="currentTab === 'work' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
+                <button @click="currentTab = 'anesthesia_other'"
+                        :class="currentTab === 'anesthesia_other' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
                         class="py-2 rounded-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 text-center">
-                    <i class="fa-solid fa-clock text-sm"></i>
-                    <span>勤務・残業</span>
+                    <i class="fa-solid fa-notes-medical text-sm"></i>
+                    <span>麻酔その他</span>
                 </button>
-                <button @click="currentTab = 'calc'"
-                        :class="currentTab === 'calc' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
+                <button @click="currentTab = 'lung_isolation'"
+                        :class="currentTab === 'lung_isolation' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
                         class="py-2 rounded-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 text-center">
-                    <i class="fa-solid fa-calculator text-sm"></i>
-                    <span>筆算</span>
+                    <i class="fa-solid fa-wind text-sm"></i>
+                    <span>分離肺換気</span>
                 </button>
             </nav>
         </div>
@@ -1169,137 +1108,92 @@
         </div>
 
         <!-- ==================================================== -->
-        <!-- 4. Work Time Calculator -->
+        <!-- 4. Anesthesia Other Calculator (麻酔その他) -->
         <!-- ==================================================== -->
-        <div x-show="currentTab === 'work'" x-transition:enter="transition ease-out duration-150" class="space-y-3">
-            
-            <!-- 本日の日にち（年月日・曜日）表示 -->
-            <div class="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 rounded-2xl p-3 sm:p-4 border border-indigo-800/50 shadow-lg flex items-center justify-between">
-                <div class="flex items-center space-x-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
-                        <i class="fa-regular fa-calendar-check text-lg"></i>
-                    </div>
-                    <div>
-                        <span class="text-[11px] text-indigo-300/80 font-bold block leading-none mb-1">本日の日付</span>
-                        <span class="text-base sm:text-lg font-black text-white font-mono tracking-wide" x-text="todayDateString"></span>
-                    </div>
-                </div>
-                <span class="text-xs bg-indigo-900/60 text-indigo-200 font-bold px-2.5 py-1 rounded-lg border border-indigo-700/50">
-                    本日勤務
-                </span>
-            </div>
-
+        <div x-show="currentTab === 'anesthesia_other'" x-transition:enter="transition ease-out duration-150">
             <section class="bg-slate-900 rounded-2xl shadow-2xl border border-slate-800 overflow-hidden">
                 <div class="bg-slate-950/90 text-slate-200 px-5 py-2.5 flex justify-between items-center border-b border-slate-800">
                     <span class="text-xs sm:text-sm font-bold flex items-center gap-2">
-                        <i class="fa-solid fa-bolt text-indigo-400"></i> 数字4桁を入力 (例: 0852)
+                        <i class="fa-solid fa-bolt text-emerald-400"></i> 数字4桁を入力 (例: 1200)
                     </span>
-                    <span class="text-[11px] text-slate-400 font-mono">勤務・残業</span>
+                    <div class="flex bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+                        <button @click="anesthesiaOther.isNextDay = false" :class="!anesthesiaOther.isNextDay ? 'bg-emerald-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'" class="px-2 py-0.5 rounded text-[11px] transition">同日</button>
+                        <button @click="anesthesiaOther.isNextDay = true" :class="anesthesiaOther.isNextDay ? 'bg-amber-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'" class="px-2 py-0.5 rounded text-[11px] transition flex items-center gap-1">
+                            <span>翌日跨ぎ</span><span class="text-[9px] bg-amber-950 px-1 rounded border border-amber-500/30">+24h</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="p-4 sm:p-5 space-y-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <!-- Start Time -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <!-- 1. 全身麻酔 -->
                         <div>
                             <div class="flex justify-between items-center mb-1">
-                                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">1. 出勤時刻</label>
-                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(work.startRaw) ? '認識: ' + formatDisplay(work.startRaw) : ''"></span>
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">1. 全身麻酔</label>
+                                <span class="text-xs font-mono font-bold text-emerald-400" x-text="formatDisplay(anesthesiaOther.jikoku1) ? '認識: ' + formatDisplay(anesthesiaOther.jikoku1) : ''"></span>
                             </div>
                             <div class="relative">
-                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="work.startRaw" placeholder="0852"
-                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2.5 text-2xl font-mono focus:outline-none focus:border-indigo-500 transition shadow-inner placeholder-slate-700 tracking-wider">
-                                <button x-show="work.startRaw" @click="work.startRaw = ''" class="absolute right-3 top-3.5 text-slate-500 hover:text-slate-300">
-                                    <i class="fa-solid fa-circle-xmark text-lg"></i>
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="anesthesiaOther.jikoku1" placeholder="1200"
+                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2 text-2xl font-mono focus:outline-none focus:border-emerald-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                                <button x-show="anesthesiaOther.jikoku1" @click="anesthesiaOther.jikoku1 = ''" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                                    <i class="fa-solid fa-circle-xmark text-base"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <!-- End Time -->
+                        <!-- 2. 麻酔終了 -->
                         <div>
                             <div class="flex justify-between items-center mb-1">
-                                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">2. 退勤時刻</label>
-                                <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800">
-                                    <button @click="work.isNextDay = false" :class="!work.isNextDay ? 'bg-indigo-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'" class="px-2.5 py-0.5 rounded text-xs transition">同日</button>
-                                    <button @click="work.isNextDay = true" :class="work.isNextDay ? 'bg-amber-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'" class="px-2.5 py-0.5 rounded text-xs transition flex items-center gap-1">
-                                        <span>翌日</span><span class="text-[9px] bg-amber-950 px-1 rounded border border-amber-500/30">+24h</span>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="flex justify-between items-center mb-1">
-                                <span></span>
-                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(work.endRaw) ? '認識: ' + formatDisplay(work.endRaw) : ''"></span>
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">2. 麻酔終了</label>
+                                <span class="text-xs font-mono font-bold text-emerald-400" x-text="formatDisplay(anesthesiaOther.jikoku2) ? '認識: ' + formatDisplay(anesthesiaOther.jikoku2) : ''"></span>
                             </div>
                             <div class="relative">
-                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="work.endRaw" placeholder="1607"
-                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2.5 text-2xl font-mono focus:outline-none focus:border-indigo-500 transition shadow-inner placeholder-slate-700 tracking-wider">
-                                <button x-show="work.endRaw" @click="work.endRaw = ''" class="absolute right-3 top-3.5 text-slate-500 hover:text-slate-300">
-                                    <i class="fa-solid fa-circle-xmark text-lg"></i>
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="anesthesiaOther.jikoku2" placeholder="1430"
+                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2 text-2xl font-mono focus:outline-none focus:border-emerald-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                                <button x-show="anesthesiaOther.jikoku2" @click="anesthesiaOther.jikoku2 = ''" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                                    <i class="fa-solid fa-circle-xmark text-base"></i>
                                 </button>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Break Time (残業開始時刻とデザイン統一) -->
-                    <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">3. 休憩時間 (分)</label>
-                        <div class="relative">
-                            <input type="number" inputmode="numeric" x-model="work.breakMin" placeholder="45"
-                                   class="w-full bg-slate-950/80 font-bold text-slate-300 border border-slate-800 rounded-lg pl-3 pr-10 py-1.5 text-base font-mono focus:outline-none focus:border-slate-600 transition shadow-inner placeholder-slate-700">
-                            <span class="absolute right-3 top-2 text-slate-500 font-bold text-xs">分</span>
-                        </div>
-                    </div>
-
-                    <!-- 残業開始時刻 -->
-                    <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">4. 残業開始時刻</label>
-                            <span class="text-xs font-mono font-medium text-slate-400" x-text="formatDisplay(work.otStartRaw) ? '認識: ' + formatDisplay(work.otStartRaw) : ''"></span>
-                        </div>
-                        <div class="relative">
-                            <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="work.otStartRaw" placeholder="1607"
-                                   class="w-full bg-slate-950/80 font-bold text-slate-300 border border-slate-800 rounded-lg pl-3 pr-8 py-1.5 text-base font-mono focus:outline-none focus:border-slate-600 transition shadow-inner placeholder-slate-700 tracking-wider">
-                            <button x-show="work.otStartRaw" @click="work.otStartRaw = ''" class="absolute right-2.5 top-2.5 text-slate-600 hover:text-slate-400">
-                                <i class="fa-solid fa-circle-xmark text-sm"></i>
-                            </button>
                         </div>
                     </div>
 
                     <!-- Result -->
-                    <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/30 rounded-2xl p-4 sm:p-5 text-white shadow-2xl border border-slate-800 relative overflow-hidden mt-2">
+                    <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/30 rounded-2xl p-4 sm:p-5 text-white shadow-2xl border border-slate-800 relative overflow-hidden mt-2">
                         <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
-                            <span class="bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">計算結果</span>
-                            <template x-if="workResult.valid">
-                                <button @click="copyText(`実労働: ${workResult.totalWorkText} (${workResult.totalWorkDecimal}h) / 残業: ${workResult.overtimeText} (${workResult.overtimeDecimal}h)`)" 
-                                        class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shadow flex items-center gap-1">
+                            <span class="bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">計算結果 (麻酔その他)</span>
+                            <template x-if="anesthesiaOtherResult.valid">
+                                <button @click="copyText(`閉鎖循環式全身麻酔５（その他）: ${anesthesiaOtherResult.heisa5}分 (${anesthesiaOtherResult.heisa5HM})`)" 
+                                        class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shadow flex items-center gap-1">
                                     <i class="fa-regular fa-copy"></i> 結果をコピー
                                 </button>
                             </template>
                         </div>
 
-                        <template x-if="!workResult.valid">
-                            <div class="text-slate-500 text-sm font-bold py-4 text-center" x-text="workResult.text"></div>
+                        <template x-if="!anesthesiaOtherResult.valid">
+                            <div class="text-slate-500 text-sm font-bold py-5 text-center" x-text="anesthesiaOtherResult.text"></div>
                         </template>
 
-                        <template x-if="workResult.valid">
+                        <template x-if="anesthesiaOtherResult.valid">
                             <div class="pt-3 space-y-3">
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div class="p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/30">
-                                        <div class="text-xs font-bold text-amber-400 uppercase tracking-wider">残業時間</div>
-                                        <div class="text-3xl font-black font-mono mt-1 text-amber-300" x-text="workResult.overtimeText"></div>
-                                        <div class="text-xs text-amber-400/80 font-mono mt-0.5" x-text="`(${workResult.overtimeDecimal}時間)`"></div>
+                                <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between">
+                                    <div>
+                                        <div class="text-xs font-bold text-emerald-300 tracking-wider">閉鎖循環式全身麻酔５（その他）</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">麻酔終了 － 全身麻酔</div>
                                     </div>
-                                    <div class="p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-500/30">
-                                        <div class="text-xs font-bold text-indigo-300 uppercase tracking-wider">実労働時間</div>
-                                        <div class="text-3xl font-black font-mono mt-1 text-indigo-200" x-text="workResult.totalWorkText"></div>
-                                        <div class="text-xs text-indigo-300/80 font-mono mt-0.5" x-text="`(${workResult.totalWorkDecimal}時間)`"></div>
+                                    <div class="text-right">
+                                        <div class="flex items-baseline justify-end gap-1.5">
+                                            <span class="text-3xl sm:text-4xl font-black font-mono text-emerald-300" x-text="anesthesiaOtherResult.heisa5"></span>
+                                            <span class="text-sm font-bold text-slate-300">分</span>
+                                        </div>
+                                        <div class="text-xs text-emerald-400/90 font-bold mt-0.5" x-text="`(${anesthesiaOtherResult.heisa5HM})`"></div>
                                     </div>
                                 </div>
                             </div>
                         </template>
 
                         <div class="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex justify-between items-center mt-2">
-                            <span>※ 実労働時間 ＝ 拘束時間 － 休憩時間</span>
-                            <span x-show="work.isNextDay" class="text-amber-400 font-bold">※ 翌日計算適用中 (+24h)</span>
+                            <span>算出式: 麻酔終了時刻 － 全身麻酔時刻</span>
+                            <span x-show="anesthesiaOther.isNextDay" class="text-amber-400 font-bold">※ 翌日跨ぎ適用中 (+24h)</span>
                         </div>
                     </div>
                 </div>
@@ -1307,173 +1201,183 @@
         </div>
 
         <!-- ==================================================== -->
-        <!-- 5. Time Calculator (筆算モード) -->
+        <!-- 5. Lung Isolation Time Calculator (分離肺換気) -->
         <!-- ==================================================== -->
-        <div x-show="currentTab === 'calc'" x-transition:enter="transition ease-out duration-150" class="space-y-4">
+        <div x-show="currentTab === 'lung_isolation'" x-transition:enter="transition ease-out duration-150">
             <section class="bg-slate-900 rounded-2xl shadow-2xl border border-slate-800 overflow-hidden">
-                <!-- Calc Mode Header Switch -->
-                <div class="bg-slate-950 p-2 border-b border-slate-800 grid grid-cols-3 gap-1">
-                    <button @click="calc.mode = 'time'"
-                            :class="calc.mode === 'time' ? 'bg-amber-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
-                            class="py-2 px-1 rounded-lg text-xs transition text-center flex flex-col sm:flex-row items-center justify-center gap-1">
-                        <i class="fa-solid fa-regular fa-clock"></i>
-                        <span>時刻 ＋ 時間</span>
-                    </button>
-                    <button @click="calc.mode = 'duration'"
-                            :class="calc.mode === 'duration' ? 'bg-amber-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
-                            class="py-2 px-1 rounded-lg text-xs transition text-center flex flex-col sm:flex-row items-center justify-center gap-1">
-                        <i class="fa-solid fa-hourglass-half"></i>
-                        <span>時間 ＋ 時間</span>
-                    </button>
-                    <button @click="calc.mode = 'diff'"
-                            :class="calc.mode === 'diff' ? 'bg-amber-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
-                            class="py-2 px-1 rounded-lg text-xs transition text-center flex flex-col sm:flex-row items-center justify-center gap-1">
-                        <i class="fa-solid fa-arrow-right-arrow-left"></i>
-                        <span>時刻間 差分</span>
-                    </button>
+                <div class="bg-slate-950/90 text-slate-200 px-5 py-2.5 flex justify-between items-center border-b border-slate-800">
+                    <span class="text-xs sm:text-sm font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-indigo-400"></i> 数字4桁を入力 (例: 0900)
+                    </span>
+                    <div class="flex bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+                        <button @click="lungIsolation.isNextDay = false" :class="!lungIsolation.isNextDay ? 'bg-indigo-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'" class="px-2 py-0.5 rounded text-[11px] transition">同日</button>
+                        <button @click="lungIsolation.isNextDay = true" :class="lungIsolation.isNextDay ? 'bg-amber-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'" class="px-2 py-0.5 rounded text-[11px] transition flex items-center gap-1">
+                            <span>翌日跨ぎ</span><span class="text-[9px] bg-amber-950 px-1 rounded border border-amber-500/30">+24h</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="p-4 sm:p-5 space-y-4">
-                    <!-- 筆算風ディスプレイ -->
-                    <div class="bg-slate-950 rounded-2xl p-4 border-2 border-amber-500/30 shadow-inner">
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="text-xs text-amber-400/80 font-bold uppercase tracking-wider flex items-center gap-1">
-                                <i class="fa-solid fa-pen-nib"></i> 筆算ディスプレイ
-                            </span>
-                            <!-- 翌日切り替え（時刻差分モード時） -->
-                            <template x-if="calc.mode === 'diff'">
-                                <div class="flex bg-slate-900 p-0.5 rounded-lg border border-slate-800">
-                                    <button @click="calc.isNextDay = false" :class="!calc.isNextDay ? 'bg-amber-600 text-white font-bold' : 'text-slate-400'" class="px-2 py-0.5 rounded text-[10px]">同日</button>
-                                    <button @click="calc.isNextDay = true" :class="calc.isNextDay ? 'bg-amber-600 text-white font-bold' : 'text-slate-400'" class="px-2 py-0.5 rounded text-[10px]">翌日(+24h)</button>
-                                </div>
-                            </template>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <!-- 1. 全身麻酔 (masuikaisi) -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">1. 全身麻酔</label>
+                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(lungIsolation.masuikaisi) ? '認識: ' + formatDisplay(lungIsolation.masuikaisi) : ''"></span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="lungIsolation.masuikaisi" placeholder="0900"
+                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2 text-2xl font-mono focus:outline-none focus:border-indigo-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                                <button x-show="lungIsolation.masuikaisi" @click="lungIsolation.masuikaisi = ''" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                                    <i class="fa-solid fa-circle-xmark text-base"></i>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- 筆算領域 -->
-                        <div class="space-y-2 font-mono text-right py-2">
-                            <!-- 上の段 (h1 / m1) -->
-                            <div class="flex justify-end items-baseline gap-2">
-                                <!-- 上の段: 時 -->
-                                <div @click="calc.setFocus('h1')"
-                                     :class="calc.activeField === 'h1' ? 'border-amber-400 bg-amber-950/40 text-amber-200 ring-2 ring-amber-400/50' : 'border-slate-800 bg-slate-900/80 text-slate-200'"
-                                     class="cursor-pointer border-2 rounded-xl px-3 py-1.5 transition flex items-baseline gap-1 min-w-[90px] justify-end">
-                                    <span class="text-2xl sm:text-3xl font-black min-h-[2rem]" x-text="calc.h1"></span>
-                                    <span class="text-xs font-sans text-slate-400 font-bold" x-text="calc.mode === 'duration' ? '時間' : '時'"></span>
-                                </div>
-                                <!-- 上の段: 分 -->
-                                <div @click="calc.setFocus('m1')"
-                                     :class="calc.activeField === 'm1' ? 'border-amber-400 bg-amber-950/40 text-amber-200 ring-2 ring-amber-400/50' : 'border-slate-800 bg-slate-900/80 text-slate-200'"
-                                     class="cursor-pointer border-2 rounded-xl px-3 py-1.5 transition flex items-baseline gap-1 min-w-[80px] justify-end">
-                                    <span class="text-2xl sm:text-3xl font-black min-h-[2rem]" x-text="calc.m1"></span>
-                                    <span class="text-xs font-sans text-slate-400 font-bold">分</span>
-                                </div>
+                        <!-- 2. 左側臥位 (hidarisokugai) -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">2. 左側臥位</label>
+                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(lungIsolation.hidarisokugai) ? '認識: ' + formatDisplay(lungIsolation.hidarisokugai) : ''"></span>
                             </div>
-
-                            <!-- 演算子 + 下の段 -->
-                            <div class="flex justify-between items-center gap-2 pt-1">
-                                <!-- 演算子ボタン (時刻差分モード以外) -->
-                                <div>
-                                    <template x-if="calc.mode !== 'diff'">
-                                        <button @click="calc.op = calc.op === '+' ? '-' : '+'" 
-                                                class="w-12 h-12 bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/50 rounded-xl text-amber-300 text-2xl font-black flex items-center justify-center transition active:scale-95 shadow">
-                                            <span x-text="calc.op"></span>
-                                        </button>
-                                    </template>
-                                    <template x-if="calc.mode === 'diff'">
-                                        <span class="text-xs text-slate-500 font-sans font-bold px-2">〜</span>
-                                    </template>
-                                </div>
-
-                                <!-- 下の段 (h2 / m2) -->
-                                <div class="flex justify-end items-baseline gap-2">
-                                    <!-- 下の段: 時 / 時間 -->
-                                    <div @click="calc.setFocus('h2')"
-                                         :class="calc.activeField === 'h2' ? 'border-amber-400 bg-amber-950/40 text-amber-200 ring-2 ring-amber-400/50' : 'border-slate-800 bg-slate-900/80 text-slate-200'"
-                                         class="cursor-pointer border-2 rounded-xl px-3 py-1.5 transition flex items-baseline gap-1 min-w-[90px] justify-end">
-                                        <span class="text-2xl sm:text-3xl font-black min-h-[2rem]" x-text="calc.h2"></span>
-                                        <span class="text-xs font-sans text-slate-400 font-bold" 
-                                              x-text="(calc.mode === 'time' || calc.mode === 'duration') ? '時間' : '時'"></span>
-                                    </div>
-                                    <!-- 下の段: 分 -->
-                                    <div @click="calc.setFocus('m2')"
-                                         :class="calc.activeField === 'm2' ? 'border-amber-400 bg-amber-950/40 text-amber-200 ring-2 ring-amber-400/50' : 'border-slate-800 bg-slate-900/80 text-slate-200'"
-                                         class="cursor-pointer border-2 rounded-xl px-3 py-1.5 transition flex items-baseline gap-1 min-w-[80px] justify-end">
-                                        <span class="text-2xl sm:text-3xl font-black min-h-[2rem]" x-text="calc.m2"></span>
-                                        <span class="text-xs font-sans text-slate-400 font-bold">分</span>
-                                    </div>
-                                </div>
+                            <div class="relative">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="lungIsolation.hidarisokugai" placeholder="0930"
+                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2 text-2xl font-mono focus:outline-none focus:border-indigo-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                                <button x-show="lungIsolation.hidarisokugai" @click="lungIsolation.hidarisokugai = ''" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                                    <i class="fa-solid fa-circle-xmark text-base"></i>
+                                </button>
                             </div>
+                        </div>
 
-                            <!-- 筆算の横線 -->
-                            <div class="border-b-2 border-slate-700 my-2"></div>
+                        <!-- 3. 分離肺換気開始 (bunrikaisi) -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">3. 分離肺換気開始</label>
+                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(lungIsolation.bunrikaisi) ? '認識: ' + formatDisplay(lungIsolation.bunrikaisi) : ''"></span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="lungIsolation.bunrikaisi" placeholder="1000"
+                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2 text-2xl font-mono focus:outline-none focus:border-indigo-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                                <button x-show="lungIsolation.bunrikaisi" @click="lungIsolation.bunrikaisi = ''" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                                    <i class="fa-solid fa-circle-xmark text-base"></i>
+                                </button>
+                            </div>
+                        </div>
 
-                            <!-- 筆算の答え表示 -->
-                            <div class="flex justify-between items-center pt-1">
-                                <span class="text-xs font-sans font-bold text-slate-500">計算結果</span>
-                                <div class="text-right">
-                                    <div class="text-3xl sm:text-4xl font-black text-amber-400" x-text="calcResult.text"></div>
-                                    <template x-if="calcResult.subText">
-                                        <div class="text-xs text-slate-400 font-mono" x-text="`(${calcResult.subText})`"></div>
-                                    </template>
-                                    <template x-if="calcResult.decimalText">
-                                        <div class="text-xs text-slate-400 font-mono" x-text="`＝ ${calcResult.decimalText}時間`"></div>
-                                    </template>
-                                </div>
+                        <!-- 4. 分離肺換気終了 (bunrishuuryou) -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">4. 分離肺換気終了</label>
+                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(lungIsolation.bunrishuuryou) ? '認識: ' + formatDisplay(lungIsolation.bunrishuuryou) : ''"></span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="lungIsolation.bunrishuuryou" placeholder="1130"
+                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2 text-2xl font-mono focus:outline-none focus:border-indigo-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                                <button x-show="lungIsolation.bunrishuuryou" @click="lungIsolation.bunrishuuryou = ''" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                                    <i class="fa-solid fa-circle-xmark text-base"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 5. 仰臥位 (gyougai) -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">5. 仰臥位</label>
+                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(lungIsolation.gyougai) ? '認識: ' + formatDisplay(lungIsolation.gyougai) : ''"></span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="lungIsolation.gyougai" placeholder="1200"
+                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2 text-2xl font-mono focus:outline-none focus:border-indigo-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                                <button x-show="lungIsolation.gyougai" @click="lungIsolation.gyougai = ''" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                                    <i class="fa-solid fa-circle-xmark text-base"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 6. 麻酔終了 (masuishuuryou) -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">6. 麻酔終了</label>
+                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(lungIsolation.masuishuuryou) ? '認識: ' + formatDisplay(lungIsolation.masuishuuryou) : ''"></span>
+                            </div>
+                            <div class="relative">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" x-model="lungIsolation.masuishuuryou" placeholder="1230"
+                                       class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2 text-2xl font-mono focus:outline-none focus:border-indigo-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                                <button x-show="lungIsolation.masuishuuryou" @click="lungIsolation.masuishuuryou = ''" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                                    <i class="fa-solid fa-circle-xmark text-base"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- テンキーパッド -->
-                    <div class="bg-slate-950/80 p-3 rounded-2xl border border-slate-800 space-y-2">
-                        <div class="flex justify-between items-center text-xs text-slate-400 px-1 mb-1 font-bold">
-                            <span>選択中: 
-                                <span class="text-amber-400 font-mono font-bold" 
-                                      x-text="calc.activeField === 'h1' ? '上の段 (時/時間)' : 
-                                             calc.activeField === 'm1' ? '上の段 (分)' : 
-                                             calc.activeField === 'h2' ? ((calc.mode === 'time' || calc.mode === 'duration') ? '下の段 (時間)' : '下の段 (時)') : '下の段 (分)'"></span>
-                            </span>
-                            <button @click="copyText(calcResult.text)" class="text-amber-400 hover:underline flex items-center gap-1">
-                                <i class="fa-regular fa-copy"></i> 答えをコピー
-                            </button>
+                    <!-- Result (計算結果1・2・3) -->
+                    <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/30 rounded-2xl p-4 sm:p-5 text-white shadow-2xl border border-slate-800 relative overflow-hidden mt-2">
+                        <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+                            <span class="bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">計算結果 (分離肺換気)</span>
+                            <template x-if="lungIsolationResult.valid">
+                                <button @click="copyText(`閉鎖循環式全身麻酔４（側臥位）: ${lungIsolationResult.res1}分 / 閉鎖循環式全身麻酔２（分離肺換気）: ${lungIsolationResult.res2}分 / 閉鎖循環式全身麻酔５: ${lungIsolationResult.res3}分`)" 
+                                        class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shadow flex items-center gap-1">
+                                    <i class="fa-regular fa-copy"></i> 結果をコピー
+                                </button>
+                            </template>
                         </div>
 
-                        <!-- スマホテンキーグリッド -->
-                        <div class="grid grid-cols-4 gap-1.5 font-mono">
-                            <!-- 1段目: 1, 2, 3, BS -->
-                            <button @click="calc.pressNum(1)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">1</button>
-                            <button @click="calc.pressNum(2)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">2</button>
-                            <button @click="calc.pressNum(3)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">3</button>
-                            <button @click="calc.backspace()" class="bg-rose-950/60 hover:bg-rose-900 border border-rose-800 text-rose-300 font-bold text-base p-3 rounded-xl transition flex items-center justify-center active:scale-95 shadow">
-                                <i class="fa-solid fa-delete-left"></i>
-                            </button>
+                        <template x-if="!lungIsolationResult.valid">
+                            <div class="text-slate-500 text-sm font-bold py-5 text-center" x-text="lungIsolationResult.text"></div>
+                        </template>
 
-                            <!-- 2段目: 4, 5, 6, AC -->
-                            <button @click="calc.pressNum(4)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">4</button>
-                            <button @click="calc.pressNum(5)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">5</button>
-                            <button @click="calc.pressNum(6)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">6</button>
-                            <button @click="calc.clear(); showToast('クリアしました')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs p-3 rounded-xl transition active:scale-95 shadow font-sans">
-                                AC
-                            </button>
+                        <template x-if="lungIsolationResult.valid">
+                            <div class="pt-3 space-y-3">
+                                <!-- 計算結果１：閉鎖循環式全身麻酔４（側臥位） -->
+                                <div class="p-3.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 flex items-center justify-between">
+                                    <div>
+                                        <div class="text-xs font-bold text-cyan-300 tracking-wider">計算結果１：閉鎖循環式全身麻酔４（側臥位）</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">(分離肺換気開始 － 左側臥位) ＋ (仰臥位 － 分離肺換気終了)</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="flex items-baseline justify-end gap-1.5">
+                                            <span class="text-3xl sm:text-4xl font-black font-mono text-cyan-300" x-text="lungIsolationResult.res1"></span>
+                                            <span class="text-sm font-bold text-slate-300">分</span>
+                                        </div>
+                                        <div class="text-xs text-cyan-400/90 font-bold mt-0.5" x-text="`(${lungIsolationResult.res1HM})`"></div>
+                                    </div>
+                                </div>
 
-                            <!-- 3段目: 7, 8, 9, 次へ -->
-                            <button @click="calc.pressNum(7)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">7</button>
-                            <button @click="calc.pressNum(8)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">8</button>
-                            <button @click="calc.pressNum(9)" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">9</button>
-                            <!-- 次のフィールドへ移動 -->
-                            <button @click="
-                                calc.activeField = calc.activeField === 'h1' ? 'm1' : 
-                                                  calc.activeField === 'm1' ? 'h2' : 
-                                                  calc.activeField === 'h2' ? 'm2' : 'h1'
-                            " class="bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/40 text-amber-300 font-bold text-xs p-3 rounded-xl transition flex items-center justify-center active:scale-95 font-sans">
-                                次へ <i class="fa-solid fa-chevron-right ml-1"></i>
-                            </button>
+                                <!-- 計算結果２：閉鎖循環式全身麻酔２（分離肺換気） -->
+                                <div class="p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-500/30 flex items-center justify-between">
+                                    <div>
+                                        <div class="text-xs font-bold text-indigo-300 tracking-wider">計算結果２：閉鎖循環式全身麻酔２（分離肺換気）</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">分離肺換気終了 － 分離肺換気開始</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="flex items-baseline justify-end gap-1.5">
+                                            <span class="text-3xl sm:text-4xl font-black font-mono text-indigo-300" x-text="lungIsolationResult.res2"></span>
+                                            <span class="text-sm font-bold text-slate-300">分</span>
+                                        </div>
+                                        <div class="text-xs text-indigo-400/90 font-bold mt-0.5" x-text="`(${lungIsolationResult.res2HM})`"></div>
+                                    </div>
+                                </div>
 
-                            <!-- 4段目: 0, 00, 符号切り替え -->
-                            <button @click="calc.pressNum(0)" class="col-span-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl p-3 rounded-xl transition shadow">0</button>
-                            <button @click="calc.pressNum('00')" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-lg p-3 rounded-xl transition shadow">00</button>
-                            <button @click="calc.op = calc.op === '+' ? '-' : '+'" x-show="calc.mode !== 'diff'" class="bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xl p-3 rounded-xl transition active:scale-95 shadow">
-                                <span x-text="calc.op"></span>
-                            </button>
+                                <!-- 計算結果３：閉鎖循環式全身麻酔５ -->
+                                <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between">
+                                    <div>
+                                        <div class="text-xs font-bold text-emerald-300 tracking-wider">計算結果３：閉鎖循環式全身麻酔５</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">(麻酔終了 － 全身麻酔) － (仰臥位 － 左側臥位)</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="flex items-baseline justify-end gap-1.5">
+                                            <span class="text-3xl sm:text-4xl font-black font-mono text-emerald-300" x-text="lungIsolationResult.res3"></span>
+                                            <span class="text-sm font-bold text-slate-300">分</span>
+                                        </div>
+                                        <div class="text-xs text-emerald-400/90 font-bold mt-0.5" x-text="`(${lungIsolationResult.res3HM})`"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <div class="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex justify-between items-center mt-2">
+                            <span>※ 4桁の時刻（例: 0900 → 09:00）を入力</span>
+                            <span x-show="lungIsolation.isNextDay" class="text-amber-400 font-bold">※ 翌日跨ぎ適用中 (+24h)</span>
                         </div>
                     </div>
                 </div>
