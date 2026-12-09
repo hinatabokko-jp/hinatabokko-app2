@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>医療時間計算アプリ</title>
+    <title>時間計算アプリ</title>
 
     <!-- PWA Web Meta Tags -->
     <meta name="theme-color" content="#0f172a">
@@ -202,7 +202,7 @@
     <script>
         function combinedApp() {
             return {
-                currentTab: 'anesthesia', // 初期タブ: 'd2b', 'igel', 'anesthesia', 'anesthesia_other', 'lung_isolation'
+                currentTab: 'anesthesia', // 初期タブ: 'd2b', 'igel', 'anesthesia', 'anesthesia_other', 'lung_isolation', 'synthetic_air'
 
                 toast: {
                     show: false,
@@ -572,6 +572,31 @@
                         res3: res3,
                         res3HM: this.minsToHM(res3)
                     };
+                },
+
+                // 6. Synthetic Air Calculator State & Functions (合成空気)
+                syntheticAir: {
+                    gouseikuuki: '',
+                    clear() {
+                        this.gouseikuuki = '';
+                    }
+                },
+                get syntheticAirResult() {
+                    if (this.syntheticAir.gouseikuuki === '' || this.syntheticAir.gouseikuuki === null) {
+                        return { valid: false, text: '合成空気の値を入力してください' };
+                    }
+                    const gouseikuuki = parseFloat(this.syntheticAir.gouseikuuki);
+                    if (isNaN(gouseikuuki)) {
+                        return { valid: false, text: '有効な数値を入力してください' };
+                    }
+                    const chisso = Math.round(gouseikuuki * 0.78);
+                    const sanso = Math.round((gouseikuuki - chisso) * 1000000) / 1000000;
+
+                    return {
+                        valid: true,
+                        chisso: chisso,
+                        sanso: sanso
+                    };
                 }
             };
         }
@@ -694,10 +719,15 @@
                         <i class="fa-solid fa-rotate-left"></i> クリア
                     </button>
                 </template>
+                <template x-if="currentTab === 'synthetic_air'">
+                    <button @click="syntheticAir.clear(); showToast('クリアしました')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1">
+                        <i class="fa-solid fa-rotate-left"></i> クリア
+                    </button>
+                </template>
             </div>
 
-            <!-- Tab Navigation Buttons (5タブ構成) -->
-            <nav class="grid grid-cols-5 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[11px] sm:text-xs font-bold">
+            <!-- Tab Navigation Buttons (6タブ構成) -->
+            <nav class="grid grid-cols-6 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[10px] sm:text-xs font-bold">
                 <button @click="currentTab = 'd2b'"
                         :class="currentTab === 'd2b' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
                         class="py-2 rounded-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 text-center">
@@ -727,6 +757,12 @@
                         class="py-2 rounded-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 text-center">
                     <i class="fa-solid fa-wind text-sm"></i>
                     <span>分離肺換気</span>
+                </button>
+                <button @click="currentTab = 'synthetic_air'"
+                        :class="currentTab === 'synthetic_air' ? 'bg-sky-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
+                        class="py-2 rounded-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 text-center">
+                    <i class="fa-solid fa-cloud text-sm"></i>
+                    <span>合成空気</span>
                 </button>
             </nav>
         </div>
@@ -1252,7 +1288,7 @@
                         <!-- 3. 分離肺換気開始 (bunrikaisi) -->
                         <div>
                             <div class="flex justify-between items-center mb-1">
-                                <label class="block text-xs font-bold text-slate-400 tracking-wider">3. 分離肺換気開始</label>
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">3. 分離肺換気使用開始</label>
                                 <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(lungIsolation.bunrikaisi) ? '認識: ' + formatDisplay(lungIsolation.bunrikaisi) : ''"></span>
                             </div>
                             <div class="relative">
@@ -1267,7 +1303,7 @@
                         <!-- 4. 分離肺換気終了 (bunrishuuryou) -->
                         <div>
                             <div class="flex justify-between items-center mb-1">
-                                <label class="block text-xs font-bold text-slate-400 tracking-wider">4. 分離肺換気終了</label>
+                                <label class="block text-xs font-bold text-slate-400 tracking-wider">4. 分離肺換気使用終了</label>
                                 <span class="text-xs font-mono font-bold text-indigo-400" x-text="formatDisplay(lungIsolation.bunrishuuryou) ? '認識: ' + formatDisplay(lungIsolation.bunrishuuryou) : ''"></span>
                             </div>
                             <div class="relative">
@@ -1378,6 +1414,87 @@
                         <div class="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex justify-between items-center mt-2">
                             <span>※ 4桁の時刻（例: 0900 → 09:00）を入力</span>
                             <span x-show="lungIsolation.isNextDay" class="text-amber-400 font-bold">※ 翌日跨ぎ適用中 (+24h)</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================================================== -->
+        <!-- 6. Synthetic Air Calculator (合成空気) -->
+        <!-- ==================================================== -->
+        <div x-show="currentTab === 'synthetic_air'" x-transition:enter="transition ease-out duration-150">
+            <section class="bg-slate-900 rounded-2xl shadow-2xl border border-slate-800 overflow-hidden">
+                <div class="bg-slate-950/90 text-slate-200 px-5 py-2.5 flex justify-between items-center border-b border-slate-800">
+                    <span class="text-xs sm:text-sm font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-sky-400"></i> 合成空気量を入力 (例: 315)
+                    </span>
+                    <span class="text-[11px] text-slate-400 font-mono">合成空気計算</span>
+                </div>
+
+                <div class="p-4 sm:p-5 space-y-4">
+                    <!-- １．合成空気 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-xs font-bold text-slate-400 tracking-wider">１．合成空気</label>
+                        </div>
+                        <div class="relative">
+                            <input type="number" inputmode="decimal" step="any" x-model="syntheticAir.gouseikuuki" placeholder="315"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-10 py-2.5 text-2xl font-mono focus:outline-none focus:border-sky-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="syntheticAir.gouseikuuki" @click="syntheticAir.gouseikuuki = ''" class="absolute right-3 top-3.5 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Result (２．窒素 & ３．酸素) -->
+                    <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-sky-950/30 rounded-2xl p-4 sm:p-5 text-white shadow-2xl border border-slate-800 relative overflow-hidden mt-2">
+                        <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+                            <span class="bg-sky-600/30 border border-sky-500/40 text-sky-300 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">計算結果 (合成空気)</span>
+                            <template x-if="syntheticAirResult.valid">
+                                <button @click="copyText(`窒素（0.78）72548: ${syntheticAirResult.chisso} / 酸素 72546: ${syntheticAirResult.sanso}`)" 
+                                        class="bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shadow flex items-center gap-1">
+                                    <i class="fa-regular fa-copy"></i> 結果をコピー
+                                </button>
+                            </template>
+                        </div>
+
+                        <template x-if="!syntheticAirResult.valid">
+                            <div class="text-slate-500 text-sm font-bold py-5 text-center" x-text="syntheticAirResult.text"></div>
+                        </template>
+
+                        <template x-if="syntheticAirResult.valid">
+                            <div class="pt-3 space-y-3">
+                                <!-- ２．窒素（0.78）72548 -->
+                                <div class="p-3.5 rounded-xl bg-sky-950/40 border border-sky-500/30 flex items-center justify-between">
+                                    <div>
+                                        <div class="text-xs font-bold text-sky-300 tracking-wider">２．窒素（0.78）72548</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">合成空気 × 0.78（小数点第1位四捨五入）</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="flex items-baseline justify-end gap-1.5">
+                                            <span class="text-3xl sm:text-4xl font-black font-mono text-sky-300" x-text="syntheticAirResult.chisso"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- ３．酸素 72546 -->
+                                <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between">
+                                    <div>
+                                        <div class="text-xs font-bold text-emerald-300 tracking-wider">３．酸素 72546</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">合成空気 － 窒素</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="flex items-baseline justify-end gap-1.5">
+                                            <span class="text-3xl sm:text-4xl font-black font-mono text-emerald-300" x-text="syntheticAirResult.sanso"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <div class="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex justify-between items-center mt-2">
+                            <span>算出式: 窒素 = round(合成空気 × 0.78) / 酸素 = 合成空気 － 窒素</span>
                         </div>
                     </div>
                 </div>
