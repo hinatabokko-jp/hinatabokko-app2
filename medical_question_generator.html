@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>医療事務質問テキスト生成アプリ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f1419;
+  --surface: #1a2028;
+  --surface-raised: #232b36;
+  --ink: #e8ecf1;
+  --muted: #8b97a8;
+  --accent: #4ecdc4;
+  --accent-weak: color-mix(in oklab, var(--accent) 15%, var(--surface));
+  --accent-strong: #3dbdb5;
+  --line: color-mix(in oklab, var(--ink) 12%, transparent);
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+  --radius: 14px;
+  --space: clamp(1rem, 0.8rem + 1vw, 1.5rem);
+  --step-0: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+  --step-1: clamp(1.2rem, 1.1rem + 0.6vw, 1.5rem);
+  --step-2: clamp(1.5rem, 1.3rem + 1.2vw, 2.25rem);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.8;
+  font-size: var(--step-0);
+  padding: var(--space);
+  min-height: 100vh;
+}
+
+.container {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+header {
+  text-align: center;
+  margin-bottom: calc(var(--space) * 1.5);
+}
+
+header h1 {
+  font-size: var(--step-2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+header p {
+  color: var(--muted);
+  margin-top: 0.5rem;
+  font-size: var(--step-0);
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--space);
+  margin-bottom: var(--space);
+  border: 1px solid var(--line);
+}
+
+.card-title {
+  font-size: var(--step-1);
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.card-title .num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8em;
+  height: 1.8em;
+  background: var(--accent);
+  color: #0f1419;
+  border-radius: 50%;
+  font-size: 0.85em;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  border: none;
+  border-radius: 10px;
+  padding: 0.75em 1.2em;
+  font-family: inherit;
+  font-size: var(--step-0);
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.btn:active { transform: translateY(1px); }
+
+.btn-primary {
+  background: var(--accent);
+  color: #0f1419;
+  box-shadow: 0 2px 6px rgba(78,205,196,0.25);
+}
+
+.btn-primary:hover {
+  background: var(--accent-strong);
+  box-shadow: 0 4px 10px rgba(78,205,196,0.35);
+}
+
+.btn-secondary {
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.btn-secondary:hover {
+  background: color-mix(in oklab, var(--accent) 20%, var(--surface-raised));
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.btn-row:last-child { margin-bottom: 0; }
+
+textarea {
+  width: 100%;
+  min-height: 120px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.85em 1em;
+  font-family: inherit;
+  font-size: var(--step-0);
+  line-height: 1.7;
+  color: var(--ink);
+  background: var(--surface-raised);
+  resize: vertical;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent);
+}
+
+textarea[readonly] {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.9em;
+  margin-top: 0.4rem;
+}
+
+.copy-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.copy-row textarea {
+  flex: 1 1 0;
+  min-width: 240px;
+  min-height: 160px;
+}
+
+.copy-row .btn {
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(120%);
+  background: var(--surface-raised);
+  color: var(--ink);
+  padding: 0.7em 1.2em;
+  border-radius: 999px;
+  font-size: 0.95em;
+  font-weight: 500;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  opacity: 0;
+  transition: transform 0.35s cubic-bezier(.2,.8,.2,1), opacity 0.35s ease;
+  pointer-events: none;
+  z-index: 1000;
+  white-space: nowrap;
+}
+
+.toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+@media (max-width: 520px) {
+  .copy-row { flex-direction: column; }
+  .copy-row .btn { width: 100%; }
+}
+
+@media print {
+  body { background: #fff; color: #000; }
+  .no-print { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>医療事務質問テキスト生成アプリ</h1>
+    <p>チャットAIへの質問文を、ボタン操作で素早く組み立てます</p>
+  </header>
+
+  <section class="card">
+    <div class="card-title"><span class="num">1</span> 質問内容の選択</div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="setQuestionA()">言葉の意味を教えてほしい</button>
+      <button class="btn btn-secondary" onclick="setQuestionB()">Kコードを教えてほしい</button>
+      <button class="btn btn-secondary" onclick="setQuestionC()">器材について教えてほしい</button>
+    </div>
+    <textarea id="questionBox" placeholder="ここに質問テンプレートが入ります。直接編集も可能です"></textarea>
+    <p class="hint">※ボタンを押すとテンプレートが入力されます。必要に応じて直接編集できます</p>
+  </section>
+
+  <section class="card">
+    <div class="card-title"><span class="num">2</span> 自由入力（言葉・日付・補足など）</div>
+    <textarea id="freeBox" placeholder="例）STEMI&#10;例）2024年12月10日施行"></textarea>
+    <p class="hint">カルテの言葉や施行日など、追記したい内容を入力してください</p>
+  </section>
+
+  <section class="card">
+    <div class="card-title"><span class="num">3</span> 完成文章</div>
+    <div class="copy-row">
+      <textarea id="resultBox" readonly placeholder="ここに完成した文章が表示されます"></textarea>
+      <button class="btn btn-primary" onclick="askAI()">AIに質問する</button>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="toast">コピーしました！</div>
+
+<script>
+const PREFIX = '医療事務の質問です。\n\n';
+
+const questionBox = document.getElementById('questionBox');
+const freeBox = document.getElementById('freeBox');
+const resultBox = document.getElementById('resultBox');
+const toast = document.getElementById('toast');
+
+function updateResult() {
+  const parts = [];
+  if (questionBox.value.trim()) parts.push(questionBox.value.trim());
+  if (freeBox.value.trim()) parts.push(freeBox.value.trim());
+  resultBox.value = parts.join('\n\n');
+}
+
+function setQuestionA() {
+  questionBox.value = PREFIX + 'カルテに書いてある言葉の意味を教えてほしい。言葉は、';
+  updateResult();
+  setTimeout(() => freeBox.focus(), 50);
+}
+
+function setQuestionB() {
+  questionBox.value = PREFIX + '手技がどれになるのかを教えてほしいです（手術ならKコード、処置ならJコード、検査ならDコード、というコードを教えてほしい）。現在のものを教えてほしいので、主にしろぼんネットというウェブサイトの情報を頼りに、現行ではコードは何になるかを調べて、算定要件なども含めて、詳しく教えてほしい。施行されたのは';
+  updateResult();
+  setTimeout(() => freeBox.focus(), 50);
+}
+
+function setQuestionC() {
+  questionBox.value = PREFIX + '器材の、製品番号、正式名称、償還価格、償還名称を調べて教えてほしい。特定保健医療材料としての情報を教えてください。償還価格は改定されることがあるので、古い情報は避けて、可能な限り新しい情報を探してきてほしい。調べてほしい器材は、';
+  updateResult();
+  setTimeout(() => freeBox.focus(), 50);
+}
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function askAI() {
+  updateResult();
+  if (!resultBox.value) {
+    showToast('テキストが空です');
+    return;
+  }
+  navigator.clipboard.writeText(resultBox.value).then(() => {
+    showToast('コピーしてチャットを開きます');
+    setTimeout(() => {
+      window.open('https://chat.sakana.ai', '_blank');
+    }, 400);
+  }).catch(() => {
+    resultBox.select();
+    document.execCommand('copy');
+    window.open('https://chat.sakana.ai', '_blank');
+  });
+}
+
+[questionBox, freeBox].forEach(box => {
+  box.addEventListener('input', updateResult);
+});
+</script>
+</body>
+</html>
