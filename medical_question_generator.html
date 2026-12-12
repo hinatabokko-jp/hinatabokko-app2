@@ -105,7 +105,7 @@ header p {
   font-size: var(--step-0);
   font-weight: 500;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
   line-height: 1.4;
   text-align: center;
 }
@@ -132,6 +132,15 @@ header p {
 .btn-secondary:hover {
   background: color-mix(in oklab, var(--accent) 20%, var(--surface-raised));
   border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
+}
+
+/* 選択中のボタン */
+.btn-secondary.selected {
+  background: var(--accent);
+  color: #0f1419;
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(78,205,196,0.3);
+  font-weight: 700;
 }
 
 .btn-row {
@@ -167,6 +176,24 @@ textarea:focus {
 textarea[readonly] {
   background: var(--bg);
   color: var(--muted);
+}
+
+/* 質問テンプレート表示用: 存在感を抑える */
+#questionBox {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 0.85em;
+  padding: 0.5em 0.2em;
+  min-height: 60px;
+  resize: none;
+  box-shadow: none;
+}
+
+#questionBox:focus {
+  outline: none;
+  border: none;
+  box-shadow: none;
 }
 
 .hint {
@@ -238,13 +265,13 @@ textarea[readonly] {
 
   <section class="card">
     <div class="card-title"><span class="num">1</span> 質問内容の選択</div>
-    <div class="btn-row">
-      <button class="btn btn-secondary" onclick="setQuestionA()">言葉の意味を教えてほしい</button>
-      <button class="btn btn-secondary" onclick="setQuestionB()">Kコードを教えてほしい</button>
-      <button class="btn btn-secondary" onclick="setQuestionC()">器材について教えてほしい</button>
+    <div class="btn-row" id="questionBtnRow">
+      <button class="btn btn-secondary" data-type="a" onclick="setQuestionA()">言葉の意味を教えてほしい</button>
+      <button class="btn btn-secondary" data-type="b" onclick="setQuestionB()">Kコードを教えてほしい</button>
+      <button class="btn btn-secondary" data-type="c" onclick="setQuestionC()">器材について教えてほしい</button>
+      <button class="btn btn-secondary" data-type="d" onclick="setQuestionD()">意訳してほしい</button>
     </div>
-    <textarea id="questionBox" placeholder="ここに質問テンプレートが入ります。直接編集も可能です"></textarea>
-    <p class="hint">※ボタンを押すとテンプレートが入力されます。必要に応じて直接編集できます</p>
+    <textarea id="questionBox" placeholder="ここに質問テンプレートが入ります"></textarea>
   </section>
 
   <section class="card">
@@ -271,6 +298,7 @@ const questionBox = document.getElementById('questionBox');
 const freeBox = document.getElementById('freeBox');
 const resultBox = document.getElementById('resultBox');
 const toast = document.getElementById('toast');
+const btnRow = document.getElementById('questionBtnRow');
 
 function updateResult() {
   const parts = [];
@@ -279,20 +307,41 @@ function updateResult() {
   resultBox.value = parts.join('\n\n');
 }
 
+function highlightButton(selectedType) {
+  const buttons = btnRow.querySelectorAll('.btn-secondary');
+  buttons.forEach(btn => {
+    if (btn.dataset.type === selectedType) {
+      btn.classList.add('selected');
+    } else {
+      btn.classList.remove('selected');
+    }
+  });
+}
+
 function setQuestionA() {
   questionBox.value = PREFIX + 'カルテに書いてある言葉の意味を教えてほしい。言葉は、';
+  highlightButton('a');
   updateResult();
   setTimeout(() => freeBox.focus(), 50);
 }
 
 function setQuestionB() {
   questionBox.value = PREFIX + '手技がどれになるのかを教えてほしいです（手術ならKコード、処置ならJコード、検査ならDコード、というコードを教えてほしい）。現在のものを教えてほしいので、主にしろぼんネットというウェブサイトの情報を頼りに、現行ではコードは何になるかを調べて、算定要件なども含めて、詳しく教えてほしい。施行されたのは';
+  highlightButton('b');
   updateResult();
   setTimeout(() => freeBox.focus(), 50);
 }
 
 function setQuestionC() {
   questionBox.value = PREFIX + '器材の、製品番号、正式名称、償還価格、償還名称を調べて教えてほしい。特定保健医療材料としての情報を教えてください。償還価格は改定されることがあるので、古い情報は避けて、可能な限り新しい情報を探してきてほしい。調べてほしい器材は、';
+  highlightButton('c');
+  updateResult();
+  setTimeout(() => freeBox.focus(), 50);
+}
+
+function setQuestionD() {
+  questionBox.value = PREFIX + 'カルテに書いてある医師の文章の意味を教えてほしいです。私は医療の勉強をしてきたわけではないので、専門用語がわかりづらいです。そんな私でも理解できるようなわかりやすい解説をお願いします。意訳してほしい言葉は次の言葉です。';
+  highlightButton('d');
   updateResult();
   setTimeout(() => freeBox.focus(), 50);
 }
