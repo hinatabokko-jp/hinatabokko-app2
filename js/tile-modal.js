@@ -531,14 +531,14 @@ function getLayout(width, height, count) {
 
 function computeTileSize() {
   const stage = document.getElementById("ctm-stage");
-  if (!stage) return 110;
+  if (!stage) return 100;
   const rect = stage.getBoundingClientRect();
-  const availW = Math.max(rect.width - 12, 180);
-  const availH = Math.max(rect.height - 12, 180);
+  const availW = Math.max(rect.width - 24, 180);
+  const availH = Math.max(rect.height - 24, 180);
   const { cols, rows } = getLayout(availW, availH, tiles.length || 1);
   const tileW = Math.floor(availW / cols);
   const tileH = Math.floor(availH / rows);
-  return Math.max(76, Math.min(tileW, tileH));
+  return Math.max(64, Math.min(tileW, tileH));
 }
 
 function renderTiles() {
