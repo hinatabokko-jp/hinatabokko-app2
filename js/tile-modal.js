@@ -89,14 +89,14 @@ function injectTileModalStyles() {
       overflow-x: hidden;
       display: flex;
       align-items: flex-start;
-      justify-content: center; padding: 12px;
+      justify-content: center;
+      padding: 12px;
       background: #0b0c15;
     }
     .ctm-grid {
       display: grid;
       gap: 0;
-      justify-content: center;
-      align-content: center;
+      margin: 0 auto;
     }
     .ctm-tile {
       aspect-ratio: 1 / 1;
