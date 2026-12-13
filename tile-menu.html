@@ -67,13 +67,22 @@
       gap: 4px;
       background: rgba(255, 255, 255, 0.06);
       color: #f1f5f9;
-      transition: opacity 0.15s ease, background 0.15s ease;
+      transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
     }
-    .ctm-btn:hover { opacity: 0.88; }
+    .ctm-btn:hover:not(:disabled) { opacity: 0.88; }
+    .ctm-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
     .ctm-btn-primary {
       background: linear-gradient(135deg, #9333ea 0%, #db2777 100%);
       color: #ffffff;
       border-color: transparent;
+    }
+    .ctm-btn-active {
+      background: rgba(168, 85, 247, 0.25);
+      border-color: #c084fc;
+      color: #f3e8ff;
     }
     .ctm-stage {
       flex: 1;
@@ -102,11 +111,18 @@
       position: relative;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.08);
-      transition: filter 0.15s ease;
+      transition: filter 0.15s ease, box-shadow 0.15s ease;
       cursor: pointer;
     }
     .ctm-tile:hover {
       filter: brightness(1.14);
+    }
+    .ctm-tile.selected {
+      outline: 3px solid #facc15;
+      outline-offset: -3px;
+      box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.45);
+      filter: brightness(1.12);
+      z-index: 2;
     }
     .ctm-tile-title {
       font-size: 0.92rem;
@@ -126,21 +142,25 @@
       opacity: 0.92;
       word-break: break-word;
     }
+    /* デフォルトでは非表示。編集モード時のみ表示 */
     .ctm-tile-edit-hint {
+      display: none;
       position: absolute;
       top: 6px;
       right: 6px;
       width: 26px;
       height: 26px;
       border-radius: 5px;
-      background: rgba(0, 0, 0, 0.32);
-      display: flex;
+      background: rgba(0, 0, 0, 0.45);
       align-items: center;
       justify-content: center;
       font-size: 0.75rem;
-      z-index: 2;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      opacity: 0.78;
+      z-index: 3;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      opacity: 0.9;
+    }
+    #app-container.edit-mode .ctm-tile-edit-hint {
+      display: flex;
     }
     .ctm-empty-state {
       text-align: center;
@@ -364,7 +384,6 @@
       background: rgba(244, 63, 94, 0.2);
     }
 
-    /* config.js の showModal 用ダイアログ */
     #alert-modal {
       position: fixed;
       inset: 0;
@@ -410,6 +429,9 @@
     <div class="ctm-header">
       <div class="ctm-header-title">🧩 カスタムタイルメニュー</div>
       <div class="ctm-header-actions">
+        <button type="button" class="ctm-btn" id="ctm-toggle-edit-btn">編集</button>
+        <button type="button" class="ctm-btn" id="ctm-move-up-btn" title="選択タイルを上へ移動" disabled>⇧</button>
+        <button type="button" class="ctm-btn" id="ctm-move-down-btn" title="選択タイルを下へ移動" disabled>⇩</button>
         <button type="button" class="ctm-btn" id="ctm-open-list-btn">一覧</button>
         <button type="button" class="ctm-btn ctm-btn-primary" id="ctm-open-add-btn">＋ 追加</button>
       </div>
@@ -496,7 +518,7 @@
     </div>
   </div>
 
-  <!-- 通知モーダル（config.js の showModal 対応） -->
+  <!-- 通知モーダル -->
   <div id="alert-modal">
     <div class="alert-modal-box">
       <div class="alert-modal-title" id="alert-modal-title">お知らせ</div>
@@ -509,12 +531,14 @@
 
   <script type="module">
     import { ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-    import { db, waitForFirebaseAuth, showModal } from "./js/config.js";
+    import { db, waitForFirebaseAuth, showModal } from "./config.js";
 
     const customTilesRef = ref(db, "custom_tiles");
 
     let tiles = [];
     let editingId = null;
+    let isEditMode = false;
+    let selectedTileId = null;
     let isSubscribed = false;
 
     const defaultTiles = [
@@ -565,6 +589,37 @@
       return Math.max(64, Math.min(tileW, tileH));
     }
 
+    function updateToolbarState() {
+      const appEl = document.getElementById("app-container");
+      const toggleBtn = document.getElementById("ctm-toggle-edit-btn");
+      const upBtn = document.getElementById("ctm-move-up-btn");
+      const downBtn = document.getElementById("ctm-move-down-btn");
+
+      appEl?.classList.toggle("edit-mode", isEditMode);
+
+      if (toggleBtn) {
+        toggleBtn.textContent = isEditMode ? "編集完了" : "編集";
+        toggleBtn.classList.toggle("ctm-btn-active", isEditMode);
+      }
+
+      const selectedIndex = selectedTileId ? tiles.findIndex((t) => t.id === selectedTileId) : -1;
+      if (upBtn) {
+        upBtn.disabled = !isEditMode || selectedIndex <= 0;
+      }
+      if (downBtn) {
+        downBtn.disabled = !isEditMode || selectedIndex === -1 || selectedIndex >= tiles.length - 1;
+      }
+    }
+
+    function setEditMode(nextMode) {
+      isEditMode = nextMode;
+      if (!isEditMode) {
+        selectedTileId = null;
+      }
+      updateToolbarState();
+      renderTiles();
+    }
+
     function renderTiles() {
       const grid = document.getElementById("ctm-grid");
       const stage = document.getElementById("ctm-stage");
@@ -580,6 +635,7 @@
         grid.style.gridTemplateColumns = "";
         grid.style.gridAutoRows = "";
         document.getElementById("ctm-empty-add-btn")?.addEventListener("click", openAddPanel);
+        updateToolbarState();
         return;
       }
 
@@ -594,8 +650,9 @@
         const titleColorStyle = `color:${escapeHtml(t.titleColor || "#ffffff")};`;
         const descColorStyle = `color:${escapeHtml(t.descColor || "#e5e7eb")};`;
         const bgStyle = `background:${escapeHtml(t.bg || "#2563eb")};`;
+        const selectedClass = isEditMode && t.id === selectedTileId ? " selected" : "";
         return `
-          <a class="ctm-tile" href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer"
+          <a class="ctm-tile${selectedClass}" href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer"
              style="${bgStyle}" data-tile-id="${escapeHtml(t.id)}">
             <span class="ctm-tile-edit-hint" style="${titleColorStyle}" data-edit-id="${escapeHtml(t.id)}" title="編集">✎</span>
             <div class="ctm-tile-title" style="${titleColorStyle}">${escapeHtml(t.title)}</div>
@@ -604,6 +661,17 @@
         `;
       }).join("");
 
+      grid.querySelectorAll(".ctm-tile").forEach((tileEl) => {
+        tileEl.addEventListener("click", (e) => {
+          if (!isEditMode) return;
+          e.preventDefault();
+          const id = tileEl.dataset.tileId;
+          selectedTileId = (selectedTileId === id) ? null : id;
+          updateToolbarState();
+          renderTiles();
+        });
+      });
+
       grid.querySelectorAll(".ctm-tile-edit-hint").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.preventDefault();
@@ -611,11 +679,33 @@
           openEditPanel(btn.dataset.editId);
         });
       });
+
+      updateToolbarState();
     }
 
     async function saveTilesToDb(nextTiles) {
       await waitForFirebaseAuth();
       await set(customTilesRef, nextTiles);
+    }
+
+    async function moveSelectedTile(delta) {
+      if (!isEditMode || !selectedTileId) return;
+      const idx = tiles.findIndex((t) => t.id === selectedTileId);
+      if (idx === -1) return;
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= tiles.length) return;
+
+      const next = [...tiles];
+      [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+      tiles = next;
+      renderTiles();
+
+      try {
+        await saveTilesToDb(next);
+      } catch (err) {
+        console.error("並び順保存失敗:", err);
+        showModal("保存エラー", "並び順の保存に失敗しました。通信環境をご確認ください。");
+      }
     }
 
     function subscribeTiles() {
@@ -632,6 +722,9 @@
           } else {
             tiles = [...defaultTiles];
             saveTilesToDb(tiles).catch((err) => console.warn("初期タイル保存エラー:", err));
+          }
+          if (selectedTileId && !tiles.some((t) => t.id === selectedTileId)) {
+            selectedTileId = null;
           }
           renderTiles();
           if (document.getElementById("ctm-list-panel")?.classList.contains("open")) {
@@ -801,6 +894,7 @@
           const id = btn.dataset.delId;
           if (!confirm("このタイルを削除しますか？")) return;
           const next = tiles.filter((t) => t.id !== id);
+          if (selectedTileId === id) selectedTileId = null;
           await saveTilesToDb(next);
         });
       });
@@ -818,6 +912,16 @@
     }
 
     function bindEvents() {
+      document.getElementById("ctm-toggle-edit-btn")?.addEventListener("click", () => {
+        setEditMode(!isEditMode);
+      });
+      document.getElementById("ctm-move-up-btn")?.addEventListener("click", () => {
+        moveSelectedTile(-1);
+      });
+      document.getElementById("ctm-move-down-btn")?.addEventListener("click", () => {
+        moveSelectedTile(1);
+      });
+
       document.getElementById("ctm-open-add-btn")?.addEventListener("click", openAddPanel);
       document.getElementById("ctm-open-list-btn")?.addEventListener("click", openListPanel);
 
