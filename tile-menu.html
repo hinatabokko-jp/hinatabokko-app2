@@ -52,6 +52,7 @@
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
+      overflow-x: auto;
     }
     .ctm-btn {
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -67,6 +68,7 @@
       gap: 4px;
       background: rgba(255, 255, 255, 0.06);
       color: #f1f5f9;
+      white-space: nowrap;
       transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
     }
     .ctm-btn:hover:not(:disabled) { opacity: 0.88; }
@@ -83,6 +85,13 @@
       background: rgba(168, 85, 247, 0.25);
       border-color: #c084fc;
       color: #f3e8ff;
+    }
+    /* 編集モード専用ボタン（通常時は非表示） */
+    .ctm-edit-only {
+      display: none;
+    }
+    #app-container.edit-mode .ctm-edit-only {
+      display: inline-flex;
     }
     .ctm-stage {
       flex: 1;
@@ -430,6 +439,8 @@
       <div class="ctm-header-title">🧩 カスタムタイルメニュー</div>
       <div class="ctm-header-actions">
         <button type="button" class="ctm-btn" id="ctm-toggle-edit-btn">編集</button>
+        <button type="button" class="ctm-btn ctm-edit-only" id="ctm-copy-style-btn" title="選択タイルの色・フォント色をコピー" disabled>書式コピー</button>
+        <button type="button" class="ctm-btn ctm-edit-only" id="ctm-paste-style-btn" title="コピーした色・フォント色を選択タイルに貼り付け" disabled>書式貼り付け</button>
         <button type="button" class="ctm-btn" id="ctm-move-up-btn" title="選択タイルを上へ移動" disabled>⇧</button>
         <button type="button" class="ctm-btn" id="ctm-move-down-btn" title="選択タイルを下へ移動" disabled>⇩</button>
         <button type="button" class="ctm-btn" id="ctm-open-list-btn">一覧</button>
@@ -539,6 +550,7 @@
     let editingId = null;
     let isEditMode = false;
     let selectedTileId = null;
+    let copiedStyle = null;
     let isSubscribed = false;
 
     const defaultTiles = [
@@ -592,6 +604,8 @@
     function updateToolbarState() {
       const appEl = document.getElementById("app-container");
       const toggleBtn = document.getElementById("ctm-toggle-edit-btn");
+      const copyStyleBtn = document.getElementById("ctm-copy-style-btn");
+      const pasteStyleBtn = document.getElementById("ctm-paste-style-btn");
       const upBtn = document.getElementById("ctm-move-up-btn");
       const downBtn = document.getElementById("ctm-move-down-btn");
 
@@ -603,6 +617,15 @@
       }
 
       const selectedIndex = selectedTileId ? tiles.findIndex((t) => t.id === selectedTileId) : -1;
+      const hasSelection = isEditMode && selectedIndex !== -1;
+
+      if (copyStyleBtn) {
+        copyStyleBtn.disabled = !hasSelection;
+        copyStyleBtn.classList.toggle("ctm-btn-active", isEditMode && copiedStyle !== null);
+      }
+      if (pasteStyleBtn) {
+        pasteStyleBtn.disabled = !hasSelection || copiedStyle === null;
+      }
       if (upBtn) {
         upBtn.disabled = !isEditMode || selectedIndex <= 0;
       }
@@ -615,9 +638,46 @@
       isEditMode = nextMode;
       if (!isEditMode) {
         selectedTileId = null;
+        copiedStyle = null;
       }
       updateToolbarState();
       renderTiles();
+    }
+
+    function copySelectedStyle() {
+      if (!isEditMode || !selectedTileId) return;
+      const target = tiles.find((t) => t.id === selectedTileId);
+      if (!target) return;
+
+      copiedStyle = {
+        bg: target.bg || "#2563eb",
+        titleColor: target.titleColor || "#ffffff",
+        descColor: target.descColor || "#e5e7eb"
+      };
+      updateToolbarState();
+    }
+
+    async function pasteCopiedStyle() {
+      if (!isEditMode || !selectedTileId || !copiedStyle) return;
+      const idx = tiles.findIndex((t) => t.id === selectedTileId);
+      if (idx === -1) return;
+
+      const next = [...tiles];
+      next[idx] = {
+        ...next[idx],
+        bg: copiedStyle.bg,
+        titleColor: copiedStyle.titleColor,
+        descColor: copiedStyle.descColor
+      };
+      tiles = next;
+      renderTiles();
+
+      try {
+        await saveTilesToDb(next);
+      } catch (err) {
+        console.error("書式貼り付け保存失敗:", err);
+        showModal("保存エラー", "書式の保存に失敗しました。通信環境をご確認ください。");
+      }
     }
 
     function renderTiles() {
@@ -915,6 +975,8 @@
       document.getElementById("ctm-toggle-edit-btn")?.addEventListener("click", () => {
         setEditMode(!isEditMode);
       });
+      document.getElementById("ctm-copy-style-btn")?.addEventListener("click", copySelectedStyle);
+      document.getElementById("ctm-paste-style-btn")?.addEventListener("click", pasteCopiedStyle);
       document.getElementById("ctm-move-up-btn")?.addEventListener("click", () => {
         moveSelectedTile(-1);
       });
