@@ -363,6 +363,46 @@
     .ctm-icon-mini-btn.del:hover {
       background: rgba(244, 63, 94, 0.2);
     }
+
+    /* config.js の showModal 用ダイアログ */
+    #alert-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    #alert-modal.active {
+      display: flex;
+    }
+    .alert-modal-box {
+      width: 100%;
+      max-width: 340px;
+      background: #131b2e;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+    }
+    .alert-modal-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #f1f5f9;
+    }
+    .alert-modal-message {
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    .alert-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
   </style>
 </head>
 <body>
@@ -376,7 +416,11 @@
     </div>
 
     <div class="ctm-stage" id="ctm-stage">
-      <div class="ctm-grid" id="ctm-grid"></div>
+      <div class="ctm-grid" id="ctm-grid">
+        <div class="ctm-empty-state">
+          <p>読み込み中...</p>
+        </div>
+      </div>
     </div>
 
     <!-- 編集・追加スライドパネル -->
@@ -452,14 +496,26 @@
     </div>
   </div>
 
+  <!-- 通知モーダル（config.js の showModal 対応） -->
+  <div id="alert-modal">
+    <div class="alert-modal-box">
+      <div class="alert-modal-title" id="alert-modal-title">お知らせ</div>
+      <div class="alert-modal-message" id="alert-modal-message"></div>
+      <div class="alert-modal-actions">
+        <button type="button" class="ctm-btn ctm-btn-primary" id="alert-modal-ok">OK</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-    import { db, waitForFirebaseAuth } from "./config.js";
+    import { db, waitForFirebaseAuth, showModal } from "./js/config.js";
 
     const customTilesRef = ref(db, "custom_tiles");
 
     let tiles = [];
     let editingId = null;
+    let isSubscribed = false;
 
     const defaultTiles = [
       { id: "t1", title: "Google", url: "https://google.com", desc: "検索エンジン", bg: "#1d4ed8", titleColor: "#ffffff", descColor: "#bfdbfe" },
@@ -563,6 +619,9 @@
     }
 
     function subscribeTiles() {
+      if (isSubscribed) return;
+      isSubscribed = true;
+
       waitForFirebaseAuth().then(() => {
         onValue(customTilesRef, (snapshot) => {
           const val = snapshot.val();
@@ -580,6 +639,7 @@
           }
         }, (error) => {
           console.error("カスタムタイル読み込みエラー:", error);
+          showModal("読み込みエラー", "タイルの読み込みに失敗しました。Firebaseのルールや通信環境をご確認ください。");
         });
       });
     }
@@ -651,11 +711,11 @@
       const descColor = document.getElementById("ctm-inp-desc-color").value;
 
       if (!title) {
-        alert("タイトルを入力してください。");
+        showModal("入力確認", "タイトルを入力してください。");
         return;
       }
       if (!url) {
-        alert("リンク先URLを入力してください。");
+        showModal("入力確認", "リンク先URLを入力してください。");
         return;
       }
       if (!/^https?:\/\//i.test(url)) {
@@ -677,7 +737,7 @@
         closeEditPanel();
       } catch (err) {
         console.error("タイル保存失敗:", err);
-        alert("タイルの保存に失敗しました。通信環境をご確認ください。");
+        showModal("保存エラー", "タイルの保存に失敗しました。通信環境をご確認ください。");
       }
     }
 
