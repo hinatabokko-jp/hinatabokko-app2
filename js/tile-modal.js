@@ -113,11 +113,7 @@ function injectTileModalStyles() {
       cursor: pointer;
     }
     .ctm-tile::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,0.48) 100%);
-      pointer-events: none;
+      content: none;
     }
     .ctm-tile:hover {
       filter: brightness(1.14);
@@ -298,11 +294,7 @@ function injectTileModalStyles() {
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
     .ctm-preview-box::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,0.48) 100%);
-      pointer-events: none;
+      content:  none;
     }
     .ctm-preview-title {
       font-size: 0.85rem;
