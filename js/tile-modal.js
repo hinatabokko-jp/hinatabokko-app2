@@ -88,8 +88,8 @@ function injectTileModalStyles() {
       overflow-y: auto;
       overflow-x: hidden;
       display: flex;
-      align-items: center;
-      justify-content: center;
+      align-items: flex-start;
+      justify-content: center; padding: 12px;
       background: #0b0c15;
     }
     .ctm-grid {
