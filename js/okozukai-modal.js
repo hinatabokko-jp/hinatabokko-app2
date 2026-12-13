@@ -1,18 +1,14 @@
 /**
  * おこづかい帳モーダルモジュール (okozukai-modal.js)
- * 他のアプリに読み込むだけで、モーダルUI・ローカル保存・Excel/CSV出力・集計プレビューを提供します。
- *
- * 【使い方】
- * 1. HTMLで <script src="okozukai-modal.js"></script> を読み込む（Excel出力を使う場合は SheetJS も読み込む）
- * 2. 開きたいボタンから OkozukaiModal.open() を呼び出す
- *    または HTMLのボタンに data-open-okozukai 属性をつけるだけで自動連動します。
+ * MEMO.html の Firebase Realtime Database (./js/config.js) と同期して保存します。
+ * config.js から db を取得できない場合のみ localStorage にフォールバックします。
  */
 (function (global) {
     'use strict';
 
     const STORAGE_KEY = 'smart_kakeibo_data_okozukai';
-    const THEME_COLOR = '#65A30D'; // lime-600
-    const CATEGORY_PRESETS = ['食費', '雑費', '日用品']; // 「灯油」を削除済み
+    const DB_PATH = 'okozukai_entries';
+    const CATEGORY_PRESETS = ['食費', '雑費', '日用品'];
     const STORE_PRESETS = ['セブンイレブン', 'CAINZ', 'Enejet', 'ドラッグユタカ'];
 
     let state = {
@@ -21,9 +17,11 @@
         activeSheet: 'sheet1',
         selectedRowIds: new Set(),
         editingId: '',
-        isFullscreen: false
+        isFullscreen: false,
+        useFirebase: false
     };
 
+    let firebaseCtx = null; // { db, ref, onValue, set, remove, unsubscribe }
     let rootEl = null;
     let isInitialized = false;
 
@@ -61,22 +59,150 @@
             .replace(/'/g, '&#039;');
     }
 
-    function loadStorage() {
+    function loadLocalStorage() {
         try {
             const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
             if (saved && Array.isArray(saved.entries)) {
                 state.entries = saved.entries;
             }
         } catch (e) {
-            console.warn('おこづかい帳データの読み込みに失敗しました', e);
+            console.warn('ローカルデータの読み込みに失敗しました', e);
         }
     }
 
-    function saveStorage() {
+    function saveLocalStorage() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: state.entries }));
         } catch (e) {
-            showToast('端末内に保存できませんでした', 'error');
+            console.warn('ローカル保存に失敗しました', e);
+        }
+    }
+
+    // --- Firebase Realtime Database 連携 ---
+    async function initFirebaseSync() {
+        if (firebaseCtx && firebaseCtx.db) {
+            state.useFirebase = true;
+            return true;
+        }
+        try {
+            const configMod = await import('./js/config.js');
+            if (!configMod || !configMod.db) return false;
+
+            // config.js と同じ Firebase SDK バージョンから RTDB 関数を取得
+            let rtdbMod = null;
+            for (const ver of ['10.14.1', '10.13.2', '10.12.5', '10.11.0', '10.8.0', '10.7.1']) {
+                try {
+                    rtdbMod = await import(`https://www.gstatic.com/firebasejs/${ver}/firebase-database.js`);
+                    if (rtdbMod && rtdbMod.ref && rtdbMod.onValue) break;
+                } catch (_) {
+                    // 次の候補を試行
+                }
+            }
+            if (!rtdbMod || !rtdbMod.ref || !rtdbMod.onValue) return false;
+
+            const dbRef = rtdbMod.ref(configMod.db, DB_PATH);
+            const unsubscribe = rtdbMod.onValue(
+                dbRef,
+                (snapshot) => {
+                    const val = snapshot.val();
+                    if (!val) {
+                        state.entries = [];
+                    } else if (Array.isArray(val)) {
+                        state.entries = val.filter(Boolean);
+                    } else {
+                        state.entries = Object.entries(val).map(([key, item]) => ({
+                            id: item.id || key,
+                            ...item
+                        }));
+                    }
+                    saveLocalStorage();
+                    render();
+                },
+                (err) => {
+                    console.warn('Realtime Database の読み取りに失敗しました:', err);
+                    showToast('DB同期エラー（権限を確認してください）', 'error');
+                }
+            );
+
+            firebaseCtx = {
+                db: configMod.db,
+                ref: rtdbMod.ref,
+                set: rtdbMod.set,
+                remove: rtdbMod.remove,
+                unsubscribe
+            };
+            state.useFirebase = true;
+            updateSyncBadge();
+            return true;
+        } catch (e) {
+            console.warn('Firebase RTDB 初期化フォールバック:', e);
+            state.useFirebase = false;
+            updateSyncBadge();
+            return false;
+        }
+    }
+
+    function updateSyncBadge() {
+        if (!rootEl) return;
+        const subEl = rootEl.querySelector('.okz-sync-status');
+        if (subEl) {
+            subEl.textContent = state.useFirebase
+                ? 'Firebase Realtime Database と同期中'
+                : '入力内容はこの端末に自動保存されます';
+        }
+        const excelNote = rootEl.querySelector('.okz-excel-note');
+        if (excelNote) {
+            excelNote.textContent = state.useFirebase
+                ? '※ データベースに自動保存'
+                : '※ 端末内に自動保存';
+        }
+    }
+
+    async function persistEntry(entry) {
+        saveLocalStorage();
+        if (state.useFirebase && firebaseCtx) {
+            try {
+                const entryRef = firebaseCtx.ref(firebaseCtx.db, `${DB_PATH}/${entry.id}`);
+                await firebaseCtx.set(entryRef, entry);
+            } catch (err) {
+                console.error('DB保存エラー:', err);
+                showToast('データベースへの保存に失敗しました', 'error');
+            }
+        }
+    }
+
+    async function deleteEntryById(id) {
+        state.entries = state.entries.filter(item => item.id !== id);
+        saveLocalStorage();
+        if (state.useFirebase && firebaseCtx) {
+            try {
+                await firebaseCtx.remove(firebaseCtx.ref(firebaseCtx.db, `${DB_PATH}/${id}`));
+            } catch (err) {
+                console.error('DB削除エラー:', err);
+                showToast('データベースからの削除に失敗しました', 'error');
+            }
+        }
+    }
+
+    async function replaceAllEntries(newEntries) {
+        state.entries = newEntries;
+        saveLocalStorage();
+        if (state.useFirebase && firebaseCtx) {
+            try {
+                const rootRef = firebaseCtx.ref(firebaseCtx.db, DB_PATH);
+                if (!newEntries.length) {
+                    await firebaseCtx.remove(rootRef);
+                } else {
+                    const obj = {};
+                    newEntries.forEach(item => {
+                        obj[item.id] = item;
+                    });
+                    await firebaseCtx.set(rootRef, obj);
+                }
+            } catch (err) {
+                console.error('DB一括更新エラー:', err);
+                showToast('データベースの一括更新に失敗しました', 'error');
+            }
         }
     }
 
@@ -93,14 +219,14 @@
         }, 2500);
     }
 
-    // --- スタイル注入（他アプリのCSSと衝突しないよう .okz-* プレフィックスで隔離） ---
+    // --- スタイル注入 ---
     function injectStyles() {
         if (document.getElementById('okozukai-modal-styles')) return;
         const style = document.createElement('style');
         style.id = 'okozukai-modal-styles';
         style.textContent = `
             .okz-overlay {
-                position: fixed; inset: 0; z-index: 9999;
+                position: fixed; inset: 0; z-index: 10005;
                 background: rgba(0, 0, 0, 0.82); backdrop-filter: blur(10px);
                 display: none; align-items: center; justify-content: center;
                 padding: 12px; font-family: 'Inter', 'Noto Sans JP', sans-serif;
@@ -157,7 +283,6 @@
                 .okz-body { grid-template-columns: 1fr; }
             }
 
-            /* サマリーカード */
             .okz-summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
             .okz-card {
                 background: rgba(24, 24, 29, 0.9); border: 1px solid rgba(255, 255, 255, 0.08);
@@ -168,13 +293,12 @@
             .okz-text-lime { color: #a3e635; }
             .okz-text-rose { color: #fb7185; }
 
-            /* Excelプレビュー */
             .okz-excel-card {
                 border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15);
                 background: #fff; color: #18181b; display: flex; flex-direction: column;
             }
             .okz-excel-card.is-fullscreen {
-                position: fixed; inset: 14px; z-index: 10001; box-shadow: 0 25px 70px rgba(0,0,0,0.9);
+                position: fixed; inset: 14px; z-index: 10007; box-shadow: 0 25px 70px rgba(0,0,0,0.9);
             }
             .okz-excel-bar {
                 background: #65A30D; color: #fff; padding: 8px 14px;
@@ -231,7 +355,6 @@
             }
             .okz-sheet-tab.is-active { background: #fff; color: #65A30D; border-bottom: 2px solid #65A30D; }
 
-            /* 入力フォーム側 */
             .okz-form-card {
                 background: rgba(24, 24, 29, 0.9); border: 1px solid rgba(255, 255, 255, 0.08);
                 border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
@@ -262,7 +385,7 @@
             .okz-edit-btn { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
             .okz-del-btn { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
             .okz-toast-container {
-                position: fixed; bottom: 20px; right: 20px; z-index: 10005;
+                position: fixed; bottom: 20px; right: 20px; z-index: 10010;
                 display: flex; flex-direction: column; gap: 8px; pointer-events: none;
             }
             .okz-toast {
@@ -292,7 +415,7 @@
                         <div class="okz-logo">¥</div>
                         <div>
                             <h2 class="okz-title">スマート家計簿 <span class="okz-badge">おこづかい帳</span></h2>
-                            <div style="font-size:11px;color:#a1a1aa;">入力内容はこの端末に自動保存されます</div>
+                            <div class="okz-sync-status" style="font-size:11px;color:#a1a1aa;">入力内容はこの端末に自動保存されます</div>
                         </div>
                     </div>
                     <div class="okz-toolbar">
@@ -310,7 +433,6 @@
                 </div>
 
                 <div class="okz-body">
-                    <!-- 左側: サマリー＆Excelプレビュー -->
                     <div>
                         <div class="okz-summary-grid">
                             <div class="okz-card">
@@ -334,7 +456,7 @@
                                     <span class="okz-filename" style="font-size:12px;font-weight:700;">おこづかい帳_全期間.xlsx</span>
                                 </div>
                                 <div style="display:flex;align-items:center;gap:8px;">
-                                    <span style="font-size:11px;">※ 端末内に自動保存</span>
+                                    <span class="okz-excel-note" style="font-size:11px;">※ 端末内に自動保存</span>
                                     <button type="button" class="okz-btn okz-fullscreen-btn" style="background:rgba(0,0,0,0.25);color:#fff;padding:4px 10px;">全画面表示</button>
                                 </div>
                             </div>
@@ -415,7 +537,6 @@
                         </div>
                     </div>
 
-                    <!-- 右側: 入力フォーム -->
                     <form class="okz-form-card">
                         <div style="display:flex;align-items:center;justify-content:space-between;">
                             <div class="okz-form-title" style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;">
@@ -480,7 +601,7 @@
                         <button type="submit" class="okz-btn okz-btn-lime okz-submit-btn" style="padding:11px;font-size:13px;">＋ Excelシートに追加・保存</button>
 
                         <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:10px;display:flex;justify-content:space-between;align-items:center;">
-                            <span style="font-size:11px;color:#71717a;">ローカル管理 (おこづかい帳)</span>
+                            <span style="font-size:11px;color:#71717a;">データベース同期 (おこづかい帳)</span>
                             <button type="button" class="okz-btn okz-clear-all-btn" style="background:rgba(244,63,94,0.12);color:#fb7185;border-color:rgba(244,63,94,0.25);font-size:11px;">全削除</button>
                         </div>
                     </form>
@@ -494,8 +615,8 @@
     // --- データフィルタ＆集計 ---
     function getFilteredEntries() {
         return state.entries
-            .filter(item => !state.selectedMonth || item.date.startsWith(state.selectedMonth))
-            .sort((a, b) => a.date !== b.date ? a.date.localeCompare(b.date) : (a.createdAt || 0) - (b.createdAt || 0));
+            .filter(item => !state.selectedMonth || (item.date && item.date.startsWith(state.selectedMonth)))
+            .sort((a, b) => a.date !== b.date ? String(a.date).localeCompare(String(b.date)) : (a.createdAt || 0) - (b.createdAt || 0));
     }
 
     function buildSummary(entries) {
@@ -545,7 +666,6 @@
         balEl.textContent = (summary.balance < 0 ? '-' : '') + formatJPY(Math.abs(summary.balance));
         balEl.style.color = summary.balance > 0 ? '#a3e635' : summary.balance < 0 ? '#fb7185' : '#fff';
 
-        // シート1描画
         const tbody1 = rootEl.querySelector('.okz-tbody1');
         const tfoot1 = rootEl.querySelector('.okz-tfoot1');
         if (filtered.length === 0) {
@@ -587,7 +707,6 @@
             `;
         }
 
-        // シート2描画
         const tbody2 = rootEl.querySelector('.okz-tbody2');
         if (summary.rows.length === 0) {
             tbody2.innerHTML = `<tr><td class="okz-row-num">2</td><td colspan="5" style="padding:24px;text-align:center;color:#9ca3af;">データがありません</td></tr>`;
@@ -604,7 +723,6 @@
             `).join('');
         }
 
-        // 一括操作バー更新
         const selectedVisible = filtered.filter(item => state.selectedRowIds.has(item.id));
         const selectAllChk = rootEl.querySelector('.okz-select-all');
         selectAllChk.checked = filtered.length > 0 && selectedVisible.length === filtered.length;
@@ -662,7 +780,6 @@
 
     // --- イベントバインド ---
     function bindEvents() {
-        // 閉じる操作
         rootEl.querySelector('.okz-close-modal-btn').addEventListener('click', closeModal);
         rootEl.addEventListener('click', (e) => {
             if (e.target === rootEl) closeModal();
@@ -677,12 +794,10 @@
             }
         });
 
-        // 全画面切り替え
         rootEl.querySelector('.okz-fullscreen-btn').addEventListener('click', () => {
             toggleFullscreen(!state.isFullscreen);
         });
 
-        // 月フィルタ
         const monthInput = rootEl.querySelector('.okz-month-filter');
         monthInput.addEventListener('change', (e) => {
             state.selectedMonth = e.target.value;
@@ -694,7 +809,6 @@
             render();
         });
 
-        // シートタブ切り替え
         rootEl.querySelectorAll('.okz-sheet-tab').forEach(tab => {
             tab.addEventListener('click', () => {
                 state.activeSheet = tab.dataset.sheet;
@@ -704,12 +818,10 @@
             });
         });
 
-        // 区分ボタン
         rootEl.querySelectorAll('.okz-type-btn').forEach(btn => {
             btn.addEventListener('click', () => setFormType(btn.dataset.type));
         });
 
-        // プリセットボタン
         rootEl.querySelectorAll('.okz-cat-preset').forEach(btn => {
             btn.addEventListener('click', () => {
                 rootEl.querySelector('.okz-cat-input').value = btn.dataset.val;
@@ -735,8 +847,7 @@
             render();
         });
 
-        // 登録・更新
-        rootEl.querySelector('.okz-form-card').addEventListener('submit', (e) => {
+        rootEl.querySelector('.okz-form-card').addEventListener('submit', async (e) => {
             e.preventDefault();
             const dateVal = parseValidDate();
             const typeVal = rootEl.querySelector('.okz-type-val').value;
@@ -750,14 +861,16 @@
                 return;
             }
 
+            let targetEntry;
             if (state.editingId) {
                 const idx = state.entries.findIndex(item => item.id === state.editingId);
                 if (idx !== -1) {
-                    state.entries[idx] = { ...state.entries[idx], date: dateVal, type: typeVal, category: catVal, store: storeVal, amount: amtVal, memo: memoVal };
+                    targetEntry = { ...state.entries[idx], date: dateVal, type: typeVal, category: catVal, store: storeVal, amount: amtVal, memo: memoVal };
+                    state.entries[idx] = targetEntry;
                 }
                 showToast('明細を更新しました');
             } else {
-                state.entries.push({
+                targetEntry = {
                     id: `okz_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                     date: dateVal,
                     type: typeVal,
@@ -766,25 +879,27 @@
                     amount: amtVal,
                     memo: memoVal,
                     createdAt: Date.now()
-                });
+                };
+                state.entries.push(targetEntry);
                 showToast('明細を追加しました');
             }
 
-            saveStorage();
+            if (targetEntry) {
+                await persistEntry(targetEntry);
+            }
             resetForm();
             render();
             rootEl.querySelector('.okz-md-input').focus();
         });
 
-        // テーブル内イベント委譲（編集・削除・チェックボックス・セル確認）
-        rootEl.querySelector('.okz-tbody1').addEventListener('click', (e) => {
+        rootEl.querySelector('.okz-tbody1').addEventListener('click', async (e) => {
             const editBtn = e.target.closest('.okz-edit-btn');
             if (editBtn) {
                 const item = state.entries.find(entry => entry.id === editBtn.dataset.id);
                 if (!item) return;
                 state.editingId = item.id;
                 setFormType(item.type);
-                const [y, m, d] = item.date.split('-');
+                const [y, m, d] = String(item.date || '').split('-');
                 rootEl.querySelector('.okz-year-input').value = y || '';
                 rootEl.querySelector('.okz-md-input').value = (m && d) ? `${m}${d}` : '';
                 rootEl.querySelector('.okz-cat-input').value = item.category || '食費';
@@ -801,10 +916,10 @@
             const delBtn = e.target.closest('.okz-del-btn');
             if (delBtn) {
                 if (!confirm('この明細を削除しますか？')) return;
-                state.entries = state.entries.filter(item => item.id !== delBtn.dataset.id);
-                state.selectedRowIds.delete(delBtn.dataset.id);
-                if (state.editingId === delBtn.dataset.id) resetForm();
-                saveStorage();
+                const id = delBtn.dataset.id;
+                state.selectedRowIds.delete(id);
+                if (state.editingId === id) resetForm();
+                await deleteEntryById(id);
                 render();
                 showToast('明細を削除しました');
                 return;
@@ -833,32 +948,29 @@
             render();
         });
 
-        rootEl.querySelector('.okz-bulk-del-btn').addEventListener('click', () => {
+        rootEl.querySelector('.okz-bulk-del-btn').addEventListener('click', async () => {
             const count = state.selectedRowIds.size;
             if (!count || !confirm(`選択された${count}件を削除しますか？`)) return;
-            state.entries = state.entries.filter(item => !state.selectedRowIds.has(item.id));
+            const remaining = state.entries.filter(item => !state.selectedRowIds.has(item.id));
             if (state.selectedRowIds.has(state.editingId)) resetForm();
             state.selectedRowIds.clear();
-            saveStorage();
+            await replaceAllEntries(remaining);
             render();
             showToast('選択項目を一括削除しました');
         });
 
-        rootEl.querySelector('.okz-clear-all-btn').addEventListener('click', () => {
+        rootEl.querySelector('.okz-clear-all-btn').addEventListener('click', async () => {
             if (!confirm('おこづかい帳のデータをすべて削除しますか？')) return;
-            state.entries = [];
             state.selectedRowIds.clear();
             resetForm();
-            saveStorage();
+            await replaceAllEntries([]);
             render();
             showToast('すべてのデータを削除しました');
         });
 
-        // CSV / Excel 出力
         rootEl.querySelector('.okz-csv-btn').addEventListener('click', exportCsv);
         rootEl.querySelector('.okz-xlsx-btn').addEventListener('click', exportExcel);
 
-        // JSON / CSV 読み込み
         const fileInput = rootEl.querySelector('.okz-file-input');
         rootEl.querySelector('.okz-load-btn').addEventListener('click', () => fileInput.click());
         fileInput.addEventListener('change', async (e) => {
@@ -887,10 +999,9 @@
                     }).filter(item => item.date && item.store && item.amount > 0);
                 }
                 if (!confirm(`現在のデータをファイル内の${imported.length}件で置き換えますか？`)) return;
-                state.entries = imported;
                 state.selectedRowIds.clear();
-                saveStorage();
                 resetForm();
+                await replaceAllEntries(imported);
                 render();
                 showToast('データを読み込みました');
             } catch (err) {
@@ -944,20 +1055,23 @@
     }
 
     // --- 公開API ---
-    function init() {
+    async function init() {
         if (isInitialized) return;
         injectStyles();
         buildDOM();
-        loadStorage();
+        loadLocalStorage();
         bindEvents();
         render();
         isInitialized = true;
+        await initFirebaseSync();
     }
 
-    function openModal() {
-        init();
-        loadStorage();
-        render();
+    async function openModal() {
+        await init();
+        if (!state.useFirebase) {
+            loadLocalStorage();
+            render();
+        }
         rootEl.classList.add('is-open');
     }
 
@@ -967,12 +1081,18 @@
         rootEl.classList.remove('is-open');
     }
 
-    // data-open-okozukai 属性を持つボタンを自動フック
     document.addEventListener('click', (e) => {
         if (e.target.closest('[data-open-okozukai]')) {
             openModal();
         }
     });
+
+    // ページ読み込み時にバックグラウンドでDBリスナーを準備
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => { init(); });
+    } else {
+        init();
+    }
 
     global.OkozukaiModal = {
         open: openModal,
