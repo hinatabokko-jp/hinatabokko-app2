@@ -1,5 +1,5 @@
 import { db } from "./config.js";
-import { ref, onValue, set, update, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { ref, onValue, set, update, remove, goOnline } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 const imagesRef = ref(db, 'gallery_images');
 let itemToDeleteId = null;
@@ -26,6 +26,18 @@ let startY = 0;
 let initialPinchDistance = 0;
 let initialScale = 1;
 let lastTapTime = 0;
+
+function ensureDbOnlineSafe() {
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+        try {
+            goOnline(db);
+        } catch (_) {}
+    }
+}
+
+function isMobileOrSmallViewport() {
+    return window.innerWidth < 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+}
 
 function isWideLandscapeView() {
     return window.innerWidth >= 768 || (window.innerWidth > window.innerHeight && window.innerWidth >= 640);
@@ -78,7 +90,14 @@ function fitModalImagesToViewport() {
 
 // 認証解除（アンロック）後にGalleryのデータを読み込み開始
 window.initGalleryApp = function() {
-    if (window._galleryDbUnsubscribed) return;
+    ensureDbOnlineSafe();
+
+    if (window._galleryDbUnsubscribed) {
+        if (Array.isArray(cachedImages)) {
+            renderFeed(cachedImages);
+        }
+        return;
+    }
     window._galleryDbUnsubscribed = true;
 
     onValue(imagesRef, async (snapshot) => {
@@ -94,6 +113,11 @@ window.initGalleryApp = function() {
         items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         cachedImages = items;
         renderFeed(cachedImages);
+    }, (error) => {
+        console.error('ギャラリー読み込みエラー:', error);
+        if (Array.isArray(cachedImages) && cachedImages.length > 0) {
+            renderFeed(cachedImages);
+        }
     });
 };
 
@@ -528,6 +552,8 @@ async function saveReorderedSlides() {
         saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 保存中...';
     }
 
+    ensureDbOnlineSafe();
+
     try {
         await update(ref(db, 'gallery_images/' + reorderPostId), {
             src: reorderSlides[0].src,
@@ -537,7 +563,7 @@ async function saveReorderedSlides() {
         showToast('画像の並び順を保存しました');
     } catch (err) {
         console.error('並び順保存エラー:', err);
-        showToast('並び順の保存に失敗しました', 'delete');
+        showToast('通信が不安定なため保存に失敗しました。再試行してください', 'delete');
     } finally {
         if (saveBtn) {
             saveBtn.disabled = false;
@@ -594,6 +620,7 @@ function initGalleryEvents() {
     if (resetDemoBtn) {
         resetDemoBtn.addEventListener('click', async () => {
             if (confirm('保存されているすべての画像を完全に削除しますか？')) {
+                ensureDbOnlineSafe();
                 await remove(imagesRef);
                 showToast('すべての画像を削除しました', 'delete');
             }
@@ -675,10 +702,28 @@ function initGalleryEvents() {
     const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
     if (confirmDeleteBtn) {
         confirmDeleteBtn.addEventListener('click', async () => {
-            if (itemToDeleteId) {
-                await remove(ref(db, 'gallery_images/' + itemToDeleteId));
+            const targetId = itemToDeleteId;
+            if (!targetId) return;
+
+            if (confirmDeleteBtn.disabled) return;
+            confirmDeleteBtn.disabled = true;
+            const originalText = confirmDeleteBtn.textContent;
+            confirmDeleteBtn.textContent = '削除中...';
+
+            ensureDbOnlineSafe();
+
+            try {
+                await remove(ref(db, 'gallery_images/' + targetId));
+                cachedImages = cachedImages.filter(item => item.id !== targetId);
+                renderFeed(cachedImages);
                 closeDeleteModal();
                 showToast('画像を削除しました', 'delete');
+            } catch (err) {
+                console.error('削除エラー:', err);
+                showToast('通信が不安定なため削除に失敗しました。時間をおいてお試しください', 'delete');
+            } finally {
+                confirmDeleteBtn.disabled = false;
+                confirmDeleteBtn.textContent = originalText;
             }
         });
     }
@@ -693,97 +738,139 @@ if (document.readyState === 'loading') {
 }
 
 async function handleFileSelect(e) {
-    const files = Array.from(e.target.files);
+    const inputEl = e.target;
+    const files = Array.from(inputEl.files || []);
     if (files.length === 0) return;
+
+    ensureDbOnlineSafe();
 
     const collectedSlides = [];
     let loadedImageCount = 0;
     let loadedPdfPagesCount = 0;
 
-    for (const file of files) {
-        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-            showLoading('PDFを変換中...', `${file.name} を読み込んでいます`);
-            try {
-                const pageImages = await convertPdfToJpg(file);
-                for (let i = 0; i < pageImages.length; i++) {
-                    collectedSlides.push({
-                        src: pageImages[i],
-                        name: `${file.name} - Page ${i + 1}`
-                    });
-                    loadedPdfPagesCount++;
+    try {
+        for (const file of files) {
+            if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+                showLoading('PDFを変換中...', `${file.name} を読み込んでいます`);
+                try {
+                    const pageImages = await convertPdfToJpg(file);
+                    for (let i = 0; i < pageImages.length; i++) {
+                        collectedSlides.push({
+                            src: pageImages[i],
+                            name: `${file.name} - Page ${i + 1}`
+                        });
+                        loadedPdfPagesCount++;
+                    }
+                } catch (err) {
+                    console.error('PDF Conversion Error:', err);
+                    showToast('PDFの変換に失敗しました（ページ数や容量をご確認ください）', 'delete');
+                } finally {
+                    hideLoading();
                 }
-            } catch (err) {
-                console.error('PDF Conversion Error:', err);
-                showToast('PDFの変換に失敗しました', 'delete');
+            } else if (file.type.startsWith('image/')) {
+                try {
+                    const dataUrl = await readFileAsDataURL(file);
+                    collectedSlides.push({
+                        src: dataUrl,
+                        name: file.name
+                    });
+                    loadedImageCount++;
+                } catch (err) {
+                    console.error('File reading error:', err);
+                }
+            }
+        }
+
+        if (collectedSlides.length > 0) {
+            showLoading('保存中...', 'ギャラリーへ反映しています');
+            try {
+                const now = new Date();
+                const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const postTitle = collectedSlides.length > 1
+                    ? `${collectedSlides[0].name.replace(/ - Page \d+$/, '')} (${dateStr})`
+                    : collectedSlides[0].name;
+
+                const newId = 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+                const newItem = {
+                    id: newId,
+                    src: collectedSlides[0].src,
+                    images: collectedSlides,
+                    name: postTitle,
+                    timestamp: Date.now()
+                };
+
+                await set(ref(db, 'gallery_images/' + newId), newItem);
+
+                if (!cachedImages.some(item => item.id === newId)) {
+                    cachedImages = [newItem, ...cachedImages].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                    renderFeed(cachedImages);
+                }
+
+                let msg = '';
+                if (collectedSlides.length > 1) {
+                    msg = `1つの投稿に ${collectedSlides.length}枚の画像をまとめました`;
+                } else if (loadedPdfPagesCount > 0) {
+                    msg = `PDFからJPG画像を保存しました`;
+                } else {
+                    msg = `画像を保存しました`;
+                }
+                showToast(msg);
+            } catch (saveErr) {
+                console.error('Firebase保存エラー:', saveErr);
+                showToast('通信が不安定なため保存に失敗しました。再試行してください', 'delete');
             } finally {
                 hideLoading();
             }
-        } else if (file.type.startsWith('image/')) {
-            try {
-                const dataUrl = await readFileAsDataURL(file);
-                collectedSlides.push({
-                    src: dataUrl,
-                    name: file.name
-                });
-                loadedImageCount++;
-            } catch (err) {
-                console.error('File reading error:', err);
-            }
         }
+    } finally {
+        inputEl.value = '';
     }
-
-    if (collectedSlides.length > 0) {
-        const now = new Date();
-        const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        const postTitle = collectedSlides.length > 1
-            ? `${collectedSlides[0].name.replace(/ - Page \d+$/, '')} (${dateStr})`
-            : collectedSlides[0].name;
-
-        const newId = 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
-        const newItem = {
-            id: newId,
-            src: collectedSlides[0].src,
-            images: collectedSlides,
-            name: postTitle,
-            timestamp: Date.now()
-        };
-
-        await set(ref(db, 'gallery_images/' + newId), newItem);
-
-        let msg = '';
-        if (collectedSlides.length > 1) {
-            msg = `1つの投稿に ${collectedSlides.length}枚の画像をまとめました`;
-        } else if (loadedPdfPagesCount > 0) {
-            msg = `PDFからJPG画像を保存しました`;
-        } else {
-            msg = `画像を保存しました`;
-        }
-        showToast(msg);
-    }
-
-    e.target.value = '';
 }
 
 async function convertPdfToJpg(file) {
+    if (typeof pdfjsLib === 'undefined') {
+        throw new Error('PDF.js is not loaded');
+    }
+
     const arrayBuffer = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    const pdf = await loadingTask.promise;
     const images = [];
+
+    const mobile = isMobileOrSmallViewport();
+    const renderScale = mobile ? 1.4 : 2.0;
+    const jpegQuality = mobile ? 0.82 : 0.9;
 
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
         updateLoadingText(`PDFを変換中 (${pageNum}/${pdf.numPages}ページ)...`);
-        
+
         const page = await pdf.getPage(pageNum);
-        const scale = 2.0;
-        const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale: renderScale });
 
         const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d');
-        canvas.height = viewport.height;
-        canvas.width = viewport.width;
+        const context = canvas.getContext('2d', { alpha: false });
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        canvas.width = Math.max(1, Math.floor(viewport.width));
 
-        await page.render({ canvasContext: context, viewport }).promise;
-        const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+        if (context) {
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: context, viewport }).promise;
+        }
+
+        const jpgDataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
         images.push(jpgDataUrl);
+
+        // メモリ解放
+        canvas.width = 0;
+        canvas.height = 0;
+        if (typeof page.cleanup === 'function') {
+            page.cleanup();
+        }
+    }
+
+    if (typeof pdf.cleanup === 'function') {
+        pdf.cleanup();
     }
 
     return images;
@@ -791,18 +878,23 @@ async function convertPdfToJpg(file) {
 
 function showLoading(title, desc) {
     const overlay = document.getElementById('loading-overlay');
-    document.getElementById('loading-title').textContent = title;
-    document.getElementById('loading-desc').textContent = desc;
+    if (!overlay) return;
+    const titleEl = document.getElementById('loading-title');
+    const descEl = document.getElementById('loading-desc');
+    if (titleEl) titleEl.textContent = title;
+    if (descEl) descEl.textContent = desc;
     overlay.classList.remove('hidden');
     overlay.classList.add('flex');
 }
 
 function updateLoadingText(title) {
-    document.getElementById('loading-title').textContent = title;
+    const titleEl = document.getElementById('loading-title');
+    if (titleEl) titleEl.textContent = title;
 }
 
 function hideLoading() {
     const overlay = document.getElementById('loading-overlay');
+    if (!overlay) return;
     overlay.classList.add('hidden');
     overlay.classList.remove('flex');
 }
@@ -838,6 +930,9 @@ function downloadImageAsJpg(url, filename) {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+
+        canvas.width = 0;
+        canvas.height = 0;
         showToast('JPEG形式でダウンロードしました');
     };
     img.onerror = () => {
