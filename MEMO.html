@@ -436,22 +436,91 @@
       font-weight: 700;
     }
 
+    /* 並び替えバー */
+    .memo-sort-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 20px;
+      background-color: rgba(19, 27, 46, 0.55);
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .memo-sort-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .memo-sort-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sort-mode-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 5px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sort-mode-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-color);
+    }
+    .sort-mode-btn.active {
+      background: rgba(168, 85, 247, 0.18);
+      border-color: rgba(168, 85, 247, 0.5);
+      color: #e9d5ff;
+    }
+
     #chat-box {
       flex: 1;
-      padding: 20px;
+      padding: 18px 20px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
       scroll-behavior: smooth;
     }
 
+    /* 横幅いっぱいの四角いメモカード表示 */
     .message {
-      max-width: 82%;
+      width: 100%;
+      max-width: 100%;
       display: flex;
       flex-direction: column;
-      align-self: flex-end;
+      align-self: stretch;
+      background-color: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      transition: var(--transition);
       animation: fadeIn 0.25s ease-out;
+    }
+    .message:hover {
+      border-color: rgba(168, 85, 247, 0.35);
+      box-shadow: var(--shadow-lg);
+    }
+    .message.dragging {
+      opacity: 0.55;
+      border-color: var(--accent-purple);
+    }
+    .message.drag-over {
+      border-top: 2px solid var(--accent-pink);
     }
 
     @keyframes fadeIn {
@@ -460,21 +529,21 @@
     }
 
     .bubble {
+      width: 100%;
       padding: 12px 16px;
-      border-radius: var(--radius-lg);
+      border-radius: var(--radius-sm);
       font-size: 0.95rem;
-      line-height: 1.5;
+      line-height: 1.55;
       word-break: break-word;
       white-space: pre-wrap;
-      background: var(--my-msg-gradient);
-      color: #ffffff;
-      border-bottom-right-radius: 4px;
-      box-shadow: 0 4px 15px rgba(147, 51, 234, 0.25);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-color);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: none;
     }
     .bubble.stamp-bubble {
       background: transparent !important;
-      padding: 6px;
+      padding: 6px 2px;
       box-shadow: none !important;
       border: none !important;
     }
@@ -482,41 +551,55 @@
     .meta-info {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-top: 5px;
-      padding: 0 6px;
+      gap: 12px;
+      margin-top: 10px;
+      padding: 6px 4px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
       justify-content: flex-end;
+      flex-wrap: wrap;
     }
     .timestamp {
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       color: var(--text-muted);
       font-weight: 500;
+      margin-right: auto;
     }
-    .delete-btn, .edit-btn, .copy-btn {
-      background: none;
-      border: none;
+    .delete-btn, .edit-btn, .copy-btn, .move-up-btn, .move-down-btn, .drag-handle-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       color: var(--text-muted);
       font-size: 0.75rem;
       cursor: pointer;
-      padding: 0;
+      padding: 3px 9px;
+      border-radius: 6px;
       text-decoration: none;
       font-weight: 500;
       transition: var(--transition);
-      opacity: 0.85;
+      opacity: 0.9;
     }
-    .delete-btn:hover, .edit-btn:hover, .copy-btn:hover {
+    .drag-handle-btn {
+      cursor: grab;
+    }
+    .drag-handle-btn:active {
+      cursor: grabbing;
+    }
+    .delete-btn:hover, .edit-btn:hover, .copy-btn:hover, .move-up-btn:hover, .move-down-btn:hover, .drag-handle-btn:hover {
       opacity: 1;
       color: #fff;
-      text-shadow: 0 0 8px rgba(255,255,255,0.4);
+      background: rgba(168, 85, 247, 0.16);
+      border-color: rgba(168, 85, 247, 0.4);
     }
-    .delete-btn:hover { color: var(--danger-color); }
+    .delete-btn:hover {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.4);
+    }
 
     .edit-container {
       display: flex;
       flex-direction: column;
       gap: 8px;
       width: 100%;
-      min-width: 240px;
     }
     .edit-textarea {
       background-color: rgba(0, 0, 0, 0.25);
@@ -530,6 +613,7 @@
       font-family: inherit;
       line-height: 1.4;
       min-height: 70px;
+      width: 100%;
       transition: var(--transition);
     }
     .edit-textarea:focus {
@@ -589,13 +673,13 @@
       filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3));
     }
     .chat-link {
-      color: #ffffff;
+      color: #c084fc;
       text-decoration: underline;
       word-break: break-all;
       font-weight: 500;
     }
     .chat-link:hover {
-      color: #e2e8f0;
+      color: #f0abfc;
     }
     .file-attachment {
       display: flex;
@@ -612,7 +696,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 170px;
+      max-width: 100%;
       font-weight: 500;
     }
 
@@ -1205,10 +1289,6 @@
           </div>
         </div>
         <div class="header-right-actions">
-          <!-- おこづかい帳モーダルを開くボタン -->
-          <button id="okozukai-modal-open-btn" class="btn-logout" title="おこづかい帳" data-open-okozukai style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.4); color: #d8b4fe;">💰</button>
-          <!-- カスタムタイルメニューを開くボタン（パズルのピース） -->
-          <button id="tile-modal-open-btn" class="btn-logout" title="カスタムタイルメニュー" style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.4); color: #d8b4fe;">🧩</button>
           <!-- 生理の記録をするモーダルを表示するためのボタン（ウサギの絵文字） -->
           <button id="period-modal-open-btn" class="btn-logout" title="生理管理" onclick="PeriodModal.open()" style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.4); color: #d8b4fe;">🐰</button>
           <!-- ノートの絵文字ボタンを追加（月ごとの予定モーダルを開く） -->
@@ -1222,6 +1302,15 @@
 
       <div class="chat-main-area">
         <div class="chat-panel">
+          <div id="memo-sort-bar" class="memo-sort-bar" aria-label="メモの並び替え">
+            <span class="memo-sort-label"><i class="fa-solid fa-arrow-up-wide-short"></i> 並び替え</span>
+            <div class="memo-sort-controls">
+              <button type="button" id="sort-newest-btn" class="sort-mode-btn" data-sort="newest">新しい順</button>
+              <button type="button" id="sort-oldest-btn" class="sort-mode-btn active" data-sort="oldest">古い順</button>
+              <button type="button" id="sort-custom-btn" class="sort-mode-btn" data-sort="custom">カスタム順</button>
+            </div>
+          </div>
+
           <main id="chat-box"></main>
 
           <footer>
@@ -1641,6 +1730,222 @@
     });
   </script>
 
+  <!-- メモ表示の四角カード化・並び替え制御スクリプト -->
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const chatBox = document.getElementById('chat-box');
+      if (!chatBox) return;
+
+      const SORT_MODE_KEY = 'memo_sort_mode_v1';
+      const CUSTOM_ORDER_KEY = 'memo_custom_order_v1';
+
+      let sortMode = localStorage.getItem(SORT_MODE_KEY) || 'oldest';
+      let customOrder = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem(CUSTOM_ORDER_KEY) || '[]');
+        if (Array.isArray(parsed)) customOrder = parsed;
+      } catch (_) {
+        customOrder = [];
+      }
+
+      let isApplyingOrder = false;
+      let draggedCard = null;
+
+      function getCardKey(el, index) {
+        if (el.dataset.memoKey) return el.dataset.memoKey;
+        const attrKey = el.getAttribute('data-id') || el.getAttribute('data-key') || el.id;
+        if (attrKey) {
+          el.dataset.memoKey = attrKey;
+          return attrKey;
+        }
+        const textPart = (el.querySelector('.bubble')?.textContent || '').trim().slice(0, 40);
+        const timePart = (el.querySelector('.timestamp')?.textContent || '').trim();
+        const fallbackKey = `${timePart}__${textPart}__${index}`;
+        el.dataset.memoKey = fallbackKey;
+        return fallbackKey;
+      }
+
+      function enhanceCards(cards) {
+        cards.forEach((card, idx) => {
+          const key = getCardKey(card, idx);
+          const meta = card.querySelector('.meta-info');
+          if (!meta) return;
+
+          if (!meta.querySelector('.memo-sort-actions')) {
+            const actionGroup = document.createElement('span');
+            actionGroup.className = 'memo-sort-actions';
+            actionGroup.style.display = 'inline-flex';
+            actionGroup.style.alignItems = 'center';
+            actionGroup.style.gap = '4px';
+
+            const dragBtn = document.createElement('button');
+            dragBtn.type = 'button';
+            dragBtn.className = 'drag-handle-btn';
+            dragBtn.title = 'ドラッグまたは上下ボタンで並び替え';
+            dragBtn.textContent = '⠿';
+            dragBtn.draggable = true;
+
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'move-up-btn';
+            upBtn.title = '上へ移動';
+            upBtn.textContent = '↑';
+
+            const downBtn = document.createElement('button');
+            downBtn.type = 'button';
+            downBtn.className = 'move-down-btn';
+            downBtn.title = '下へ移動';
+            downBtn.textContent = '↓';
+
+            dragBtn.addEventListener('dragstart', (e) => {
+              draggedCard = card;
+              card.classList.add('dragging');
+              if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', key);
+              }
+            });
+
+            dragBtn.addEventListener('dragend', () => {
+              card.classList.remove('dragging');
+              chatBox.querySelectorAll('.message.drag-over').forEach((el) => el.classList.remove('drag-over'));
+              draggedCard = null;
+            });
+
+            card.addEventListener('dragover', (e) => {
+              if (!draggedCard || draggedCard === card) return;
+              e.preventDefault();
+              card.classList.add('drag-over');
+            });
+
+            card.addEventListener('dragleave', () => {
+              card.classList.remove('drag-over');
+            });
+
+            card.addEventListener('drop', (e) => {
+              e.preventDefault();
+              card.classList.remove('drag-over');
+              if (!draggedCard || draggedCard === card) return;
+
+              const currentCards = Array.from(chatBox.querySelectorAll('.message'));
+              const keys = currentCards.map((c, i) => getCardKey(c, i));
+              const fromIdx = currentCards.indexOf(draggedCard);
+              const toIdx = currentCards.indexOf(card);
+              if (fromIdx === -1 || toIdx === -1) return;
+
+              const [movedKey] = keys.splice(fromIdx, 1);
+              keys.splice(toIdx, 0, movedKey);
+
+              customOrder = keys;
+              sortMode = 'custom';
+              localStorage.setItem(SORT_MODE_KEY, sortMode);
+              localStorage.setItem(CUSTOM_ORDER_KEY, JSON.stringify(customOrder));
+              updateSortButtons();
+              applySortOrder();
+            });
+
+            upBtn.addEventListener('click', () => {
+              moveCardByDelta(card, -1);
+            });
+
+            downBtn.addEventListener('click', () => {
+              moveCardByDelta(card, 1);
+            });
+
+            actionGroup.appendChild(dragBtn);
+            actionGroup.appendChild(upBtn);
+            actionGroup.appendChild(downBtn);
+            meta.appendChild(actionGroup);
+          }
+        });
+      }
+
+      function moveCardByDelta(targetCard, delta) {
+        const currentCards = Array.from(chatBox.querySelectorAll('.message'));
+        const idx = currentCards.indexOf(targetCard);
+        const nextIdx = idx + delta;
+        if (idx === -1 || nextIdx < 0 || nextIdx >= currentCards.length) return;
+
+        const keys = currentCards.map((c, i) => getCardKey(c, i));
+        const [movedKey] = keys.splice(idx, 1);
+        keys.splice(nextIdx, 0, movedKey);
+
+        customOrder = keys;
+        sortMode = 'custom';
+        localStorage.setItem(SORT_MODE_KEY, sortMode);
+        localStorage.setItem(CUSTOM_ORDER_KEY, JSON.stringify(customOrder));
+        updateSortButtons();
+        applySortOrder();
+      }
+
+      function applySortOrder() {
+        if (isApplyingOrder) return;
+        const cards = Array.from(chatBox.querySelectorAll('.message'));
+        if (cards.length === 0) return;
+
+        enhanceCards(cards);
+
+        const keyed = cards.map((card, index) => ({
+          card,
+          key: getCardKey(card, index),
+          originalIndex: index
+        }));
+
+        keyed.forEach((item) => {
+          if (!customOrder.includes(item.key)) {
+            customOrder.push(item.key);
+          }
+        });
+        localStorage.setItem(CUSTOM_ORDER_KEY, JSON.stringify(customOrder));
+
+        let sorted = [...keyed];
+        if (sortMode === 'newest') {
+          sorted.reverse();
+        } else if (sortMode === 'custom') {
+          sorted.sort((a, b) => {
+            const ia = customOrder.indexOf(a.key);
+            const ib = customOrder.indexOf(b.key);
+            if (ia === -1 && ib === -1) return a.originalIndex - b.originalIndex;
+            if (ia === -1) return 1;
+            if (ib === -1) return -1;
+            return ia - ib;
+          });
+        }
+
+        isApplyingOrder = true;
+        sorted.forEach((item) => {
+          chatBox.appendChild(item.card);
+        });
+        isApplyingOrder = false;
+      }
+
+      function updateSortButtons() {
+        document.querySelectorAll('.sort-mode-btn[data-sort]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-sort') === sortMode);
+        });
+      }
+
+      document.querySelectorAll('.sort-mode-btn[data-sort]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sortMode = btn.getAttribute('data-sort') || 'oldest';
+          localStorage.setItem(SORT_MODE_KEY, sortMode);
+          updateSortButtons();
+          applySortOrder();
+        });
+      });
+
+      updateSortButtons();
+      applySortOrder();
+
+      const observer = new MutationObserver(() => {
+        if (!isApplyingOrder) {
+          applySortOrder();
+        }
+      });
+      observer.observe(chatBox, { childList: true });
+    });
+  </script>
+
   <!-- モジュールJavaScriptファイルの読み込み -->
   <script type="module" src="js/config.js"></script>
   <script type="module" src="js/auth.js"></script>
@@ -1663,9 +1968,6 @@
   <script type="module" src="js/period-modal.js"></script>
   <!-- 月ごとの予定（ToDoList）用分離モジュールスクリプト（Firebase同期対応） -->
   <script type="module" src="js/monthly-modal.js"></script>
-  <!-- カスタムタイルメニューモーダル用スクリプト（Firebase同期対応） -->
-  <script type="module" src="js/tile-modal.js"></script>
-  <!-- おこづかい帳モーダル用スクリプト -->
-  <script src="js/okozukai-modal.js"></script>
 </body>
 </html>
+```[cite: 1, 2]
