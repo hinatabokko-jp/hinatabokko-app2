@@ -551,7 +551,7 @@
     .meta-info {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       margin-top: 10px;
       padding: 6px 4px 0;
       border-top: 1px solid rgba(255, 255, 255, 0.05);
@@ -1730,12 +1730,9 @@
     });
   </script>
 
-  <!-- メモ表示の四角カード化・並び替え制御スクリプト -->
+  <!-- メモの並び替え状態管理スクリプト（ループなし・軽量） -->
   <script>
     window.addEventListener('DOMContentLoaded', () => {
-      const chatBox = document.getElementById('chat-box');
-      if (!chatBox) return;
-
       const SORT_MODE_KEY = 'memo_sort_mode_v1';
       const CUSTOM_ORDER_KEY = 'memo_custom_order_v1';
 
@@ -1748,175 +1745,9 @@
         customOrder = [];
       }
 
-      let isApplyingOrder = false;
-      let draggedCard = null;
-
-      function getCardKey(el, index) {
-        if (el.dataset.memoKey) return el.dataset.memoKey;
-        const attrKey = el.getAttribute('data-id') || el.getAttribute('data-key') || el.id;
-        if (attrKey) {
-          el.dataset.memoKey = attrKey;
-          return attrKey;
-        }
-        const textPart = (el.querySelector('.bubble')?.textContent || '').trim().slice(0, 40);
-        const timePart = (el.querySelector('.timestamp')?.textContent || '').trim();
-        const fallbackKey = `${timePart}__${textPart}__${index}`;
-        el.dataset.memoKey = fallbackKey;
-        return fallbackKey;
-      }
-
-      function enhanceCards(cards) {
-        cards.forEach((card, idx) => {
-          const key = getCardKey(card, idx);
-          const meta = card.querySelector('.meta-info');
-          if (!meta) return;
-
-          if (!meta.querySelector('.memo-sort-actions')) {
-            const actionGroup = document.createElement('span');
-            actionGroup.className = 'memo-sort-actions';
-            actionGroup.style.display = 'inline-flex';
-            actionGroup.style.alignItems = 'center';
-            actionGroup.style.gap = '4px';
-
-            const dragBtn = document.createElement('button');
-            dragBtn.type = 'button';
-            dragBtn.className = 'drag-handle-btn';
-            dragBtn.title = 'ドラッグまたは上下ボタンで並び替え';
-            dragBtn.textContent = '⠿';
-            dragBtn.draggable = true;
-
-            const upBtn = document.createElement('button');
-            upBtn.type = 'button';
-            upBtn.className = 'move-up-btn';
-            upBtn.title = '上へ移動';
-            upBtn.textContent = '↑';
-
-            const downBtn = document.createElement('button');
-            downBtn.type = 'button';
-            downBtn.className = 'move-down-btn';
-            downBtn.title = '下へ移動';
-            downBtn.textContent = '↓';
-
-            dragBtn.addEventListener('dragstart', (e) => {
-              draggedCard = card;
-              card.classList.add('dragging');
-              if (e.dataTransfer) {
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', key);
-              }
-            });
-
-            dragBtn.addEventListener('dragend', () => {
-              card.classList.remove('dragging');
-              chatBox.querySelectorAll('.message.drag-over').forEach((el) => el.classList.remove('drag-over'));
-              draggedCard = null;
-            });
-
-            card.addEventListener('dragover', (e) => {
-              if (!draggedCard || draggedCard === card) return;
-              e.preventDefault();
-              card.classList.add('drag-over');
-            });
-
-            card.addEventListener('dragleave', () => {
-              card.classList.remove('drag-over');
-            });
-
-            card.addEventListener('drop', (e) => {
-              e.preventDefault();
-              card.classList.remove('drag-over');
-              if (!draggedCard || draggedCard === card) return;
-
-              const currentCards = Array.from(chatBox.querySelectorAll('.message'));
-              const keys = currentCards.map((c, i) => getCardKey(c, i));
-              const fromIdx = currentCards.indexOf(draggedCard);
-              const toIdx = currentCards.indexOf(card);
-              if (fromIdx === -1 || toIdx === -1) return;
-
-              const [movedKey] = keys.splice(fromIdx, 1);
-              keys.splice(toIdx, 0, movedKey);
-
-              customOrder = keys;
-              sortMode = 'custom';
-              localStorage.setItem(SORT_MODE_KEY, sortMode);
-              localStorage.setItem(CUSTOM_ORDER_KEY, JSON.stringify(customOrder));
-              updateSortButtons();
-              applySortOrder();
-            });
-
-            upBtn.addEventListener('click', () => {
-              moveCardByDelta(card, -1);
-            });
-
-            downBtn.addEventListener('click', () => {
-              moveCardByDelta(card, 1);
-            });
-
-            actionGroup.appendChild(dragBtn);
-            actionGroup.appendChild(upBtn);
-            actionGroup.appendChild(downBtn);
-            meta.appendChild(actionGroup);
-          }
-        });
-      }
-
-      function moveCardByDelta(targetCard, delta) {
-        const currentCards = Array.from(chatBox.querySelectorAll('.message'));
-        const idx = currentCards.indexOf(targetCard);
-        const nextIdx = idx + delta;
-        if (idx === -1 || nextIdx < 0 || nextIdx >= currentCards.length) return;
-
-        const keys = currentCards.map((c, i) => getCardKey(c, i));
-        const [movedKey] = keys.splice(idx, 1);
-        keys.splice(nextIdx, 0, movedKey);
-
-        customOrder = keys;
-        sortMode = 'custom';
+      function saveState() {
         localStorage.setItem(SORT_MODE_KEY, sortMode);
         localStorage.setItem(CUSTOM_ORDER_KEY, JSON.stringify(customOrder));
-        updateSortButtons();
-        applySortOrder();
-      }
-
-      function applySortOrder() {
-        if (isApplyingOrder) return;
-        const cards = Array.from(chatBox.querySelectorAll('.message'));
-        if (cards.length === 0) return;
-
-        enhanceCards(cards);
-
-        const keyed = cards.map((card, index) => ({
-          card,
-          key: getCardKey(card, index),
-          originalIndex: index
-        }));
-
-        keyed.forEach((item) => {
-          if (!customOrder.includes(item.key)) {
-            customOrder.push(item.key);
-          }
-        });
-        localStorage.setItem(CUSTOM_ORDER_KEY, JSON.stringify(customOrder));
-
-        let sorted = [...keyed];
-        if (sortMode === 'newest') {
-          sorted.reverse();
-        } else if (sortMode === 'custom') {
-          sorted.sort((a, b) => {
-            const ia = customOrder.indexOf(a.key);
-            const ib = customOrder.indexOf(b.key);
-            if (ia === -1 && ib === -1) return a.originalIndex - b.originalIndex;
-            if (ia === -1) return 1;
-            if (ib === -1) return -1;
-            return ia - ib;
-          });
-        }
-
-        isApplyingOrder = true;
-        sorted.forEach((item) => {
-          chatBox.appendChild(item.card);
-        });
-        isApplyingOrder = false;
       }
 
       function updateSortButtons() {
@@ -1925,24 +1756,58 @@
         });
       }
 
+      window.MemoSortHelper = {
+        getMode: () => sortMode,
+        setMode: (mode) => {
+          sortMode = mode || 'oldest';
+          saveState();
+          updateSortButtons();
+        },
+        getCustomOrder: () => [...customOrder],
+        setCustomOrder: (nextOrder) => {
+          customOrder = Array.isArray(nextOrder) ? [...nextOrder] : [];
+          saveState();
+        },
+        moveKey: (keys, key, delta) => {
+          const idx = keys.indexOf(key);
+          const nextIdx = idx + delta;
+          if (idx === -1 || nextIdx < 0 || nextIdx >= keys.length) return keys;
+          const copy = [...keys];
+          const [moved] = copy.splice(idx, 1);
+          copy.splice(nextIdx, 0, moved);
+          customOrder = copy;
+          sortMode = 'custom';
+          saveState();
+          updateSortButtons();
+          return copy;
+        },
+        moveKeyToTarget: (keys, fromKey, toKey) => {
+          const fromIdx = keys.indexOf(fromKey);
+          const toIdx = keys.indexOf(toKey);
+          if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return keys;
+          const copy = [...keys];
+          const [moved] = copy.splice(fromIdx, 1);
+          copy.splice(toIdx, 0, moved);
+          customOrder = copy;
+          sortMode = 'custom';
+          saveState();
+          updateSortButtons();
+          return copy;
+        }
+      };
+
       document.querySelectorAll('.sort-mode-btn[data-sort]').forEach((btn) => {
         btn.addEventListener('click', () => {
           sortMode = btn.getAttribute('data-sort') || 'oldest';
-          localStorage.setItem(SORT_MODE_KEY, sortMode);
+          saveState();
           updateSortButtons();
-          applySortOrder();
+          if (typeof window.refreshMemoOrder === 'function') {
+            window.refreshMemoOrder();
+          }
         });
       });
 
       updateSortButtons();
-      applySortOrder();
-
-      const observer = new MutationObserver(() => {
-        if (!isApplyingOrder) {
-          applySortOrder();
-        }
-      });
-      observer.observe(chatBox, { childList: true });
     });
   </script>
 
@@ -1970,4 +1835,3 @@
   <script type="module" src="js/monthly-modal.js"></script>
 </body>
 </html>
-```[cite: 1, 2]
