@@ -29,6 +29,7 @@ const stampUploadInput = document.getElementById('stamp-upload-input');
 
 let cachedMessages = {};
 let cachedStampHistory = {};
+let draggedMemoKey = null;
 
 const emojis = ['✨', '👑', '💘', '❤', '🔥', '😊', '😍', '👏', '🎉', '🙌', '🌟', '👍', '💐', '🥰', '💯'];
 const kaimojis = ['( ﾟДﾟ)', '( *´艸｀)', '( ;∀;)', '(^^)ﾉｼ'];
@@ -218,19 +219,99 @@ function renderFormattedText(container, text) {
   }
 }
 
+function getSortedKeys(rawKeys) {
+  const mode = window.MemoSortHelper ? window.MemoSortHelper.getMode() : 'oldest';
+  let customOrder = window.MemoSortHelper ? window.MemoSortHelper.getCustomOrder() : [];
+
+  // 新しく追加されたキーや削除されたキーを customOrder に同期
+  const syncedOrder = customOrder.filter(k => rawKeys.includes(k));
+  rawKeys.forEach(k => {
+    if (!syncedOrder.includes(k)) {
+      syncedOrder.push(k);
+    }
+  });
+  if (window.MemoSortHelper) {
+    window.MemoSortHelper.setCustomOrder(syncedOrder);
+  }
+
+  if (mode === 'newest') {
+    return [...rawKeys].sort((a, b) => {
+      const ta = cachedMessages[a]?.timestamp || 0;
+      const tb = cachedMessages[b]?.timestamp || 0;
+      return tb - ta;
+    });
+  }
+
+  if (mode === 'custom') {
+    return [...rawKeys].sort((a, b) => {
+      const ia = syncedOrder.indexOf(a);
+      const ib = syncedOrder.indexOf(b);
+      if (ia === -1 && ib === -1) return 0;
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    });
+  }
+
+  // デフォルト: 古い順（作成順）
+  return [...rawKeys].sort((a, b) => {
+    const ta = cachedMessages[a]?.timestamp || 0;
+    const tb = cachedMessages[b]?.timestamp || 0;
+    return ta - tb;
+  });
+}
+
+window.refreshMemoOrder = function() {
+  renderMessages({ shouldScroll: false });
+};
+
 export function scrollToBottom() {
   requestAnimationFrame(() => {
     chatBox.scrollTop = chatBox.scrollHeight;
   });
 }
 
-export function renderMessages() {
+export function renderMessages(options = {}) {
+  const { shouldScroll = true } = options;
   chatBox.innerHTML = '';
 
-  Object.keys(cachedMessages).forEach(key => {
+  const rawKeys = Object.keys(cachedMessages);
+  const sortedKeys = getSortedKeys(rawKeys);
+
+  sortedKeys.forEach((key, index) => {
     const msg = cachedMessages[key];
     const msgDiv = document.createElement('div');
-    msgDiv.className = `message`;
+    msgDiv.className = 'message';
+    msgDiv.dataset.memoKey = key;
+
+    msgDiv.addEventListener('dragover', (e) => {
+      if (!draggedMemoKey || draggedMemoKey === key) return;
+      e.preventDefault();
+      msgDiv.classList.add('drag-over');
+    });
+
+    msgDiv.addEventListener('dragleave', () => {
+      msgDiv.classList.remove('drag-over');
+    });
+
+    msgDiv.addEventListener('drop', (e) => {
+      e.preventDefault();
+      msgDiv.classList.remove('drag-over');
+      if (!draggedMemoKey || draggedMemoKey === key) return;
+
+      const currentOrder = window.MemoSortHelper
+        ? window.MemoSortHelper.getCustomOrder()
+        : [...sortedKeys];
+      const nextOrder = window.MemoSortHelper
+        ? window.MemoSortHelper.moveKeyToTarget(currentOrder, draggedMemoKey, key)
+        : currentOrder;
+
+      if (window.MemoSortHelper) {
+        window.MemoSortHelper.setCustomOrder(nextOrder);
+      }
+      draggedMemoKey = null;
+      renderMessages({ shouldScroll: false });
+    });
 
     const bubble = document.createElement('div');
     bubble.className = `bubble ${msg.isStamp ? 'stamp-bubble' : ''}`;
@@ -299,7 +380,7 @@ export function renderMessages() {
         editTextArea.focus();
 
         saveBtn.addEventListener('click', () => updateMessage(key, editTextArea.value));
-        cancelBtn.addEventListener('click', () => renderMessages());
+        cancelBtn.addEventListener('click', () => renderMessages({ shouldScroll: false }));
       });
       metaInfo.appendChild(editBtn);
     }
@@ -318,12 +399,66 @@ export function renderMessages() {
     delBtn.addEventListener('click', () => deleteMessage(key));
     metaInfo.appendChild(delBtn);
 
+    // 並び替え用（ドラッグ・上へ移動・下へ移動）
+    const dragBtn = document.createElement('button');
+    dragBtn.type = 'button';
+    dragBtn.className = 'drag-handle-btn';
+    dragBtn.title = 'ドラッグして並び替え';
+    dragBtn.textContent = '⠿';
+    dragBtn.draggable = true;
+    dragBtn.addEventListener('dragstart', (e) => {
+      draggedMemoKey = key;
+      msgDiv.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', key);
+      }
+    });
+    dragBtn.addEventListener('dragend', () => {
+      msgDiv.classList.remove('dragging');
+      chatBox.querySelectorAll('.message.drag-over').forEach(el => el.classList.remove('drag-over'));
+      draggedMemoKey = null;
+    });
+    metaInfo.appendChild(dragBtn);
+
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = 'move-up-btn';
+    upBtn.title = '上へ移動';
+    upBtn.textContent = '↑';
+    upBtn.disabled = index === 0;
+    upBtn.addEventListener('click', () => {
+      if (!window.MemoSortHelper) return;
+      const currentOrder = window.MemoSortHelper.getCustomOrder();
+      const nextOrder = window.MemoSortHelper.moveKey(currentOrder, key, -1);
+      window.MemoSortHelper.setCustomOrder(nextOrder);
+      renderMessages({ shouldScroll: false });
+    });
+    metaInfo.appendChild(upBtn);
+
+    const downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.className = 'move-down-btn';
+    downBtn.title = '下へ移動';
+    downBtn.textContent = '↓';
+    downBtn.disabled = index === sortedKeys.length - 1;
+    downBtn.addEventListener('click', () => {
+      if (!window.MemoSortHelper) return;
+      const currentOrder = window.MemoSortHelper.getCustomOrder();
+      const nextOrder = window.MemoSortHelper.moveKey(currentOrder, key, 1);
+      window.MemoSortHelper.setCustomOrder(nextOrder);
+      renderMessages({ shouldScroll: false });
+    });
+    metaInfo.appendChild(downBtn);
+
     msgDiv.appendChild(bubble);
     msgDiv.appendChild(metaInfo);
     chatBox.appendChild(msgDiv);
   });
 
-  scrollToBottom();
+  if (shouldScroll) {
+    scrollToBottom();
+  }
 }
 
 async function initChat() {
