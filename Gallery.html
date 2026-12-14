@@ -817,7 +817,22 @@
     <!-- 外出先モバイル表示安定化＆高音質録音（ハウリング抑制）補完スクリプト -->
     <script type="module">
         import { db } from "./js/config.js";
-        import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { ref, onValue, goOnline } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        function showMobileToast(message) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = 'bg-gray-900/95 text-gray-100 border border-gray-700/80 px-4 py-2 rounded-full text-xs font-medium shadow-xl backdrop-blur-md transition-opacity duration-300';
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 2400);
+        }
+
+        let wasDisconnected = false;
 
         // 認証済み状態での表示抜け防止（モバイル回線・Wi-Fi切替時の保険）
         function ensureUnlockedViewIfAuthenticated() {
@@ -833,12 +848,82 @@
             }
         }
 
-        window.addEventListener('pageshow', ensureUnlockedViewIfAuthenticated);
-        window.addEventListener('online', ensureUnlockedViewIfAuthenticated);
+        function triggerMobileSyncRecovery() {
+            ensureUnlockedViewIfAuthenticated();
+            if (navigator.onLine) {
+                try {
+                    goOnline(db);
+                } catch (_) {}
+            }
+            if (typeof window.initGalleryApp === 'function') {
+                try {
+                    window.initGalleryApp();
+                } catch (_) {}
+            }
+        }
+
+        window.addEventListener('pageshow', triggerMobileSyncRecovery);
+        window.addEventListener('online', () => {
+            triggerMobileSyncRecovery();
+            if (wasDisconnected) {
+                wasDisconnected = false;
+                showMobileToast('通信が復帰しました。最新データを同期中...');
+            }
+        });
+        window.addEventListener('offline', () => {
+            wasDisconnected = true;
+            showMobileToast('モバイル回線が不安定です。復帰後に同期されます');
+        });
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
-                ensureUnlockedViewIfAuthenticated();
+                triggerMobileSyncRecovery();
             }
+        });
+
+        // 削除確定ボタン押下時、通信が切れていても再接続を試み、反映遅延時に再描画を促す
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+        if (confirmDeleteBtn) {
+            confirmDeleteBtn.addEventListener('click', () => {
+                triggerMobileSyncRecovery();
+                setTimeout(() => {
+                    if (typeof window.initGalleryApp === 'function') {
+                        window.initGalleryApp();
+                    }
+                }, 900);
+            });
+        }
+
+        // PDF・画像ファイル選択時、モバイル回線復帰を優先しローディング表示が閉じずに残るのを防ぐ
+        const fileInputs = ['image-upload-input', 'empty-upload-input', 'footer-upload-input']
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
+
+        fileInputs.forEach((input) => {
+            input.addEventListener('change', () => {
+                triggerMobileSyncRecovery();
+                const hasPdf = Array.from(input.files || []).some(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+                if (hasPdf) {
+                    const loadingOverlay = document.getElementById('loading-overlay');
+                    const loadingTitle = document.getElementById('loading-title');
+                    const loadingDesc = document.getElementById('loading-desc');
+                    if (loadingOverlay) {
+                        if (loadingTitle) loadingTitle.textContent = 'PDFを画像に変換中...';
+                        if (loadingDesc) loadingDesc.textContent = 'モバイル回線では少し時間がかかる場合があります。';
+                        loadingOverlay.classList.remove('hidden');
+                        loadingOverlay.classList.add('flex');
+                    }
+                    // 万が一のハング防止フェイルセーフ（25秒後に自動解除して再描画）
+                    setTimeout(() => {
+                        if (loadingOverlay && !loadingOverlay.classList.contains('hidden')) {
+                            loadingOverlay.classList.add('hidden');
+                            loadingOverlay.classList.remove('flex');
+                            if (typeof window.initGalleryApp === 'function') {
+                                window.initGalleryApp();
+                            }
+                        }
+                    }, 25000);
+                }
+            });
         });
 
         // 画像の非同期デコード・読み込み完了を確実化し、真っ暗なまま止まるのを防ぐ
@@ -890,7 +975,9 @@
         // DB接続確認用（ネットワーク復帰時の再同期トリガー）
         onValue(ref(db, '.info/connected'), (snap) => {
             if (snap.val() === true) {
-                ensureUnlockedViewIfAuthenticated();
+                triggerMobileSyncRecovery();
+            } else {
+                wasDisconnected = true;
             }
         });
     </script>
