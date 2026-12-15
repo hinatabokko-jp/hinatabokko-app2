@@ -40,9 +40,7 @@
     .ctm-header-title {
       font-size: 0.98rem;
       font-weight: 700;
-      background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      color: #ffffff;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -80,6 +78,14 @@
       background: linear-gradient(135deg, #9333ea 0%, #db2777 100%);
       color: #ffffff;
       border-color: transparent;
+    }
+    .ctm-btn-danger {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(244, 63, 94, 0.35);
+      color: #fda4af;
+    }
+    .ctm-btn-danger:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.25);
     }
     .ctm-btn-active {
       background: rgba(168, 85, 247, 0.25);
@@ -436,7 +442,7 @@
 <body>
   <div id="app-container">
     <div class="ctm-header">
-      <div class="ctm-header-title">🧩 カスタムタイルメニュー</div>
+      <div class="ctm-header-title">TILE MENU</div>
       <div class="ctm-header-actions">
         <button type="button" class="ctm-btn" id="ctm-toggle-edit-btn">編集</button>
         <button type="button" class="ctm-btn ctm-edit-only" id="ctm-copy-style-btn" title="選択タイルの色・フォント色をコピー" disabled>書式コピー</button>
@@ -444,7 +450,7 @@
         <button type="button" class="ctm-btn" id="ctm-move-up-btn" title="選択タイルを上へ移動" disabled>⇧</button>
         <button type="button" class="ctm-btn" id="ctm-move-down-btn" title="選択タイルを下へ移動" disabled>⇩</button>
         <button type="button" class="ctm-btn" id="ctm-open-list-btn">一覧</button>
-        <button type="button" class="ctm-btn ctm-btn-primary" id="ctm-open-add-btn">＋ 追加</button>
+        <button type="button" class="ctm-btn" id="ctm-open-add-btn">＋ 追加</button>
       </div>
     </div>
 
@@ -508,6 +514,7 @@
         </div>
       </div>
       <div class="ctm-panel-footer">
+        <button type="button" class="ctm-btn ctm-btn-danger" id="ctm-delete-tile-btn" style="display:none;">削除</button>
         <button type="button" class="ctm-btn" id="ctm-cancel-edit-btn">キャンセル</button>
         <button type="button" class="ctm-btn ctm-btn-primary" id="ctm-save-tile-btn">保存</button>
       </div>
@@ -822,6 +829,7 @@
     function openAddPanel() {
       editingId = null;
       document.getElementById("ctm-edit-panel-title").textContent = "タイル追加";
+      document.getElementById("ctm-delete-tile-btn").style.display = "none";
       document.getElementById("ctm-inp-title").value = "";
       document.getElementById("ctm-inp-url").value = "";
       document.getElementById("ctm-inp-desc").value = "";
@@ -838,6 +846,7 @@
       if (!t) return;
       editingId = id;
       document.getElementById("ctm-edit-panel-title").textContent = "タイル編集";
+      document.getElementById("ctm-delete-tile-btn").style.display = "";
       document.getElementById("ctm-inp-title").value = t.title || "";
       document.getElementById("ctm-inp-url").value = t.url || "";
       document.getElementById("ctm-inp-desc").value = t.desc || "";
@@ -852,7 +861,23 @@
     function closeEditPanel() {
       document.getElementById("ctm-edit-overlay")?.classList.remove("open");
       document.getElementById("ctm-edit-panel")?.classList.remove("open");
+      document.getElementById("ctm-delete-tile-btn")?.style.setProperty("display", "none");
       editingId = null;
+    }
+
+    async function deleteEditingTile() {
+      if (!editingId) return;
+      if (!confirm("このタイルを削除しますか？")) return;
+      const targetId = editingId;
+      const nextTiles = tiles.filter((t) => t.id !== targetId);
+      try {
+        await saveTilesToDb(nextTiles);
+        if (selectedTileId === targetId) selectedTileId = null;
+        closeEditPanel();
+      } catch (err) {
+        console.error("タイル削除失敗:", err);
+        showModal("削除エラー", "タイルの削除に失敗しました。通信環境をご確認ください。");
+      }
     }
 
     async function saveTile() {
@@ -989,6 +1014,7 @@
 
       document.getElementById("ctm-edit-overlay")?.addEventListener("click", closeEditPanel);
       document.getElementById("ctm-close-edit-btn")?.addEventListener("click", closeEditPanel);
+      document.getElementById("ctm-delete-tile-btn")?.addEventListener("click", deleteEditingTile);
       document.getElementById("ctm-cancel-edit-btn")?.addEventListener("click", closeEditPanel);
       document.getElementById("ctm-save-tile-btn")?.addEventListener("click", saveTile);
 
