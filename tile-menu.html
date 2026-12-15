@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>カスタムタイルメニュー</title>
+  <title>TILE MENU</title>
   <style>
     * {
       box-sizing: border-box;
@@ -126,8 +126,17 @@
       position: relative;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.08);
-      transition: filter 0.15s ease, box-shadow 0.15s ease;
+      transition: filter 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
       cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #app-container.edit-mode .ctm-tile {
+      cursor: grab;
+      touch-action: none;
+    }
+    #app-container.edit-mode .ctm-tile:active {
+      cursor: grabbing;
     }
     .ctm-tile:hover {
       filter: brightness(1.14);
@@ -138,6 +147,32 @@
       box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.45);
       filter: brightness(1.12);
       z-index: 2;
+    }
+    .ctm-tile.dragging {
+      opacity: 0.45;
+      transform: scale(0.96);
+      z-index: 4;
+    }
+    .ctm-tile.drag-over {
+      outline: 3px dashed #38bdf8;
+      outline-offset: -3px;
+      box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.35);
+      filter: brightness(1.18);
+      z-index: 3;
+    }
+    .ctm-drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9998;
+      opacity: 0.88;
+      transform: scale(1.04);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 12px;
+      border: 2px solid #facc15;
+      overflow: hidden;
     }
     .ctm-tile-title {
       font-size: 0.92rem;
@@ -560,6 +595,12 @@
     let copiedStyle = null;
     let isSubscribed = false;
 
+    // ドラッグ＆ドロップ状態管理
+    let draggedTileId = null;
+    let dragOverTileId = null;
+    let suppressNextClick = false;
+    let touchDragState = null;
+
     const defaultTiles = [
       { id: "t1", title: "Google", url: "https://google.com", desc: "検索エンジン", bg: "#1d4ed8", titleColor: "#ffffff", descColor: "#bfdbfe" },
       { id: "t2", title: "YouTube", url: "https://youtube.com", desc: "動画", bg: "#991b1b", titleColor: "#ffffff", descColor: "#fecaca" },
@@ -643,6 +684,10 @@
 
     function setEditMode(nextMode) {
       isEditMode = nextMode;
+      draggedTileId = null;
+      dragOverTileId = null;
+      removeTouchGhost();
+      touchDragState = null;
       if (!isEditMode) {
         selectedTileId = null;
         copiedStyle = null;
@@ -687,6 +732,41 @@
       }
     }
 
+    function clearDragOverHighlights() {
+      document.querySelectorAll("#ctm-grid .ctm-tile.drag-over").forEach((el) => {
+        el.classList.remove("drag-over");
+      });
+    }
+
+    function removeTouchGhost() {
+      if (touchDragState?.ghostEl) {
+        touchDragState.ghostEl.remove();
+        touchDragState.ghostEl = null;
+      }
+    }
+
+    async function reorderTilesById(sourceId, targetId) {
+      if (!sourceId || !targetId || sourceId === targetId) return;
+      const fromIdx = tiles.findIndex((t) => t.id === sourceId);
+      const toIdx = tiles.findIndex((t) => t.id === targetId);
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+
+      const next = [...tiles];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+
+      tiles = next;
+      selectedTileId = sourceId;
+      renderTiles();
+
+      try {
+        await saveTilesToDb(next);
+      } catch (err) {
+        console.error("ドラッグ並び替え保存失敗:", err);
+        showModal("保存エラー", "並び順の保存に失敗しました。通信環境をご確認ください。");
+      }
+    }
+
     function renderTiles() {
       const grid = document.getElementById("ctm-grid");
       const stage = document.getElementById("ctm-stage");
@@ -718,9 +798,11 @@
         const descColorStyle = `color:${escapeHtml(t.descColor || "#e5e7eb")};`;
         const bgStyle = `background:${escapeHtml(t.bg || "#2563eb")};`;
         const selectedClass = isEditMode && t.id === selectedTileId ? " selected" : "";
+        const draggingClass = isEditMode && t.id === draggedTileId ? " dragging" : "";
+        const dragOverClass = isEditMode && t.id === dragOverTileId && t.id !== draggedTileId ? " drag-over" : "";
         return `
-          <a class="ctm-tile${selectedClass}" href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer"
-             style="${bgStyle}" data-tile-id="${escapeHtml(t.id)}">
+          <a class="ctm-tile${selectedClass}${draggingClass}${dragOverClass}" href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer"
+             style="${bgStyle}" data-tile-id="${escapeHtml(t.id)}" draggable="${isEditMode ? "true" : "false"}">
             <span class="ctm-tile-edit-hint" style="${titleColorStyle}" data-edit-id="${escapeHtml(t.id)}" title="編集">✎</span>
             <div class="ctm-tile-title" style="${titleColorStyle}">${escapeHtml(t.title)}</div>
             <div class="ctm-tile-desc" style="${descColorStyle}">${escapeHtml(t.desc)}</div>
@@ -729,14 +811,187 @@
       }).join("");
 
       grid.querySelectorAll(".ctm-tile").forEach((tileEl) => {
+        const id = tileEl.dataset.tileId;
+
         tileEl.addEventListener("click", (e) => {
           if (!isEditMode) return;
           e.preventDefault();
-          const id = tileEl.dataset.tileId;
+          if (suppressNextClick) {
+            suppressNextClick = false;
+            return;
+          }
           selectedTileId = (selectedTileId === id) ? null : id;
           updateToolbarState();
           renderTiles();
         });
+
+        // HTML5 ドラッグ＆ドロップ（PC・マウス操作）
+        tileEl.addEventListener("dragstart", (e) => {
+          if (!isEditMode) {
+            e.preventDefault();
+            return;
+          }
+          draggedTileId = id;
+          dragOverTileId = null;
+          selectedTileId = id;
+          updateToolbarState();
+          tileEl.classList.add("dragging");
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", id);
+          }
+        });
+
+        tileEl.addEventListener("dragenter", (e) => {
+          if (!isEditMode || !draggedTileId || draggedTileId === id) return;
+          e.preventDefault();
+          dragOverTileId = id;
+          clearDragOverHighlights();
+          tileEl.classList.add("drag-over");
+        });
+
+        tileEl.addEventListener("dragover", (e) => {
+          if (!isEditMode || !draggedTileId) return;
+          e.preventDefault();
+          if (e.dataTransfer) {
+            e.dataTransfer.dropEffect = "move";
+          }
+          if (draggedTileId !== id && dragOverTileId !== id) {
+            dragOverTileId = id;
+            clearDragOverHighlights();
+            tileEl.classList.add("drag-over");
+          }
+        });
+
+        tileEl.addEventListener("dragleave", (e) => {
+          if (!isEditMode) return;
+          if (!tileEl.contains(e.relatedTarget) && dragOverTileId === id) {
+            dragOverTileId = null;
+            tileEl.classList.remove("drag-over");
+          }
+        });
+
+        tileEl.addEventListener("drop", async (e) => {
+          if (!isEditMode) return;
+          e.preventDefault();
+          const sourceId = draggedTileId || e.dataTransfer?.getData("text/plain") || "";
+          const targetId = id;
+          suppressNextClick = true;
+          draggedTileId = null;
+          dragOverTileId = null;
+          clearDragOverHighlights();
+          await reorderTilesById(sourceId, targetId);
+        });
+
+        tileEl.addEventListener("dragend", () => {
+          if (!isEditMode) return;
+          draggedTileId = null;
+          dragOverTileId = null;
+          clearDragOverHighlights();
+          document.querySelectorAll("#ctm-grid .ctm-tile.dragging").forEach((el) => {
+            el.classList.remove("dragging");
+          });
+        });
+
+        // タッチ操作によるドラッグ＆ドロップ（タブレット・スマホ対応）
+        tileEl.addEventListener("touchstart", (e) => {
+          if (!isEditMode) return;
+          if (e.target.closest(".ctm-tile-edit-hint")) return;
+          if (e.touches.length !== 1) return;
+
+          const touch = e.touches[0];
+          const rectBox = tileEl.getBoundingClientRect();
+          touchDragState = {
+            sourceId: id,
+            startX: touch.clientX,
+            startY: touch.clientY,
+            offsetX: touch.clientX - rectBox.left,
+            offsetY: touch.clientY - rectBox.top,
+            width: rectBox.width,
+            height: rectBox.height,
+            moved: false,
+            targetId: null,
+            ghostEl: null
+          };
+        }, { passive: true });
+
+        tileEl.addEventListener("touchmove", (e) => {
+          if (!isEditMode || !touchDragState || touchDragState.sourceId !== id) return;
+          if (e.touches.length !== 1) return;
+
+          const touch = e.touches[0];
+          const dx = touch.clientX - touchDragState.startX;
+          const dy = touch.clientY - touchDragState.startY;
+
+          if (!touchDragState.moved && Math.hypot(dx, dy) > 8) {
+            touchDragState.moved = true;
+            draggedTileId = id;
+            selectedTileId = id;
+            updateToolbarState();
+            tileEl.classList.add("dragging");
+
+            const ghost = document.createElement("div");
+            ghost.className = "ctm-drag-ghost";
+            ghost.style.width = `${touchDragState.width}px`;
+            ghost.style.height = `${touchDragState.height}px`;
+            ghost.style.background = tileEl.style.background;
+            const titleText = tileEl.querySelector(".ctm-tile-title")?.textContent || "";
+            const descText = tileEl.querySelector(".ctm-tile-desc")?.textContent || "";
+            const titleCol = tileEl.querySelector(".ctm-tile-title")?.style.color || "#ffffff";
+            const descCol = tileEl.querySelector(".ctm-tile-desc")?.style.color || "#e5e7eb";
+            ghost.innerHTML = `
+              <div class="ctm-tile-title" style="color:${escapeHtml(titleCol)}">${escapeHtml(titleText)}</div>
+              <div class="ctm-tile-desc" style="color:${escapeHtml(descCol)}">${escapeHtml(descText)}</div>
+            `;
+            document.body.appendChild(ghost);
+            touchDragState.ghostEl = ghost;
+          }
+
+          if (!touchDragState.moved) return;
+          e.preventDefault();
+
+          if (touchDragState.ghostEl) {
+            touchDragState.ghostEl.style.left = `${touch.clientX - touchDragState.offsetX}px`;
+            touchDragState.ghostEl.style.top = `${touch.clientY - touchDragState.offsetY}px`;
+          }
+
+          const underEl = document.elementFromPoint(touch.clientX, touch.clientY);
+          const candidateTile = underEl?.closest("#ctm-grid .ctm-tile");
+          const nextTargetId = candidateTile && candidateTile.dataset.tileId !== id
+            ? candidateTile.dataset.tileId
+            : null;
+
+          if (touchDragState.targetId !== nextTargetId) {
+            touchDragState.targetId = nextTargetId;
+            dragOverTileId = nextTargetId;
+            clearDragOverHighlights();
+            if (candidateTile && nextTargetId) {
+              candidateTile.classList.add("drag-over");
+            }
+          }
+        }, { passive: false });
+
+        const finishTouchDrag = async () => {
+          if (!touchDragState || touchDragState.sourceId !== id) return;
+          const state = touchDragState;
+          touchDragState = null;
+          removeTouchGhost();
+          clearDragOverHighlights();
+          draggedTileId = null;
+          dragOverTileId = null;
+
+          if (state.moved) {
+            suppressNextClick = true;
+            if (state.targetId) {
+              await reorderTilesById(state.sourceId, state.targetId);
+            } else {
+              renderTiles();
+            }
+          }
+        };
+
+        tileEl.addEventListener("touchend", finishTouchDrag);
+        tileEl.addEventListener("touchcancel", finishTouchDrag);
       });
 
       grid.querySelectorAll(".ctm-tile-edit-hint").forEach((btn) => {
