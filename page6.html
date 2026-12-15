@@ -202,7 +202,7 @@
     <script>
         function combinedApp() {
             return {
-                currentTab: 'anesthesia', // 初期タブ: 'd2b', 'igel', 'anesthesia', 'anesthesia_other', 'lung_isolation', 'synthetic_air'
+                currentTab: 'anesthesia', // 初期タブ: 'd2b', 'igel', 'anesthesia', 'anesthesia_other', 'lung_isolation', 'synthetic_air', 'calc'
 
                 toast: {
                     show: false,
@@ -590,13 +590,54 @@
                         return { valid: false, text: '有効な数値を入力してください' };
                     }
                     const chisso = Math.round(gouseikuuki * 0.78);
-                    const sanso = Math.round(gouseikuuki - chisso);
+                    const sanso = Math.round(gouseikuuki - gouseikuuki * 0.78);
 
                     return {
                         valid: true,
                         chisso: chisso,
                         sanso: sanso
                     };
+                },
+
+                // 7. General Calculation State & Functions (計算)
+                calc: {
+                    textbox1: '',
+                    textbox2: 1,
+                    textbox3: '',
+                    textbox4: 1,
+                    textbox5: '',
+                    textbox6: 1,
+                    textbox7: '',
+                    textbox8: 1,
+                    textbox9: '',
+                    textbox10: 1,
+                    clear() {
+                        this.textbox1 = '';
+                        this.textbox2 = 1;
+                        this.textbox3 = '';
+                        this.textbox4 = 1;
+                        this.textbox5 = '';
+                        this.textbox6 = 1;
+                        this.textbox7 = '';
+                        this.textbox8 = 1;
+                        this.textbox9 = '';
+                        this.textbox10 = 1;
+                    }
+                },
+                get calcResult() {
+                    const n1 = parseFloat(this.calc.textbox1) || 0;
+                    const n2 = parseFloat(this.calc.textbox2) || 0;
+                    const n3 = parseFloat(this.calc.textbox3) || 0;
+                    const n4 = parseFloat(this.calc.textbox4) || 0;
+                    const n5 = parseFloat(this.calc.textbox5) || 0;
+                    const n6 = parseFloat(this.calc.textbox6) || 0;
+                    const n7 = parseFloat(this.calc.textbox7) || 0;
+                    const n8 = parseFloat(this.calc.textbox8) || 0;
+                    const n9 = parseFloat(this.calc.textbox9) || 0;
+                    const n10 = parseFloat(this.calc.textbox10) || 0;
+
+                    const total = (n1 * n2) + (n3 * n4) + (n5 * n6) + (n7 * n8) + (n9 * n10);
+                    return Number(total.toFixed(10));
                 }
             };
         }
@@ -728,10 +769,15 @@
                         <i class="fa-solid fa-rotate-left"></i> クリア
                     </button>
                 </template>
+                <template x-if="currentTab === 'calc'">
+                    <button @click="calc.clear(); showToast('クリアしました')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1">
+                        <i class="fa-solid fa-rotate-left"></i> クリア
+                    </button>
+                </template>
             </div>
 
-            <!-- Tab Navigation Buttons (6タブ構成) -->
-            <nav class="grid grid-cols-6 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[10px] sm:text-xs font-bold">
+            <!-- Tab Navigation Buttons (7タブ構成) -->
+            <nav class="grid grid-cols-7 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[10px] sm:text-xs font-bold">
                 <button @click="currentTab = 'd2b'"
                         :class="currentTab === 'd2b' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
                         class="py-2 rounded-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 text-center">
@@ -767,6 +813,12 @@
                         class="py-2 rounded-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 text-center">
                     <i class="fa-solid fa-cloud text-sm"></i>
                     <span>合成空気</span>
+                </button>
+                <button @click="currentTab = 'calc'"
+                        :class="currentTab === 'calc' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'"
+                        class="py-2 rounded-lg transition flex flex-col sm:flex-row items-center justify-center gap-1 text-center">
+                    <i class="fa-solid fa-calculator text-sm"></i>
+                    <span>計算</span>
                 </button>
             </nav>
         </div>
@@ -1486,7 +1538,7 @@
                                 <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between">
                                     <div>
                                         <div class="text-xs font-bold text-emerald-300 tracking-wider">３．酸素 72546</div>
-                                        <div class="text-[11px] text-slate-400 mt-0.5">合成空気 － 窒素</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">round(合成空気 － 合成空気 × 0.78)</div>
                                     </div>
                                     <div class="text-right">
                                         <div class="flex items-baseline justify-end gap-1.5">
@@ -1498,7 +1550,139 @@
                         </template>
 
                         <div class="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex justify-between items-center mt-2">
-                            <span>算出式: 窒素 = round(合成空気 × 0.78) / 酸素 = 合成空気 － 窒素</span>
+                            <span>算出式: 窒素 = round(合成空気 × 0.78) / 酸素 = round(合成空気 － 合成空気 × 0.78)</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================================================== -->
+        <!-- 7. General Calculator (計算) -->
+        <!-- ==================================================== -->
+        <div x-show="currentTab === 'calc'" x-transition:enter="transition ease-out duration-150">
+            <section class="bg-slate-900 rounded-2xl shadow-2xl border border-slate-800 overflow-hidden">
+                <div class="bg-slate-950/90 text-slate-200 px-5 py-2.5 flex justify-between items-center border-b border-slate-800">
+                    <span class="text-xs sm:text-sm font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-400"></i> 数値を入力
+                    </span>
+                    <span class="text-[11px] text-slate-400 font-mono">積和計算</span>
+                </div>
+
+                <div class="p-4 sm:p-5 space-y-3">
+                    <!-- 1行目: textbox1 × textbox2 -->
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox1"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox1 !== ''" @click="calc.textbox1 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                        <span class="text-xl font-black text-slate-400 select-none">×</span>
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox2"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox2 !== ''" @click="calc.textbox2 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2行目: textbox3 × textbox4 -->
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox3"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox3 !== ''" @click="calc.textbox3 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                        <span class="text-xl font-black text-slate-400 select-none">×</span>
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox4"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox4 !== ''" @click="calc.textbox4 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3行目: textbox5 × textbox6 -->
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox5"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox5 !== ''" @click="calc.textbox5 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                        <span class="text-xl font-black text-slate-400 select-none">×</span>
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox6"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox6 !== ''" @click="calc.textbox6 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4行目: textbox7 × textbox8 -->
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox7"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox7 !== ''" @click="calc.textbox7 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                        <span class="text-xl font-black text-slate-400 select-none">×</span>
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox8"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox8 !== ''" @click="calc.textbox8 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 5行目: textbox9 × textbox10 -->
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox9"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox9 !== ''" @click="calc.textbox9 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                        <span class="text-xl font-black text-slate-400 select-none">×</span>
+                        <div class="relative flex-1">
+                            <input type="number" inputmode="decimal" step="any" x-model="calc.textbox10"
+                                   class="w-full bg-slate-950 font-bold text-white border border-slate-700 rounded-xl pl-4 pr-9 py-2 text-2xl font-mono focus:outline-none focus:border-amber-500 transition shadow-inner placeholder-slate-700 tracking-wider">
+                            <button x-show="calc.textbox10 !== ''" @click="calc.textbox10 = ''" class="absolute right-2.5 top-3 text-slate-500 hover:text-slate-300">
+                                <i class="fa-solid fa-circle-xmark text-base"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 6行目: Result -->
+                    <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950/30 rounded-2xl p-4 sm:p-5 text-white shadow-2xl border border-slate-800 relative overflow-hidden mt-2">
+                        <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+                            <span class="bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">計算結果</span>
+                            <button @click="copyText(`${calcResult}`)" 
+                                    class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shadow flex items-center gap-1">
+                                <i class="fa-regular fa-copy"></i> 結果をコピー
+                            </button>
+                        </div>
+
+                        <div class="py-3 flex items-baseline justify-between">
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-4xl sm:text-5xl font-black font-mono tracking-tight text-amber-400" x-text="calcResult.toLocaleString()"></span>
+                            </div>
+                        </div>
+
+                        <div class="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 flex justify-between items-center">
+                            <span>算出式: (1行目) + (2行目) + (3行目) + (4行目) + (5行目)</span>
                         </div>
                     </div>
                 </div>
