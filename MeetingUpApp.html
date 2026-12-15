@@ -68,46 +68,184 @@
     </header>
 
     <!-- Main Container -->
-    <main id="appContainer" class="flex-1 max-w-md w-full mx-auto p-4 relative flex flex-col justify-center">
+    <main id="appContainer" class="flex-1 max-w-md w-full mx-auto p-4 relative flex flex-col justify-center space-y-5">
 
-        <!-- Screen 1: Login / Join View -->
-        <section id="authSection" class="w-full space-y-6">
-            <div class="text-center space-y-2">
+        <!-- Screen 1: Login & Tile Room Menu View -->
+        <section id="authSection" class="w-full space-y-5">
+            <div class="text-center space-y-1.5">
                 <h1 class="text-3xl font-black brand-gradient-text">Meeting Up</h1>
-                <p class="text-slate-400 text-sm">1対1 リアルタイム方位・距離 待ち合わせ支援</p>
+                <p class="text-slate-400 text-xs">1対1 リアルタイム方位・距離 待ち合わせ支援</p>
             </div>
 
-            <div class="glass-panel p-6 rounded-2xl shadow-2xl space-y-4 border border-slate-800">
+            <div class="glass-panel p-5 rounded-2xl shadow-2xl space-y-3.5 border border-slate-800">
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1">ニックネーム</label>
-                    <input type="text" id="inputNickname" placeholder="ニックネームを入力" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    <input type="text" id="inputNickname" placeholder="ニックネームを入力" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">パスワード (UID)</label>
-                    <input type="text" id="inputUidPassword" readonly placeholder="自動発行されます" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-3 text-sm font-mono text-purple-300 focus:outline-none cursor-not-allowed">
+                    <label class="block text-xs font-medium text-slate-400 mb-1">パスワード (自分のUID・自動入力)</label>
+                    <input type="text" id="inputUidPassword" readonly placeholder="自動発行されます" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-purple-300 focus:outline-none cursor-not-allowed">
                 </div>
-                <button id="btnLogin" class="w-full brand-gradient-bg text-white font-bold py-3.5 rounded-xl shadow-lg hover:opacity-95 transition transform active:scale-95 text-sm">
-                    認証して入室
+                <button id="btnLogin" class="w-full brand-gradient-bg text-white font-bold py-2.5 rounded-xl shadow-lg hover:opacity-95 transition transform active:scale-95 text-xs">
+                    プロフィールを確定・反映
                 </button>
+            </div>
+
+            <!-- Tile Menu & Create Room -->
+            <div class="glass-panel p-5 rounded-2xl shadow-2xl space-y-4 border border-slate-800">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-100">ルーム選択（タイルメニュー）</h2>
+                        <p class="text-[11px] text-slate-400">タイルをタップして入室（6桁の数字ID）</p>
+                    </div>
+                    <button id="btnToggleCreateRoom" class="brand-gradient-bg text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow hover:opacity-95 transition flex items-center space-x-1">
+                        <i class="fa-solid fa-plus text-[11px]"></i>
+                        <span>ルーム作成</span>
+                    </button>
+                </div>
+
+                <!-- Create Room Form (Collapsible) -->
+                <div id="createRoomPanel" class="hidden bg-slate-900/90 border border-slate-700/90 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-purple-300">新規ルーム作成（IDは6桁で自動発行）</span>
+                        <button id="btnCloseCreateRoom" class="text-slate-400 hover:text-slate-200 text-xs">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-400 mb-1">ルーム名</label>
+                        <input type="text" id="inputNewRoomName" placeholder="例：駅前カフェ待ち合わせ" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-400 mb-1">ひとこと</label>
+                        <input type="text" id="inputNewRoomNote" placeholder="例：北口改札付近にいます" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-400 mb-1">あいことば（入室時に確認・任意）</label>
+                        <input type="text" id="inputNewRoomPasscode" placeholder="例：さくら" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-400 mb-1.5">タイルの色</label>
+                        <div id="tileColorChoices" class="grid grid-cols-6 gap-2">
+                            <button type="button" data-color="indigo" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-700 ring-2 ring-white transition" title="インディゴ"></button>
+                            <button type="button" data-color="purple" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-purple-600 to-fuchsia-700 hover:opacity-90 transition" title="パープル"></button>
+                            <button type="button" data-color="pink" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-pink-600 to-rose-700 hover:opacity-90 transition" title="ピンク"></button>
+                            <button type="button" data-color="emerald" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-700 hover:opacity-90 transition" title="エメラルド"></button>
+                            <button type="button" data-color="amber" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-amber-600 to-orange-700 hover:opacity-90 transition" title="アンバー"></button>
+                            <button type="button" data-color="cyan" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-cyan-600 to-sky-700 hover:opacity-90 transition" title="シアン"></button>
+                        </div>
+                    </div>
+                    <button id="btnCreateRoom" class="w-full brand-gradient-bg text-white font-bold py-2.5 rounded-xl text-xs shadow hover:opacity-95 transition">
+                        この内容でルームを作成する
+                    </button>
+                </div>
+
+                <!-- Room Tiles Grid (No rounded corners, no gap) -->
+                <div id="roomTileGrid" class="grid grid-cols-2 gap-0 max-h-64 overflow-y-auto no-scrollbar border border-slate-800">
+                    <div class="col-span-2 text-center text-slate-500 text-xs py-6">ルームを読み込み中...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Room Passcode Modal -->
+        <section id="roomPassModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-sm"><i class="fa-solid fa-key text-purple-400 mr-2"></i>あいことば確認</h3>
+                    <button id="btnCloseRoomPass" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div class="text-xs text-slate-300">
+                        <span id="targetRoomPassInfo" class="font-bold text-purple-300"></span> に入室するには「あいことば」が必要です。
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">あいことばを入力してください</label>
+                        <input type="text" id="inputRoomPasscode" placeholder="あいことば" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                    <button id="btnSubmitRoomPass" class="w-full brand-gradient-bg py-2.5 text-xs font-bold rounded-xl text-white shadow transition">あいことばを確認して入室</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Room Edit Modal -->
+        <section id="editRoomModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700 max-h-[88vh] overflow-y-auto no-scrollbar">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-sm"><i class="fa-solid fa-pen-to-square text-emerald-400 mr-2"></i>ルーム設定の編集</h3>
+                    <button id="btnCloseEditRoom" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">ルーム名</label>
+                        <input type="text" id="editRoomNameInput" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">ひとこと</label>
+                        <input type="text" id="editRoomNoteInput" placeholder="ひとことを入力" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1.5">タイルメニューでのタイルの色</label>
+                        <div id="editTileColorChoices" class="grid grid-cols-6 gap-2">
+                            <button type="button" data-color="indigo" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-700 transition" title="インディゴ"></button>
+                            <button type="button" data-color="purple" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-purple-600 to-fuchsia-700 transition" title="パープル"></button>
+                            <button type="button" data-color="pink" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-pink-600 to-rose-700 transition" title="ピンク"></button>
+                            <button type="button" data-color="emerald" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-700 transition" title="エメラルド"></button>
+                            <button type="button" data-color="amber" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-amber-600 to-orange-700 transition" title="アンバー"></button>
+                            <button type="button" data-color="cyan" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-cyan-600 to-sky-700 transition" title="シアン"></button>
+                        </div>
+                    </div>
+                   <button id="btnSaveRoomEdit" class="w-full bg-emerald-600 hover:bg-emerald-500 py-2.5 text-xs font-bold rounded-xl text-white shadow transition">変更を保存</button>
+                    <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-2.5 text-center">
+                        <div class="text-[10px] text-slate-400 font-semibold">ルームID</div>
+                        <div id="editModalRoomId" class="text-lg font-bold font-mono tracking-widest text-emerald-300 mt-0.5">------</div>
+                    </div>
+                    <button id="btnDeleteRoomInModal" class="w-full bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 py-2 text-xs font-bold rounded-xl transition">このルームを削除</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chat Message Edit Modal -->
+        <section id="editMessageModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-sm"><i class="fa-solid fa-pen text-purple-400 mr-2"></i>メッセージの編集</h3>
+                    <button id="btnCloseEditMessage" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">メッセージ内容</label>
+                        <input type="text" id="editMessageInput" placeholder="メッセージを入力..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btnCancelEditMessage" class="flex-1 bg-slate-800 hover:bg-slate-700 py-2.5 text-xs font-bold rounded-xl text-slate-300 transition">キャンセル</button>
+                        <button id="btnSaveEditMessage" class="flex-1 brand-gradient-bg py-2.5 text-xs font-bold rounded-xl text-white shadow transition">保存</button>
+                    </div>
+                </div>
             </div>
         </section>
 
         <!-- Screen 3: 1-on-1 Proximity & Direction Workspace -->
         <section id="activeRoomSection" class="hidden w-full flex-1 flex flex-col space-y-3">
             <!-- Top Info Bar -->
-            <div class="glass-panel p-3 rounded-xl flex items-center justify-between">
-                <div>
+            <div class="glass-panel p-3 rounded-xl flex items-center justify-between gap-2">
+                <div class="min-w-0">
                     <div class="flex items-center space-x-2">
-                        <span id="activeRoomTitle" class="font-bold text-sm text-slate-100">1対1 待ち合わせルーム</span>
-                        <span id="activeRoomBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">ペア専用</span>
+                        <span id="activeRoomTitle" class="font-bold text-sm text-slate-100 truncate">待ち合わせルーム</span>
+                        <span id="activeRoomBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-purple-300 font-mono shrink-0">ID: ------</span>
                     </div>
                     <div class="text-[11px] text-slate-400 flex items-center space-x-2 mt-0.5">
                         <span id="participantCount">0/2名参加中</span>
                     </div>
                 </div>
-                <button id="btnLeaveRoom" class="bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 px-3 py-1.5 rounded-lg text-xs font-bold transition">
-                    退室
-                </button>
+                <div class="flex items-center space-x-1.5 shrink-0">
+                    <button id="btnEditRoom" class="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                        編集
+                    </button>
+                    <button id="btnLeaveRoom" class="bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                        退室
+                    </button>
+                </div>
             </div>
 
             <!-- GPS & Compass Share Overlay Toggles -->
@@ -208,7 +346,7 @@
 
                 <!-- Active Rooms Management -->
                 <div class="space-y-2 pt-2 border-t border-slate-800">
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">アクティブルーム管理</h4>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">ルーム管理</h4>
                     <div id="adminRoomList" class="space-y-2 max-h-40 overflow-y-auto no-scrollbar"></div>
                 </div>
 
@@ -276,11 +414,26 @@
         const auth = getAuth(app);
         const db = getDatabase(app);
 
-        const SINGLE_ROOM_ID = "ROOM_1ON1_GLOBAL";
+        const TILE_COLOR_MAP = {
+            indigo: "from-indigo-600/90 to-blue-700/90 border-indigo-400/20",
+            purple: "from-purple-600/90 to-fuchsia-700/90 border-purple-400/20",
+            pink: "from-pink-600/90 to-rose-700/90 border-pink-400/20",
+            emerald: "from-emerald-600/90 to-teal-700/90 border-emerald-400/20",
+            amber: "from-amber-600/90 to-orange-700/90 border-amber-400/20",
+            cyan: "from-cyan-600/90 to-sky-700/90 border-cyan-400/20"
+        };
 
         const STATE = {
             currentUser: null,
+            currentRoomId: null,
             currentRoom: null,
+            rooms: {},
+            pendingRoomId: null,
+            selectedTileColor: "indigo",
+            editingTileColor: "indigo",
+            editingMessageKey: null,
+            roomUnsubscribe: null,
+            chatUnsubscribe: null,
             watchPositionId: null,
             myLocation: null,
             heading: 0,           // スマホが向いている方位角 (0〜360度)
@@ -310,42 +463,26 @@
             const savedNickname = localStorage.getItem("meetingup_nickname");
             const savedUid = localStorage.getItem("meetingup_uid");
 
-            if (savedNickname && savedUid) {
+            if (savedNickname) {
                 document.getElementById("inputNickname").value = savedNickname;
+            }
+            if (savedUid) {
                 document.getElementById("inputUidPassword").value = savedUid;
-                setTimeout(() => {
-                    handleLogin(true);
-                }, 500);
             } else {
                 const newUid = "UID_" + Math.random().toString(36).substring(2, 9).toUpperCase();
                 document.getElementById("inputUidPassword").value = newUid;
+                localStorage.setItem("meetingup_uid", newUid);
             }
         }
 
         function setupInitialData() {
-            const roomRef = ref(db, `rooms/${SINGLE_ROOM_ID}`);
-            onValue(roomRef, (snapshot) => {
-                const data = snapshot.val();
-                if (data) {
-                    STATE.currentRoom = { id: SINGLE_ROOM_ID, ...data };
-                } else {
-                    const defaultRoom = {
-                        name: "1対1 待ち合わせルーム",
-                        members: {},
-                        locations: {}
-                    };
-                    set(ref(db, `rooms/${SINGLE_ROOM_ID}`), defaultRoom);
-                    STATE.currentRoom = { id: SINGLE_ROOM_ID, ...defaultRoom };
-                }
-                if (STATE.currentUser && !document.getElementById("activeRoomSection").classList.contains("hidden")) {
-                    updateRoomUI();
-                    updateProximityDisplay();
-                }
-                if (STATE.currentUser && !document.getElementById("activeRoomSection").classList.contains("hidden")) {
-                    const members = STATE.currentRoom.members || {};
-                    if (!members[STATE.currentUser.uid] && !STATE.currentUser.isAdmin) {
-                        handleForcedLeave();
-                    }
+            const roomsRef = ref(db, "rooms");
+            onValue(roomsRef, (snapshot) => {
+                const data = snapshot.val() || {};
+                STATE.rooms = data;
+                renderRoomTiles();
+                if (!document.getElementById("adminModal").classList.contains("hidden")) {
+                    renderAdminRooms();
                 }
             });
 
@@ -367,12 +504,93 @@
             });
         }
 
+        function subscribeToRoom(roomId) {
+            if (STATE.roomUnsubscribe) {
+                STATE.roomUnsubscribe();
+                STATE.roomUnsubscribe = null;
+            }
+            if (STATE.chatUnsubscribe) {
+                STATE.chatUnsubscribe();
+                STATE.chatUnsubscribe = null;
+            }
+
+            const roomRef = ref(db, `rooms/${roomId}`);
+            STATE.roomUnsubscribe = onValue(roomRef, (snapshot) => {
+                const data = snapshot.val();
+                if (!data) {
+                    handleForcedLeave("ルームが削除されました");
+                    return;
+                }
+                STATE.currentRoom = { id: roomId, ...data };
+
+                if (STATE.currentUser && !document.getElementById("activeRoomSection").classList.contains("hidden")) {
+                    updateRoomUI();
+                    updateProximityDisplay();
+                    const members = STATE.currentRoom.members || {};
+                    if (!members[STATE.currentUser.uid] && !STATE.currentUser.isAdmin) {
+                        handleForcedLeave();
+                    }
+                }
+            });
+
+            const chatRef = ref(db, `rooms/${roomId}/messages`);
+            STATE.chatUnsubscribe = onValue(chatRef, (snapshot) => {
+                const data = snapshot.val();
+                STATE.chatMessages = data || {};
+                renderChatMessages();
+                if (!document.getElementById("adminModal").classList.contains("hidden")) {
+                    renderAdminMessages();
+                }
+            });
+        }
+
         function bindEvents() {
             document.getElementById("btnLogin").addEventListener("click", () => handleLogin(false));
             document.getElementById("btnUserMenu").addEventListener("click", handleUserMenuClick);
             document.getElementById("btnSettingsModal").addEventListener("click", openSettingsModal);
             document.getElementById("btnCloseSettings").addEventListener("click", () => hideModal("settingsModal"));
-            
+
+            // Room creation UI
+            document.getElementById("btnToggleCreateRoom").addEventListener("click", () => {
+                document.getElementById("createRoomPanel").classList.toggle("hidden");
+            });
+            document.getElementById("btnCloseCreateRoom").addEventListener("click", () => {
+                document.getElementById("createRoomPanel").classList.add("hidden");
+            });
+            document.querySelectorAll(".tile-color-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    document.querySelectorAll(".tile-color-btn").forEach(b => b.classList.remove("ring-2", "ring-white"));
+                    btn.classList.add("ring-2", "ring-white");
+                    STATE.selectedTileColor = btn.dataset.color;
+                });
+            });
+            document.getElementById("btnCreateRoom").addEventListener("click", handleCreateRoom);
+
+            // Room passcode modal
+            document.getElementById("btnCloseRoomPass").addEventListener("click", () => {
+                STATE.pendingRoomId = null;
+                hideModal("roomPassModal");
+            });
+            document.getElementById("btnSubmitRoomPass").addEventListener("click", handleSubmitRoomPass);
+
+            // Room edit modal
+            document.getElementById("btnEditRoom").addEventListener("click", openEditRoomModal);
+            document.getElementById("btnCloseEditRoom").addEventListener("click", () => hideModal("editRoomModal"));
+            document.querySelectorAll(".edit-tile-color-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    document.querySelectorAll(".edit-tile-color-btn").forEach(b => b.classList.remove("ring-2", "ring-white"));
+                    btn.classList.add("ring-2", "ring-white");
+                    STATE.editingTileColor = btn.dataset.color;
+                });
+            });
+            document.getElementById("btnSaveRoomEdit").addEventListener("click", handleSaveRoomEdit);
+            document.getElementById("btnDeleteRoomInModal").addEventListener("click", handleDeleteCurrentRoom);
+
+            // Chat message edit modal
+            document.getElementById("btnCloseEditMessage").addEventListener("click", closeEditMessageModal);
+            document.getElementById("btnCancelEditMessage").addEventListener("click", closeEditMessageModal);
+            document.getElementById("btnSaveEditMessage").addEventListener("click", handleSaveEditMessage);
+
             document.getElementById("btnOpenAdminFromModal").addEventListener("click", () => {
                 hideModal("settingsModal");
                 document.getElementById("inputAdminPasscode").value = "";
@@ -401,17 +619,255 @@
             document.getElementById("toggleAccessRestriction").addEventListener("change", handleToggleAccessRestriction);
         }
 
-        async function handleLogin(isAutoLogin = false) {
+        function openEditRoomModal() {
+            if (!STATE.currentRoom || !STATE.currentRoomId) return;
+            const currentColor = STATE.currentRoom.color || "indigo";
+            STATE.editingTileColor = currentColor;
+
+            document.getElementById("editModalRoomId").textContent = STATE.currentRoomId;
+            document.getElementById("editRoomNameInput").value = STATE.currentRoom.name || "";
+            document.getElementById("editRoomNoteInput").value = STATE.currentRoom.note || "";
+
+            document.querySelectorAll(".edit-tile-color-btn").forEach(btn => {
+                btn.classList.remove("ring-2", "ring-white");
+                if (btn.dataset.color === currentColor) {
+                    btn.classList.add("ring-2", "ring-white");
+                }
+            });
+
+            showModal("editRoomModal");
+        }
+
+        async function handleSaveRoomEdit() {
+            if (!STATE.currentRoomId) return;
+            const newName = document.getElementById("editRoomNameInput").value.trim();
+            const newNote = document.getElementById("editRoomNoteInput").value.trim();
+            if (!newName) {
+                showToast("ルーム名を入力してください");
+                return;
+            }
+
+            await update(ref(db, `rooms/${STATE.currentRoomId}`), {
+                name: newName,
+                note: newNote,
+                color: STATE.editingTileColor || "indigo"
+            });
+
+            hideModal("editRoomModal");
+            showToast("ルーム設定を更新しました");
+        }
+
+        async function handleDeleteCurrentRoom() {
+            if (!STATE.currentRoomId) return;
+            const roomName = STATE.currentRoom?.name || "このルーム";
+            if (!confirm(`「${roomName}」を削除しますか？この操作は取り消せません。`)) {
+                return;
+            }
+
+            const targetRoomId = STATE.currentRoomId;
+            hideModal("editRoomModal");
+
+            if (STATE.watchPositionId !== null) {
+                navigator.geolocation.clearWatch(STATE.watchPositionId);
+                STATE.watchPositionId = null;
+                const btn = document.getElementById("btnToggleGps");
+                const dot = document.getElementById("gpsStatusDot");
+                const text = document.getElementById("gpsStatusText");
+                if (btn && dot && text) {
+                    btn.innerText = "位置共有開始";
+                    btn.classList.remove("bg-rose-600");
+                    btn.classList.add("brand-gradient-bg");
+                    dot.className = "w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0";
+                    text.innerText = "位置共有: OFF";
+                }
+            }
+            if (STATE.isCompassActive) {
+                window.removeEventListener('deviceorientation', handleOrientation);
+                STATE.isCompassActive = false;
+                const btn = document.getElementById("btnToggleCompass");
+                const dot = document.getElementById("compassStatusDot");
+                const text = document.getElementById("compassStatusText");
+                if (btn && dot && text) {
+                    btn.innerText = "コンパス有効化";
+                    btn.classList.remove("bg-purple-600", "text-white");
+                    btn.classList.add("bg-slate-800", "text-purple-300");
+                    dot.className = "w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0";
+                    text.innerText = "コンパス: OFF";
+                }
+            }
+
+            if (STATE.roomUnsubscribe) {
+                STATE.roomUnsubscribe();
+                STATE.roomUnsubscribe = null;
+            }
+            if (STATE.chatUnsubscribe) {
+                STATE.chatUnsubscribe();
+                STATE.chatUnsubscribe = null;
+            }
+
+            STATE.currentRoomId = null;
+            STATE.currentRoom = null;
+
+            await remove(ref(db, `rooms/${targetRoomId}`));
+
+            document.getElementById("activeRoomSection").classList.add("hidden");
+            document.getElementById("authSection").classList.remove("hidden");
+
+            showToast("ルームを削除しました");
+        }
+
+        function generateSixDigitRoomId() {
+            let id = "";
+            let attempts = 0;
+            do {
+                id = String(Math.floor(100000 + Math.random() * 900000));
+                attempts++;
+            } while (STATE.rooms && STATE.rooms[id] && attempts < 20);
+            return id;
+        }
+
+        async function handleCreateRoom() {
+            const roomName = document.getElementById("inputNewRoomName").value.trim();
+            const note = document.getElementById("inputNewRoomNote").value.trim();
+            const passcode = document.getElementById("inputNewRoomPasscode").value.trim();
+
+            if (!roomName) {
+                showToast("ルーム名を入力してください");
+                return;
+            }
+
+            const user = await ensureUserAuthenticated();
+            if (!user) return;
+
+            const roomId = generateSixDigitRoomId();
+            const newRoom = {
+                name: roomName,
+                note: note,
+                passcode: passcode,
+                color: STATE.selectedTileColor || "indigo",
+                createdBy: user.uid,
+                createdAt: Date.now(),
+                members: {},
+                locations: {}
+            };
+
+            await set(ref(db, `rooms/${roomId}`), newRoom);
+
+            document.getElementById("inputNewRoomName").value = "";
+            document.getElementById("inputNewRoomNote").value = "";
+            document.getElementById("inputNewRoomPasscode").value = "";
+            document.getElementById("createRoomPanel").classList.add("hidden");
+
+            showToast(`ルーム「${roomName}」（ID: ${roomId}）を作成しました`);
+            await attemptEnterRoom(roomId);
+        }
+
+        function renderRoomTiles() {
+            const grid = document.getElementById("roomTileGrid");
+            if (!grid) return;
+
+            const entries = Object.entries(STATE.rooms || {});
+            if (entries.length === 0) {
+                grid.innerHTML = '<div class="col-span-2 text-center text-slate-500 text-xs py-6">まだルームがありません。「ルーム作成」から作成してください。</div>';
+                return;
+            }
+
+            grid.innerHTML = "";
+            entries.sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+
+            entries.forEach(([roomId, room]) => {
+                const colorClass = TILE_COLOR_MAP[room.color] || TILE_COLOR_MAP.indigo;
+                const memberCount = room.members ? Object.keys(room.members).length : 0;
+                const hasPasscode = Boolean(room.passcode);
+
+                const tile = document.createElement("button");
+                tile.type = "button";
+                tile.className = `bg-gradient-to-br ${colorClass} border p-3.5 rounded-none text-left hover:brightness-110 transition transform active:scale-95 flex flex-col justify-between min-h-[96px]`;
+                tile.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between gap-1">
+                            <span class="font-bold text-xs text-white line-clamp-2 leading-snug">${escapeHtml(room.name || "名称未設定")}</span>
+                            ${hasPasscode ? '<i class="fa-solid fa-lock text-[10px] text-white/80 shrink-0 mt-0.5"></i>' : ''}
+                        </div>
+                        ${room.note ? `<div class="text-[10px] text-white/80 line-clamp-1 mt-0.5">${escapeHtml(room.note)}</div>` : ''}
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] text-white/85 font-mono mt-2 pt-1.5 border-t border-white/15">
+                        <span>ID: ${escapeHtml(roomId)}</span>
+                        <span class="font-sans">${memberCount}/2名</span>
+                    </div>
+                `;
+                tile.addEventListener("click", () => handleSelectRoomTile(roomId));
+                grid.appendChild(tile);
+            });
+        }
+
+        async function handleSelectRoomTile(roomId) {
+            const user = await ensureUserAuthenticated();
+            if (!user) return;
+
+            const room = STATE.rooms[roomId];
+            if (!room) {
+                showToast("ルームが見つかりません");
+                return;
+            }
+
+            const members = room.members || {};
+            const isAlreadyMember = Object.keys(members).includes(user.uid);
+            if (!isAlreadyMember && Object.keys(members).length >= 2) {
+                showToast("申し訳ありません。このルームは満員（2名定員）です。");
+                return;
+            }
+
+            if (room.passcode && !user.isAdmin) {
+                STATE.pendingRoomId = roomId;
+                document.getElementById("targetRoomPassInfo").textContent = `${room.name} (ID: ${roomId})`;
+                document.getElementById("inputRoomPasscode").value = "";
+                showModal("roomPassModal");
+                return;
+            }
+
+            await attemptEnterRoom(roomId);
+        }
+
+        async function handleSubmitRoomPass() {
+            const roomId = STATE.pendingRoomId;
+            if (!roomId) return;
+
+            const inputPass = document.getElementById("inputRoomPasscode").value.trim();
+            const roomSnap = await get(ref(db, `rooms/${roomId}`));
+            const room = roomSnap.val();
+
+            if (!room) {
+                hideModal("roomPassModal");
+                showToast("ルームが存在しません");
+                return;
+            }
+
+            if (inputPass === room.passcode) {
+                STATE.pendingRoomId = null;
+                hideModal("roomPassModal");
+                await attemptEnterRoom(roomId);
+            } else {
+                showToast("あいことばが違います");
+            }
+        }
+
+        async function ensureUserAuthenticated() {
+            if (STATE.currentUser) return STATE.currentUser;
+            return await handleLogin(true);
+        }
+
+        async function handleLogin(silent = false) {
             const nickname = document.getElementById("inputNickname").value.trim();
-            const uidInput = document.getElementById("inputUidPassword").value.trim();
+            let uidInput = document.getElementById("inputUidPassword").value.trim();
 
             if (!nickname) {
                 showToast("ニックネームを入力してください");
-                return;
+                return null;
             }
             if (!uidInput) {
-                showToast("パスワード(UID)を入力してください");
-                return;
+                uidInput = "UID_" + Math.random().toString(36).substring(2, 9).toUpperCase();
+                document.getElementById("inputUidPassword").value = uidInput;
             }
 
             const savedUid = localStorage.getItem("meetingup_uid");
@@ -420,7 +876,7 @@
             if (STATE.accessRestricted && !isKnownDevice) {
                 if (uidInput !== "ADMIN_SECRET_KEY" && uidInput !== "ADMIN_0813") {
                     showToast("現在、管理者により未認識端末からのアクセスが制限されています。");
-                    return;
+                    return null;
                 }
             }
 
@@ -446,50 +902,50 @@
             document.getElementById("headerUserNav").classList.remove("hidden");
             document.getElementById("navNickname").innerText = nickname;
 
-            if (isAdmin) {
-                openAdminDashboard();
-            } else {
-                attemptEnterRoom();
+            if (!silent) {
+                showToast(`プロフィールを保存しました（${nickname} さん）`);
             }
+            return STATE.currentUser;
         }
 
-        async function attemptEnterRoom() {
-            const roomSnap = await get(ref(db, `rooms/${SINGLE_ROOM_ID}/members`));
-            const members = roomSnap.val() || {};
-            const memberUids = Object.keys(members);
+        async function attemptEnterRoom(roomId) {
+            if (!STATE.currentUser) return;
 
+            const roomSnap = await get(ref(db, `rooms/${roomId}`));
+            const roomData = roomSnap.val();
+            if (!roomData) {
+                showToast("ルームが見つかりません");
+                return;
+            }
+
+            const members = roomData.members || {};
+            const memberUids = Object.keys(members);
             const isAlreadyMember = memberUids.includes(STATE.currentUser.uid);
 
             if (!isAlreadyMember && memberUids.length >= 2) {
                 showToast("申し訳ありません。このルームは満員（2名定員）です。");
-                document.getElementById("authSection").classList.remove("hidden");
                 return;
             }
 
-            await update(ref(db, `rooms/${SINGLE_ROOM_ID}/members`), {
+            STATE.currentRoomId = roomId;
+            STATE.currentRoom = { id: roomId, ...roomData };
+
+            await update(ref(db, `rooms/${roomId}/members`), {
                 [STATE.currentUser.uid]: STATE.currentUser.nickname
             });
+
+            subscribeToRoom(roomId);
 
             document.getElementById("authSection").classList.add("hidden");
             document.getElementById("activeRoomSection").classList.remove("hidden");
 
-            const chatRef = ref(db, `rooms/${SINGLE_ROOM_ID}/messages`);
-            onValue(chatRef, (snapshot) => {
-                const data = snapshot.val();
-                STATE.chatMessages = data || {};
-                renderChatMessages();
-                if (!document.getElementById("adminModal").classList.contains("hidden")) {
-                    renderAdminMessages();
-                }
-            });
-
             updateRoomUI();
-            showToast(`ようこそ、${STATE.currentUser.nickname} さん！`);
+            showToast(`「${roomData.name}」に入室しました！`);
         }
 
         function handleUserMenuClick() {
             if (!STATE.currentUser) return;
-            if (confirm("ログアウトしてログイン画面に戻りますか？")) {
+            if (confirm("ログアウトして初期画面に戻りますか？")) {
                 location.reload();
             }
         }
@@ -497,6 +953,8 @@
         function updateRoomUI() {
             if (!STATE.currentRoom) return;
             const r = STATE.currentRoom;
+            document.getElementById("activeRoomTitle").innerText = r.name || "待ち合わせルーム";
+            document.getElementById("activeRoomBadge").innerText = `ID: ${r.id}`;
             const memberCount = r.members ? Object.keys(r.members).length : 0;
             document.getElementById("participantCount").innerText = `${memberCount}/2名参加中`;
             updateProximityDisplay();
@@ -527,11 +985,12 @@
 
             STATE.currentUser.nickname = newName;
             localStorage.setItem("meetingup_nickname", newName);
+            document.getElementById("inputNickname").value = newName;
             document.getElementById("navNickname").innerText = newName;
 
             await update(ref(db, `users/${STATE.currentUser.uid}`), { nickname: newName });
-            if (STATE.currentRoom) {
-                await update(ref(db, `rooms/${SINGLE_ROOM_ID}/members`), { [STATE.currentUser.uid]: newName });
+            if (STATE.currentRoomId) {
+                await update(ref(db, `rooms/${STATE.currentRoomId}/members`), { [STATE.currentUser.uid]: newName });
             }
 
             hideModal("settingsModal");
@@ -555,8 +1014,8 @@
                         const lng = pos.coords.longitude;
                         STATE.myLocation = { lat, lng };
 
-                        if (STATE.currentRoom) {
-                            set(ref(db, `rooms/${SINGLE_ROOM_ID}/locations/${STATE.currentUser.uid}`), {
+                        if (STATE.currentRoomId && STATE.currentUser) {
+                            set(ref(db, `rooms/${STATE.currentRoomId}/locations/${STATE.currentUser.uid}`), {
                                 lat: lat,
                                 lng: lng,
                                 accuracy: pos.coords.accuracy,
@@ -580,8 +1039,8 @@
                 navigator.geolocation.clearWatch(STATE.watchPositionId);
                 STATE.watchPositionId = null;
 
-                if (STATE.currentRoom) {
-                    remove(ref(db, `rooms/${SINGLE_ROOM_ID}/locations/${STATE.currentUser.uid}`));
+                if (STATE.currentRoomId && STATE.currentUser) {
+                    remove(ref(db, `rooms/${STATE.currentRoomId}/locations/${STATE.currentUser.uid}`));
                 }
 
                 btn.innerText = "位置共有開始";
@@ -600,7 +1059,6 @@
             const text = document.getElementById("compassStatusText");
 
             if (!STATE.isCompassActive) {
-                // iOS 13+ などでパーミッションが必要な場合の処理
                 if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                     DeviceOrientationEvent.requestPermission().then(response => {
                         if (response === 'granted') {
@@ -623,7 +1081,7 @@
                 dot.className = "w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0";
                 text.innerText = "コンパス: OFF";
                 showToast("コンパスを無効化しました");
-                updateProximityDisplay(); // 向きをリセット
+                updateProximityDisplay();
             }
         }
 
@@ -640,7 +1098,6 @@
 
         function handleOrientation(event) {
             let heading = null;
-            // iOS (webkitCompassHeading) または Android (alpha) から絶対方位を取得
             if (event.webkitCompassHeading !== undefined && event.webkitCompassHeading !== null) {
                 heading = event.webkitCompassHeading;
             } else if (event.alpha !== null) {
@@ -654,7 +1111,7 @@
         }
 
         function updateProximityDisplay() {
-            if (!STATE.currentRoom) return;
+            if (!STATE.currentRoom || !STATE.currentUser) return;
 
             const nameDisplay = document.getElementById("targetNameDisplay");
             const distText = document.getElementById("targetDistanceText");
@@ -691,9 +1148,6 @@
             distText.innerText = dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`;
             dirText.innerText = directionName;
 
-            // 【重要】コンパスが有効な場合は「画面上の上方向＝スマホが向いている方位」を基準にし、
-            // 相手がいる方向（bearing）との差分（bearing - STATE.heading）だけ矢印を回転させます。
-            // これにより、スマホを相手に向けると矢印が真上を向くようになります。
             let rotationAngle = bearing;
             if (STATE.isCompassActive) {
                 rotationAngle = (bearing - STATE.heading + 360) % 360;
@@ -708,9 +1162,9 @@
         function handleSendMessage() {
             const input = document.getElementById("inputChatMessage");
             const text = input.value.trim();
-            if (!text || !STATE.currentRoom) return;
+            if (!text || !STATE.currentRoomId || !STATE.currentUser) return;
 
-            const msgRef = ref(db, `rooms/${SINGLE_ROOM_ID}/messages`);
+            const msgRef = ref(db, `rooms/${STATE.currentRoomId}/messages`);
             push(msgRef, {
                 sender: STATE.currentUser.nickname,
                 senderUid: STATE.currentUser.uid,
@@ -722,31 +1176,85 @@
             input.value = "";
         }
 
+        function openEditMessageModal(msgKey, currentText) {
+            STATE.editingMessageKey = msgKey;
+            const input = document.getElementById("editMessageInput");
+            input.value = currentText || "";
+            showModal("editMessageModal");
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function closeEditMessageModal() {
+            STATE.editingMessageKey = null;
+            hideModal("editMessageModal");
+        }
+
+        async function handleSaveEditMessage() {
+            if (!STATE.currentRoomId || !STATE.editingMessageKey) return;
+            const newText = document.getElementById("editMessageInput").value.trim();
+            if (!newText) {
+                showToast("メッセージを入力してください");
+                return;
+            }
+
+            await update(ref(db, `rooms/${STATE.currentRoomId}/messages/${STATE.editingMessageKey}`), {
+                text: newText,
+                edited: true
+            });
+
+            closeEditMessageModal();
+            showToast("メッセージを編集しました");
+        }
+
+        async function handleDeleteChatMessage(msgKey) {
+            if (!STATE.currentRoomId || !msgKey) return;
+            if (!confirm("このメッセージを削除しますか？")) return;
+
+            await remove(ref(db, `rooms/${STATE.currentRoomId}/messages/${msgKey}`));
+            showToast("メッセージを削除しました");
+        }
+
         function renderChatMessages() {
             const feed = document.getElementById("chatFeed");
             feed.innerHTML = "";
 
-            const messageList = Object.values(STATE.chatMessages);
+            const messageEntries = Object.entries(STATE.chatMessages);
 
-            if (messageList.length === 0) {
+            if (messageEntries.length === 0) {
                 feed.innerHTML = '<div class="text-center text-slate-500 text-xs my-auto">メッセージ履歴はありません</div>';
                 return;
             }
 
-            messageList.forEach(msg => {
+            messageEntries.forEach(([key, msg]) => {
                 const isMe = STATE.currentUser && (msg.senderUid === STATE.currentUser.uid || msg.sender === STATE.currentUser.nickname);
                 const item = document.createElement("div");
+                const editedLabel = msg.edited ? '<span class="text-[9px] text-slate-400">(編集済)</span>' : '';
                 
                 if (isMe) {
                     item.className = "flex flex-col items-end space-y-0.5 w-full";
                     item.innerHTML = `
-                        <div class="flex items-end space-x-1.5 max-w-[85%]">
-                            <span class="text-[10px] text-slate-400 self-end mb-0.5">${msg.time}</span>
+                        <div class="flex items-end space-x-1.5 max-w-[90%]">
+                            <div class="flex flex-col items-end self-end mb-0.5 shrink-0">
+                                <div class="flex items-center space-x-1 mb-0.5">
+                                    <button type="button" class="btn-edit-chat text-[10px] text-slate-400 hover:text-purple-300 px-1 transition" title="編集">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button type="button" class="btn-delete-chat text-[10px] text-slate-400 hover:text-rose-400 px-1 transition" title="削除">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                                <div class="flex items-center space-x-1">
+                                    ${editedLabel}
+                                    <span class="text-[10px] text-slate-400">${msg.time}</span>
+                                </div>
+                            </div>
                             <div class="brand-gradient-bg text-white px-3.5 py-2 rounded-2xl rounded-tr-sm text-sm shadow break-words font-medium leading-normal">
                                 ${escapeHtml(msg.text)}
                             </div>
                         </div>
                     `;
+                    item.querySelector(".btn-edit-chat").addEventListener("click", () => openEditMessageModal(key, msg.text));
+                    item.querySelector(".btn-delete-chat").addEventListener("click", () => handleDeleteChatMessage(key));
                 } else {
                     item.className = "flex flex-col items-start space-y-0.5 w-full";
                     item.innerHTML = `
@@ -755,7 +1263,10 @@
                             <div class="bg-slate-800 border border-slate-700 text-slate-100 px-3.5 py-2 rounded-2xl rounded-tl-sm text-sm shadow break-words font-medium leading-normal">
                                 ${escapeHtml(msg.text)}
                             </div>
-                            <span class="text-[10px] text-slate-400 self-end mb-0.5">${msg.time}</span>
+                            <div class="flex items-center space-x-1 self-end mb-0.5 shrink-0">
+                                <span class="text-[10px] text-slate-400">${msg.time}</span>
+                                ${editedLabel}
+                            </div>
                         </div>
                     `;
                 }
@@ -766,7 +1277,7 @@
         }
 
         function escapeHtml(str) {
-            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
         function openAdminDashboard() {
@@ -789,17 +1300,17 @@
                         <span class="text-[10px] text-slate-500 block font-mono">UID: ${u.uid}</span>
                     </div>
                     <div class="flex items-center space-x-1.5">
-                        ${isJoined ? `<button class="btn-kick-user bg-amber-600 text-white text-[10px] px-2.5 py-1 rounded font-bold hover:bg-amber-700 transition">退室させる</button>` : ''}
+                        ${isJoined && STATE.currentRoomId ? `<button class="btn-kick-user bg-amber-600 text-white text-[10px] px-2.5 py-1 rounded font-bold hover:bg-amber-700 transition">退室させる</button>` : ''}
                         <button class="btn-delete-user bg-rose-600 text-white text-[10px] px-2.5 py-1 rounded font-bold hover:bg-rose-700 transition">削除</button>
                     </div>
                 `;
 
-                if (isJoined) {
+                if (isJoined && STATE.currentRoomId) {
                     row.querySelector(".btn-kick-user").addEventListener("click", () => {
                         if (confirm(`ユーザー「${u.nickname}」をルームから強制退室させますか？`)) {
                             Promise.all([
-                                remove(ref(db, `rooms/${SINGLE_ROOM_ID}/members/${u.uid}`)),
-                                remove(ref(db, `rooms/${SINGLE_ROOM_ID}/locations/${u.uid}`))
+                                remove(ref(db, `rooms/${STATE.currentRoomId}/members/${u.uid}`)),
+                                remove(ref(db, `rooms/${STATE.currentRoomId}/locations/${u.uid}`))
                             ]).then(() => {
                                 showToast(`「${u.nickname}」を退室させました`);
                                 openAdminDashboard();
@@ -810,9 +1321,12 @@
 
                 row.querySelector(".btn-delete-user").addEventListener("click", () => {
                     if (confirm(`ユーザー「${u.nickname}」のデータを削除しますか？`)) {
-                        remove(ref(db, `users/${u.uid}`)).then(() => {
-                            remove(ref(db, `rooms/${SINGLE_ROOM_ID}/members/${u.uid}`));
-                            remove(ref(db, `rooms/${SINGLE_ROOM_ID}/locations/${u.uid}`));
+                        const tasks = [remove(ref(db, `users/${u.uid}`))];
+                        Object.keys(STATE.rooms || {}).forEach(rId => {
+                            tasks.push(remove(ref(db, `rooms/${rId}/members/${u.uid}`)));
+                            tasks.push(remove(ref(db, `rooms/${rId}/locations/${u.uid}`)));
+                        });
+                        Promise.all(tasks).then(() => {
                             showToast("ユーザーデータを削除しました");
                             openAdminDashboard();
                         });
@@ -821,35 +1335,41 @@
                 userContainer.appendChild(row);
             });
 
+            renderAdminRooms();
+            renderAdminMessages();
+        }
+
+        function renderAdminRooms() {
             const roomContainer = document.getElementById("adminRoomList");
+            if (!roomContainer) return;
             roomContainer.innerHTML = "";
 
-            if (STATE.currentRoom) {
+            const entries = Object.entries(STATE.rooms || {});
+            if (entries.length === 0) {
+                roomContainer.innerHTML = '<div class="text-slate-500 text-xs text-center py-2">ルームはありません</div>';
+                return;
+            }
+
+            entries.forEach(([roomId, room]) => {
                 const row = document.createElement("div");
                 row.className = "flex justify-between items-center glass-panel p-2.5 rounded-lg text-xs border border-slate-800";
                 row.innerHTML = `
                     <div>
-                        <span class="font-bold text-slate-200">${STATE.currentRoom.name}</span>
-                        <span class="text-[10px] text-slate-400 block">ID: ${SINGLE_ROOM_ID}</span>
+                        <span class="font-bold text-slate-200">${escapeHtml(room.name || "名称未設定")}</span>
+                        <span class="text-[10px] text-slate-400 block font-mono">ID: ${escapeHtml(roomId)}</span>
                     </div>
-                    <button class="bg-rose-600 text-white text-[10px] px-2 py-1 rounded font-bold shadow hover:bg-rose-700">クリア</button>
+                    <button class="bg-rose-600 text-white text-[10px] px-2 py-1 rounded font-bold shadow hover:bg-rose-700">削除</button>
                 `;
                 row.querySelector("button").addEventListener("click", () => {
-                    if (confirm("ルームの参加者情報および位置情報をクリアしますか？")) {
-                        set(ref(db, `rooms/${SINGLE_ROOM_ID}`), {
-                            name: "1対1 待ち合わせルーム",
-                            members: {},
-                            locations: {}
-                        }).then(() => {
-                            showToast("ルームをクリアしました");
-                            openAdminDashboard();
+                    if (confirm(`ルーム「${room.name}」（ID: ${roomId}）を削除しますか？`)) {
+                        remove(ref(db, `rooms/${roomId}`)).then(() => {
+                            showToast("ルームを削除しました");
+                            renderAdminRooms();
                         });
                     }
                 });
                 roomContainer.appendChild(row);
-            }
-
-            renderAdminMessages();
+            });
         }
 
         function renderAdminMessages() {
@@ -879,9 +1399,11 @@
                 `;
                 row.querySelector(".btn-delete-msg").addEventListener("click", () => {
                     if (confirm("このメッセージを削除しますか？")) {
-                        remove(ref(db, `rooms/${SINGLE_ROOM_ID}/messages/${key}`)).then(() => {
-                            showToast("メッセージを削除しました");
-                        });
+                        if (STATE.currentRoomId) {
+                            remove(ref(db, `rooms/${STATE.currentRoomId}/messages/${key}`)).then(() => {
+                                showToast("メッセージを削除しました");
+                            });
+                        }
                     }
                 });
                 msgContainer.appendChild(row);
@@ -903,10 +1425,22 @@
                 toggleCompass();
             }
 
-            if (STATE.currentUser) {
-                remove(ref(db, `rooms/${SINGLE_ROOM_ID}/members/${STATE.currentUser.uid}`));
-                remove(ref(db, `rooms/${SINGLE_ROOM_ID}/locations/${STATE.currentUser.uid}`));
+            if (STATE.currentUser && STATE.currentRoomId) {
+                remove(ref(db, `rooms/${STATE.currentRoomId}/members/${STATE.currentUser.uid}`));
+                remove(ref(db, `rooms/${STATE.currentRoomId}/locations/${STATE.currentUser.uid}`));
             }
+
+            if (STATE.roomUnsubscribe) {
+                STATE.roomUnsubscribe();
+                STATE.roomUnsubscribe = null;
+            }
+            if (STATE.chatUnsubscribe) {
+                STATE.chatUnsubscribe();
+                STATE.chatUnsubscribe = null;
+            }
+
+            STATE.currentRoomId = null;
+            STATE.currentRoom = null;
 
             document.getElementById("activeRoomSection").classList.add("hidden");
             document.getElementById("authSection").classList.remove("hidden");
@@ -914,16 +1448,18 @@
             showToast("退室しました");
         }
 
-        function handleForcedLeave() {
+        function handleForcedLeave(customMessage = "管理者によってルームから退室させられました") {
             if (STATE.watchPositionId !== null) {
                 toggleGpsSharing();
             }
             if (STATE.isCompassActive) {
                 toggleCompass();
             }
+            STATE.currentRoomId = null;
+            STATE.currentRoom = null;
             document.getElementById("activeRoomSection").classList.add("hidden");
             document.getElementById("authSection").classList.remove("hidden");
-            showToast("管理者によってルームから退室させられました");
+            showToast(customMessage);
         }
 
         function getNicknameByUid(uid) {
