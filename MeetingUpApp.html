@@ -128,7 +128,7 @@
                     <div class="pt-2 border-t border-slate-800 flex items-center justify-between bg-slate-950/70 p-3 rounded-xl border border-slate-800">
                         <div>
                             <span class="font-bold text-sm text-slate-200 block">相手の座標確認ボタン</span>
-                            <span class="text-xs text-slate-400">ルーム内で相手の座標表示・コピーボタンを表示</span>
+                            <span class="text-xs text-slate-400">ルーム内で座標表示・コピーボタンを表示</span>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" id="toggleNewShowPeerLocationBtn" class="sr-only peer">
@@ -223,7 +223,7 @@
                     <div class="pt-2 border-t border-slate-800 flex items-center justify-between bg-slate-900/70 p-3 rounded-xl border border-slate-800">
                         <div>
                             <span class="font-bold text-sm text-slate-200 block">相手の座標確認ボタン</span>
-                            <span class="text-xs text-slate-400">ルーム内で相手の座標表示・コピーボタンを表示</span>
+                            <span class="text-xs text-slate-400">ルーム内で座標表示・コピーボタンを表示</span>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" id="toggleShowPeerLocationBtn" class="sr-only peer">
@@ -272,11 +272,11 @@
             </div>
         </section>
 
-        <!-- Peer Location Modal -->
+        <!-- Target Location Modal (Peer or Destination) -->
         <section id="peerLocationModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
             <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
                 <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-                    <h3 class="font-bold text-slate-100 text-base"><i class="fa-solid fa-map-pin text-emerald-400 mr-2"></i>相手の現在座標</h3>
+                    <h3 id="peerLocationModalTitle" class="font-bold text-slate-100 text-base"><i class="fa-solid fa-map-pin text-emerald-400 mr-2"></i>相手の現在座標</h3>
                     <button id="btnClosePeerLocation" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="space-y-3">
@@ -368,11 +368,11 @@
                 </div>
             </div>
 
-            <!-- Peer Location Confirm Button (Toggleable in Room Edit) -->
+            <!-- Target Location Confirm Button (Toggleable in Room Edit) -->
             <div id="peerLocationButtonWrap" class="hidden">
                 <button type="button" id="btnShowPeerLocation" class="w-full glass-panel border border-emerald-500/40 hover:bg-slate-800/80 text-emerald-300 py-2.5 px-4 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
                     <i class="fa-solid fa-location-crosshairs"></i>
-                    <span>相手の座標を確認・コピー</span>
+                    <span id="btnShowPeerLocationText">相手の座標を確認・コピー</span>
                 </button>
             </div>
 
@@ -541,6 +541,7 @@
             editingTileColor: "indigo",
             editingMessageKey: null,
             targetMode: "auto", // "auto" | "peer" | "destination"
+            isShowingDestination: false,
             roomUnsubscribe: null,
             chatUnsubscribe: null,
             watchPositionId: null,
@@ -696,7 +697,7 @@
                 showToast("目的地入力欄をクリアしました");
             });
 
-            // Target mode switch & peer location modal
+            // Target mode switch & target location modal
             document.getElementById("btnSwitchTargetMode").addEventListener("click", toggleTargetMode);
             document.getElementById("btnShowPeerLocation").addEventListener("click", openPeerLocationModal);
             document.getElementById("btnClosePeerLocation").addEventListener("click", () => hideModal("peerLocationModal"));
@@ -811,18 +812,33 @@
         }
 
         function toggleTargetMode() {
-            STATE.targetMode = STATE.targetMode === "destination" ? "peer" : "destination";
+            STATE.targetMode = STATE.isShowingDestination ? "peer" : "destination";
             updateProximityDisplay();
         }
 
         function openPeerLocationModal() {
             if (!STATE.currentRoom || !STATE.currentUser) return;
-            const locations = STATE.currentRoom.locations || {};
-            const otherUids = Object.keys(locations).filter(uid => uid !== STATE.currentUser.uid);
 
+            const modalTitleEl = document.getElementById("peerLocationModalTitle");
             const targetNameEl = document.getElementById("peerLocationTargetName");
             const updatedAtEl = document.getElementById("peerLocationUpdatedAt");
             const coordsInput = document.getElementById("peerCoordsDisplay");
+
+            const dest = STATE.currentRoom.destination;
+            const hasDest = Boolean(dest && typeof dest.lat === "number" && typeof dest.lng === "number");
+
+            if (STATE.isShowingDestination && hasDest) {
+                modalTitleEl.innerHTML = '<i class="fa-solid fa-map-pin text-emerald-400 mr-2"></i>目的地の座標';
+                targetNameEl.innerText = `目的地: ${dest.name || "設定された目的地"}`;
+                updatedAtEl.innerText = "ルーム設定の目的地座標";
+                coordsInput.value = `${dest.lat.toFixed(6)}, ${dest.lng.toFixed(6)}`;
+                showModal("peerLocationModal");
+                return;
+            }
+
+            modalTitleEl.innerHTML = '<i class="fa-solid fa-map-pin text-emerald-400 mr-2"></i>相手の現在座標';
+            const locations = STATE.currentRoom.locations || {};
+            const otherUids = Object.keys(locations).filter(uid => uid !== STATE.currentUser.uid);
 
             if (otherUids.length === 0) {
                 targetNameEl.innerText = "相手: 位置情報未共有";
@@ -859,7 +875,7 @@
                 return;
             }
             navigator.clipboard.writeText(coordsInput.value.trim()).then(() => {
-                showToast("相手の座標をコピーしました");
+                showToast(STATE.isShowingDestination ? "目的地の座標をコピーしました" : "相手の座標をコピーしました");
             }).catch(() => {
                 showToast("コピーに失敗しました");
             });
@@ -964,7 +980,7 @@
                 const dot = document.getElementById("compassStatusDot");
                 const text = document.getElementById("compassStatusText");
                 if (btn && dot && text) {
-                   btn.innerHTML = "コンパス<br>有効化";
+                    btn.innerHTML = "コンパス<br>有効化";
                     btn.classList.remove("bg-purple-600", "text-white");
                     btn.classList.add("bg-slate-800", "text-purple-300");
                     dot.className = "w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0";
@@ -1441,6 +1457,7 @@
             const distText = document.getElementById("targetDistanceText");
             const dirText = document.getElementById("targetDirectionText");
             const arrow = document.getElementById("directionArrow");
+            const locationConfirmBtnText = document.getElementById("btnShowPeerLocationText");
 
             const locations = STATE.currentRoom.locations || {};
             const otherUids = Object.keys(locations).filter(uid => uid !== STATE.currentUser.uid);
@@ -1458,6 +1475,11 @@
                 showDest = false;
             } else {
                 showDest = !hasPeerLoc && hasDest;
+            }
+
+            STATE.isShowingDestination = showDest;
+            if (locationConfirmBtnText) {
+                locationConfirmBtnText.innerText = showDest ? "目的地の座標を確認・コピー" : "相手の座標を確認・コピー";
             }
 
             if (showDest) {
