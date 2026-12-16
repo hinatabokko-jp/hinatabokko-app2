@@ -9,11 +9,27 @@
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* ログイン画面・管理画面を画面上方に寄せてスクロールなしで視認しやすくする調整 */
+    .screen-top {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding-top: 24px;
+      min-height: 100vh;
+    }
+    .admin-container.top-aligned .admin-main {
+      padding-top: 12px;
+    }
+    .inline-workspace-panel {
+      margin-top: 16px;
+    }
+  </style>
 </head>
 <body>
 
-  <!-- ログイン画面 -->
-  <main id="login-screen" class="screen-center">
+  <!-- ログイン画面（画面上方に配置） -->
+  <main id="login-screen" class="screen-center screen-top">
     <div class="glass-card login-card">
       <div class="lock-badge">MASTER CONSOLE</div>
       <h1>Firebase 統合管理</h1>
@@ -34,8 +50,8 @@
     </div>
   </main>
 
-  <!-- ログイン後の管理画面 -->
-  <div id="admin-screen" class="admin-container" hidden>
+  <!-- ログイン後の管理画面（画面上方に配置） -->
+  <div id="admin-screen" class="admin-container top-aligned" hidden>
     <header class="glass-header">
       <div class="header-left">
         <span class="app-title">master 管理コンソール</span>
@@ -51,11 +67,11 @@
       <div class="glass-card">
         <div id="project-tabs" class="project-tabs"></div>
 
-        <!-- 画面内専用コントロール表示スペース -->
+        <!-- 画面内専用コントロール表示スペース（インラインフレーム領域） -->
         <div id="inline-project-workspaces" class="inline-workspaces">
 
           <!-- MEMO 専用管理スペース -->
-          <section id="memoInlinePanel" class="memo-adm-inline-box" hidden>
+          <section id="memoInlinePanel" class="memo-adm-inline-box inline-workspace-panel" hidden>
             <div class="memo-adm-header">
               <h3 class="memo-adm-title">
                 <i class="fa-solid fa-sliders memo-adm-icon"></i>管理画面（MEMO）
@@ -107,63 +123,109 @@
             </div>
           </section>
 
+          <!-- MeetingUp 専用管理スペース（モーダルからインラインへ変更） -->
+          <section id="muInlinePanel" class="mu-inline-box inline-workspace-panel" hidden>
+            <div class="mu-modal-header">
+              <h3 class="mu-modal-title">
+                <i class="fa-solid fa-user-shield mu-icon-amber"></i>管理者ダッシュボード（MeetingUp）
+              </h3>
+              <button id="muBtnCloseAdmin" class="mu-close-btn" type="button" title="閉じる">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div id="muConnectionStatus" class="mu-conn-badge">
+              MeetingUpApp データベースに接続中...
+            </div>
+
+            <div class="mu-card mu-toggle-row">
+              <div>
+                <span class="mu-label-main">未認識端末のアクセス制限</span>
+                <span class="mu-label-sub">登録履歴のない新規端末からの接続を制限</span>
+              </div>
+              <label class="mu-switch">
+                <input type="checkbox" id="muToggleAccessRestriction">
+                <span class="mu-slider"></span>
+              </label>
+            </div>
+
+            <div class="mu-section">
+              <h4 class="mu-section-title">登録ユーザー管理</h4>
+              <div id="muAdminUserList" class="mu-scroll-list"></div>
+            </div>
+
+            <div class="mu-section mu-section-divider">
+              <h4 class="mu-section-title">ルーム管理</h4>
+              <div id="muAdminRoomList" class="mu-scroll-list mu-scroll-sm"></div>
+            </div>
+
+            <div class="mu-section mu-section-divider">
+              <h4 class="mu-section-title">メッセージ管理</h4>
+              <div id="muAdminMessageList" class="mu-scroll-list"></div>
+            </div>
+          </section>
+
+          <!-- FamilyChat 専用管理スペース（インライン表示） -->
+          <section id="familyChatInlinePanel" class="memo-adm-inline-box inline-workspace-panel" hidden>
+            <div class="memo-adm-header">
+              <h3 class="memo-adm-title">
+                <i class="fa-solid fa-comments memo-adm-icon"></i>管理画面（FamilyChat）
+              </h3>
+              <button id="fcBtnCloseAdmin" class="memo-adm-close-btn" type="button" title="閉じる">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div id="fcConnectionStatus" class="memo-adm-conn">
+              FamilyChat データベースに接続中...
+            </div>
+
+            <!-- 新規入室の制限（ルームロック） -->
+            <div class="memo-adm-card memo-adm-row-between">
+              <div>
+                <div class="memo-adm-label">新規入室の制限（ルームロック）</div>
+                <div class="memo-adm-sub">有効にすると、既存登録済みの端末以外からの新規入室を拒否します</div>
+              </div>
+              <label class="memo-adm-switch">
+                <input type="checkbox" id="fcRoomLockToggle">
+                <span class="memo-adm-slider"></span>
+              </label>
+            </div>
+
+            <!-- あいことばの変更 -->
+            <div class="memo-adm-card memo-adm-row-between">
+              <div>
+                <div class="memo-adm-label">あいことばの変更</div>
+                <div class="memo-adm-sub">チャット入室に必要なあいことばを変更します</div>
+              </div>
+              <div class="memo-adm-pass-group">
+                <input
+                  type="text"
+                  id="fcNewPasscodeInput"
+                  class="memo-adm-input"
+                  placeholder="新しいあいことばを入力"
+                />
+                <button type="button" id="fcUpdatePasscodeBtn" class="memo-adm-btn memo-adm-btn-primary">
+                  変更する
+                </button>
+              </div>
+            </div>
+
+            <!-- アクセスユーザー管理 -->
+            <div class="memo-adm-section">
+              <div class="memo-adm-section-title">
+                アクセスユーザー管理 <span id="fcUserCountBadge">0名</span>
+              </div>
+              <div id="fcAdminUserList" class="memo-adm-list"></div>
+            </div>
+          </section>
+
         </div>
 
-        <div class="path-bar">
-          <input id="db-path-input" type="text" value="/" placeholder="例: / または /items">
-          <button id="load-db-btn" class="btn-primary" type="button">表示</button>
-        </div>
-
-        <p id="db-status" class="status-text"></p>
-        <pre id="db-json-output" class="json-box"></pre>
         <p class="uid-info">ログイン中UID: <code id="user-uid"></code></p>
       </div>
     </main>
   </div>
-
-  <!-- MeetingUp 管理者ダッシュボード モーダル -->
-  <section id="muAdminModal" class="mu-modal-backdrop" hidden>
-    <div class="mu-modal-panel">
-      <div class="mu-modal-header">
-        <h3 class="mu-modal-title">
-          <i class="fa-solid fa-user-shield mu-icon-amber"></i>管理者ダッシュボード（MeetingUp）
-        </h3>
-        <button id="muBtnCloseAdmin" class="mu-close-btn" type="button" title="閉じる">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <div id="muConnectionStatus" class="mu-conn-badge">
-        MeetingUpApp データベースに接続中...
-      </div>
-
-      <div class="mu-card mu-toggle-row">
-        <div>
-          <span class="mu-label-main">未認識端末のアクセス制限</span>
-          <span class="mu-label-sub">登録履歴のない新規端末からの接続を制限</span>
-        </div>
-        <label class="mu-switch">
-          <input type="checkbox" id="muToggleAccessRestriction">
-          <span class="mu-slider"></span>
-        </label>
-      </div>
-
-      <div class="mu-section">
-        <h4 class="mu-section-title">登録ユーザー管理</h4>
-        <div id="muAdminUserList" class="mu-scroll-list"></div>
-      </div>
-
-      <div class="mu-section mu-section-divider">
-        <h4 class="mu-section-title">ルーム管理</h4>
-        <div id="muAdminRoomList" class="mu-scroll-list mu-scroll-sm"></div>
-      </div>
-
-      <div class="mu-section mu-section-divider">
-        <h4 class="mu-section-title">メッセージ管理</h4>
-        <div id="muAdminMessageList" class="mu-scroll-list"></div>
-      </div>
-    </div>
-  </section>
 
   <!-- トースト通知 -->
   <div id="muToast" class="mu-toast" hidden>
@@ -198,6 +260,18 @@
         messagingSenderId: decodeCodes(_m),
         appId: decodeCodes(_i),
         measurementId: decodeCodes(_g)
+      };
+
+      // FamilyChat 連携用 Firebase 設定
+      window.FAMILYCHAT_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyCR0rsl3c8LdY2t0F95qZXrr3fr_iMFg74",
+        authDomain: "family-chat-3e0d6.firebaseapp.com",
+        databaseURL: "https://family-chat-3e0d6-default-rtdb.firebaseio.com",
+        projectId: "family-chat-3e0d6",
+        storageBucket: "family-chat-3e0d6.firebasestorage.app",
+        messagingSenderId: "929536387295",
+        appId: "1:929536387295:web:84d62b03ef370f19f7a16a",
+        measurementId: "G-CT2HGLK75T"
       };
     })();
   </script>
