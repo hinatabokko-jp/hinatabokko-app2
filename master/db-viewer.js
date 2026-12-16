@@ -14,7 +14,7 @@
   let currentProject = null;
   let currentRef = null;
 
-function getOrInitApp(project) {
+  function getOrInitApp(project) {
     if (project.id === "master-main") {
       const adminExisting = firebase.apps.find((app) => app.name === "adminPortal");
       if (adminExisting) {
@@ -35,7 +35,20 @@ function getOrInitApp(project) {
     }
   }
 
-  function fetchDatabaseData(project, rawPath) {
+  async function ensureProjectAuth(project, app) {
+    if (project.id === "master-main") {
+      return;
+    }
+    if (!app.auth) {
+      return;
+    }
+    const authInstance = app.auth();
+    if (!authInstance.currentUser) {
+      await authInstance.signInAnonymously();
+    }
+  }
+
+  async function fetchDatabaseData(project, rawPath) {
     detachCurrentListener();
 
     const cleanPath = (rawPath || "/").trim() || "/";
@@ -47,6 +60,8 @@ function getOrInitApp(project) {
 
     try {
       const app = getOrInitApp(project);
+      await ensureProjectAuth(project, app);
+
       const db = app.database();
       currentRef = db.ref(normalizedPath);
 
@@ -71,7 +86,7 @@ function getOrInitApp(project) {
     }
   }
 
-function selectProject(project) {
+  function selectProject(project) {
     currentProject = project;
 
     // バッジ更新（要素が存在する場合のみ更新）
