@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firebase Rule Translator</title>
+<style>
+:root{color-scheme:dark;--bg:#10131b;--panel:#191f2b;--panel2:#202938;--line:#303b4d;--text:#edf2fa;--muted:#9eacc0;--accent:#9b8cff;--good:#75d6ae;--warn:#f2c879}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#252344 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:24px clamp(16px,3vw,36px) 18px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(23px,3vw,32px);margin:0;letter-spacing:.02em}header p{margin:5px 0 0;color:var(--muted)}
+main{padding:20px clamp(12px,2vw,28px) 36px;max-width:1600px;margin:auto}
+.grid{display:grid;grid-template-columns:minmax(300px,1fr) 150px minmax(330px,1.1fr);gap:14px;align-items:stretch}
+.panel{background:linear-gradient(160deg,#1c2330,#151a24);border:1px solid var(--line);border-radius:16px;padding:17px;min-width:0;box-shadow:0 12px 30px #0002}
+.panel h2{font-size:17px;margin:0 0 5px}.sub{color:var(--muted);font-size:12px;margin:0 0 15px}
+.pathbar{display:flex;gap:8px;align-items:center;margin:12px 0 14px}.pathbar input{flex:1}
+label{display:block;font-size:13px;color:#c7d1df;margin-bottom:6px}
+input,select,textarea{font:inherit;color:var(--text);background:#0f1520;border:1px solid #3a465a;border-radius:9px;padding:10px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px #9b8cff22}
+.field{margin:12px 0}.perm{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#ffffff04}
+.permhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}.permhead strong{font-size:14px}
+select{cursor:pointer}.emailbox{margin-top:9px;display:none}.emailbox.show{display:block}
+.middle{display:flex;flex-direction:column;justify-content:center;gap:12px}
+button{border:1px solid #514a86;background:linear-gradient(135deg,#7968d8,#5548a8);color:white;border-radius:10px;padding:12px 14px;font-weight:650;cursor:pointer;font:inherit}
+button:hover{filter:brightness(1.12)}button.secondary{background:#252d3b;border-color:#455267;color:var(--text)}
+button.small{padding:8px 10px;font-size:13px}
+.arrow{font-size:18px;margin-left:5px}
+textarea{min-height:420px;resize:vertical;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.codehead h2{margin:0}
+.note{font-size:12px;color:var(--muted);margin-top:9px}
+.status{font-size:12px;min-height:20px;color:var(--good);margin-top:8px}
+.warning{margin-top:14px;padding:11px 12px;border:1px solid #806a39;background:#6d55221c;border-radius:10px;color:#f2d69b;font-size:12px}
+.paths{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 14px}.pathchip{border:1px solid var(--line);background:#202938;color:#d9e1ed;border-radius:99px;padding:6px 10px;font-size:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.middle{flex-direction:row;flex-wrap:wrap}.middle button{flex:1}.middle .note{width:100%}textarea{min-height:300px}}
+</style>
+</head>
+<body>
+<header><h1>Firebase Rule Translator</h1><p>人間の設定 ⇄ Firebase Realtime Database Rules（複数階層の解析に対応）</p></header>
+<main>
+<div class="grid">
+<section class="panel">
+<h2>① 人間の設定</h2><p class="sub">選択肢を選ぶと、右側のルールに反映できます。</p>
+<div class="field"><label for="path">ルールを設定する場所（パス）</label><input id="path" value="/" placeholder="/ または /users/$uid"><div class="note">例： / 、 /users/$uid 、 /posts</div></div>
+<div class="perm">
+ <div class="permhead"><strong>読み込み（.read）</strong></div>
+ <select id="readMode">
+  <option value="public">誰でも可</option><option value="auth">認証した人だけ可</option><option value="email">指定したメールアドレスだけ可</option><option value="owner">本人だけ可（パスに $uid が必要）</option><option value="deny">誰も不可</option>
+ </select>
+ <div class="emailbox" id="readEmail"><label>許可するメールアドレス</label><input id="readAddress" type="email" placeholder="name@gmail.com"></div>
+</div>
+<div class="perm">
+ <div class="permhead"><strong>書き込み（.write）</strong></div>
+ <select id="writeMode">
+  <option value="deny">誰も不可</option><option value="public">誰でも可</option><option value="auth">認証した人だけ可</option><option value="email">指定したメールアドレスだけ可</option><option value="owner">本人だけ可（パスに $uid が必要）</option>
+ </select>
+ <div class="emailbox" id="writeEmail"><label>許可するメールアドレス</label><input id="writeAddress" type="email" placeholder="name@gmail.com"></div>
+</div>
+<div class="warning">Realtime Databaseでは、書き込み（.write）は新規作成・更新・削除をまとめて制御します。削除だけを別に許可／禁止する設定ではありません。</div>
+<div class="note">※ 逆翻訳では複数階層をまとめて解析します。未対応の条件は原文を残して表示します。</div>
+<div id="analysisResult" style="margin-top:14px"></div>
+</section>
+<div class="middle">
+<button id="toRules">設定 → ルール <span class="arrow">→</span></button>
+<button class="secondary" id="toHuman"><span class="arrow">←</span> ルール → 設定</button>
+<p class="note">中央のボタンで翻訳方向を選びます。</p>
+</div>
+<section class="panel">
+<div class="codehead"><div><h2>② Firebase Realtime Database Rules</h2><p class="sub" style="margin:4px 0 0">そのまま貼り付けられる JSON 形式</p></div><button class="small secondary" id="copy">コピー</button></div>
+<textarea id="rules" spellcheck="false" aria-label="Firebase Realtime Database rules">{
+  "rules": {
+    ".read": false,
+    ".write": false
+  }
+}</textarea>
+<div class="status" id="status" role="status"></div>
+<div class="note">ルールを貼り付けて「ルール → 設定」を押すと、複数階層をまとめて読み解きます。</div>
+</section>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const status = msg => { $('status').textContent = msg; };
+function quote(s){return JSON.stringify(s);}
+function expression(mode,email,path){
+  if(mode==='public') return true;
+  if(mode==='deny') return false;
+  if(mode==='auth') return 'auth != null';
+  if(mode==='email'){
+    if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('許可するメールアドレスを正しく入力してください。');
+    return `auth != null && auth.token.email === ${quote(email)}`;
+  }
+  if(mode==='owner'){
+    if(!path.includes('$uid')) throw new Error('「本人だけ可」を使う場合、パスに $uid を含めてください（例：/users/$uid）。');
+    return 'auth != null && auth.uid === $uid';
+  }
+}
+function parsePath(path){
+  let p=path.trim(); if(!p || p==='/') return [];
+  if(!p.startsWith('/')) p='/'+p;
+  return p.split('/').filter(Boolean);
+}
+function buildRules(){
+  const path=$('path').value;
+  const parts=parsePath(path);
+  const read=expression($('readMode').value,$('readAddress').value.trim(),path);
+  const write=expression($('writeMode').value,$('writeAddress').value.trim(),path);
+  const node={'.read':read,'.write':write};
+  const nested={}; let cursor=nested;
+  for(const part of parts){cursor[part]={};cursor=cursor[part];}
+  Object.assign(cursor,node);
+  $('rules').value=JSON.stringify({rules:nested},null,2);
+  status('設定をRealtime Databaseルールに変換しました。');
+}
+function decodeExpr(v){
+  if(v===true) return {label:'誰でも可',known:true};
+  if(v===false) return {label:'誰も不可',known:true};
+  if(typeof v!=='string') return {label:'条件を読み取れません（値の型が想定外）',known:false,raw:v};
+  const s=v.trim();
+  if(s==='auth != null') return {label:'Firebase認証済みユーザーのみ',known:true};
+  if(s==="auth != null && auth.token.firebase.sign_in_provider === 'google.com'")
+    return {label:'Googleアカウントでログインしたユーザーのみ',known:true};
+  if(s==='auth != null && auth.uid === $uid')
+    return {label:'ログインユーザー本人のみ（UID一致）',known:true};
+  const em=s.match(/^auth\s*!=\s*null\s*&&\s*auth\.token\.email\s*===\s*("(?:[^"\\]|\\.)*")$/);
+  if(em){try{return {label:'指定メールアドレスのみ：'+JSON.parse(em[1]),known:true}}catch(e){}}
+  if(s.includes('data.exists()') && s.includes("newData.child('accessDenied')")){
+    return {label:'複合条件：Googleログイン、または新規作成時に accessDenied を含まない、または既存の accessDenied 値を変更しない',known:true,detail:'複数の判定を組み合わせています。単純な認証条件には置き換えず、元の式を保持してください。',raw:v};
+  }
+  return {label:'詳細条件（自動解釈できない式）',known:false,raw:v};
+}
+function collectNodes(obj,path,out){
+  if(!obj || typeof obj!=='object' || Array.isArray(obj)) return;
+  if(Object.prototype.hasOwnProperty.call(obj,'.read') || Object.prototype.hasOwnProperty.call(obj,'.write')) out.push({path,read:obj['.read'],write:obj['.write']});
+  for(const [k,v] of Object.entries(obj)){if(k!=='.read'&&k!=='.write'&&v&&typeof v==='object') collectNodes(v,path+'/'+k,out);}
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function ruleLine(title,value){
+  if(value===undefined) return `<div style="margin:5px 0"><span style="color:#9eacc0">${title}：</span><span style="color:#9eacc0">この階層では個別指定なし（親階層のルールも確認）</span></div>`;
+  const d=decodeExpr(value);
+  let out=`<div style="margin:5px 0"><span style="color:#9eacc0">${title}：</span><strong>${escapeHtml(d.label)}</strong></div>`;
+  if(d.detail) out+=`<div class="note" style="margin:4px 0 7px">${escapeHtml(d.detail)}</div>`;
+  if(d.raw!==undefined) out+=`<details style="margin:5px 0"><summary style="cursor:pointer;color:#c5b9ff;font-size:12px">元の条件式を確認</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0f1520;padding:9px;border-radius:8px;font-size:11px">${escapeHtml(typeof d.raw==='string'?d.raw:JSON.stringify(d.raw))}</pre></details>`;
+  return out;
+}
+function loadHuman(){
+  let parsed;
+  try{parsed=JSON.parse($('rules').value)}catch(e){throw new Error('JSONとして読み取れません。カンマや引用符を確認してください。');}
+  if(!parsed.rules || typeof parsed.rules!=='object') throw new Error('rules オブジェクトが見つかりません。');
+  const found=[];collectNodes(parsed.rules,'',found);
+  if(!found.length) throw new Error('.read または .write のルールが見つかりません。');
+  let out=`<div class="perm"><strong>解析結果：${found.length}階層</strong><p class="note">各階層の条件を個別に表示しています。Realtime Databaseでは親階層の許可が子階層にも及ぶため、階層全体で確認してください。</p></div>`;
+  for(const item of found){
+    out+=`<div class="perm"><div class="permhead"><strong>${escapeHtml(item.path||'/（データベース全体）')}</strong><span class="pathchip">階層</span></div>`;
+    out+=ruleLine('読み込み',item.read)+ruleLine('書き込み',item.write)+'</div>';
+  }
+  $('analysisResult').innerHTML=out;
+  status(`ルールを解析しました。${found.length}階層を表示しています。右側のコードは変更していません。`);
+}
+function toggleEmails(){
+  $('readEmail').classList.toggle('show',$('readMode').value==='email');
+  $('writeEmail').classList.toggle('show',$('writeMode').value==='email');
+}
+$('readMode').addEventListener('change',toggleEmails);
+$('writeMode').addEventListener('change',toggleEmails);
+$('toRules').addEventListener('click',()=>{try{buildRules()}catch(e){status(e.message);}});
+$('toHuman').addEventListener('click',()=>{try{loadHuman()}catch(e){status(e.message);}});
+$('copy').addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText($('rules').value);status('ルールをコピーしました。');}
+ catch(e){$('rules').select();status('コードを選択しました。Ctrl+Cでコピーしてください。');}
+});
+toggleEmails();
+</script>
+</body>
+</html>
