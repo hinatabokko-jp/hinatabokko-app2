@@ -13,6 +13,7 @@ window.TARGET_PROJECTS = [
   // projects-config.js 内のプロジェクト配列に追加する例
 {
   id: "meetingup",
+  label: "MeetingUp (meetingupapp-99624)",
   name: "MeetingUp",
   config: {
     apiKey: "AIzaSyD7zMaJys6IGRN1gV0cPEQveVO6Oq7hNlM",
