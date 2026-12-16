@@ -6,15 +6,29 @@
 (function () {
   "use strict";
 
-  const DEFAULT_MEMO_CONFIG = {
-    apiKey: "",
-    authDomain: "",
-    databaseURL: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: "",
-    measurementId: ""
+  // localStorage の保存キー名（ここは変更しない）
+  const STORAGE_KEY_URL = "memo_admin_custom_db_url_v1";
+  const STORAGE_KEY_USERS_PATH = "memo_admin_users_path_v1";
+  const STORAGE_KEY_PASS_PATH = "memo_admin_pass_path_v1";
+  const STORAGE_KEY_LOCK_PATH = "memo_admin_lock_path_v1";
+
+  // MEMO プロジェクトの Firebase 設定
+  const MEMO_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyCPkZxnMh79D1OxIxYZbBbLLBi2wlyaa8Y",
+    authDomain: "memo-32979.firebaseapp.com",
+    databaseURL: "https://memo-32979-default-rtdb.firebaseio.com",
+    projectId: "memo-32979",
+    storageBucket: "memo-32979.firebasestorage.app",
+    messagingSenderId: "798457900857",
+    appId: "1:798457900857:web:8b5ac2812aee8c3c8402e8",
+    measurementId: "G-7ZFJFTTHNW"
+  };
+
+  // MEMO 側の Realtime Database パス（必要に応じて変更）
+  const MEMO_DEFAULT_PATHS = {
+    usersPath: "users",
+    passcodePath: "passcode",
+    lockPath: "system/roomLock"
   };
 
   const MEMO_STATE = {
@@ -23,14 +37,15 @@
     db: null,
     initialized: false,
     listenersAttached: false,
-    passcodePath: "passcode",
-    lockPath: "system/roomLock",
-    usersPath: "users",
+    connectedUrl: "",
+    passcodePath: localStorage.getItem(STORAGE_KEY_PASS_PATH) || MEMO_DEFAULT_PATHS.passcodePath,
+    lockPath: localStorage.getItem(STORAGE_KEY_LOCK_PATH) || MEMO_DEFAULT_PATHS.lockPath,
+    usersPath: localStorage.getItem(STORAGE_KEY_USERS_PATH) || MEMO_DEFAULT_PATHS.usersPath,
     users: []
   };
 
   // =========================================================
-  // スタイル注入（画面内カード表示用）
+  // スタイル注入
   // =========================================================
   function injectMemoAdminStyles() {
     if (document.getElementById("memo-admin-styles")) return;
@@ -94,12 +109,13 @@
       }
       .memo-adm-conn {
         margin: 12px 18px 0;
-        padding: 7px 12px;
+        padding: 8px 12px;
         border-radius: 8px;
         font-size: 0.76rem;
         background: rgba(11, 15, 25, 0.75);
         border: 1px solid rgba(255, 255, 255, 0.08);
         color: #c4b5fd;
+        word-break: break-all;
       }
       .memo-adm-conn.is-connected {
         color: #6ee7b7;
@@ -108,6 +124,43 @@
       .memo-adm-conn.is-error {
         color: #fda4af;
         border-color: rgba(244, 63, 94, 0.4);
+      }
+      .memo-adm-manual-box {
+        margin: 10px 18px 0;
+        padding: 12px;
+        border-radius: 10px;
+        background: rgba(15, 23, 42, 0.75);
+        border: 1px dashed rgba(168, 85, 247, 0.45);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .memo-adm-manual-grid {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .memo-adm-url-input {
+        flex: 1;
+        min-width: 220px;
+        padding: 8px 12px;
+        background: #292930;
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 8px;
+        font-size: 0.82rem;
+        outline: none;
+      }
+      .memo-adm-path-input {
+        width: 130px;
+        padding: 8px 10px;
+        background: #292930;
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 8px;
+        font-size: 0.82rem;
+        outline: none;
       }
       .memo-adm-card {
         margin: 12px 18px 0;
@@ -148,7 +201,9 @@
         font-size: 0.88rem;
         width: 160px;
       }
-      .memo-adm-input:focus {
+      .memo-adm-input:focus,
+      .memo-adm-url-input:focus,
+      .memo-adm-path-input:focus {
         border-color: #a855f7;
       }
       .memo-adm-switch {
@@ -271,38 +326,96 @@
   }
 
   // =========================================================
-  // MEMO プロジェクト設定の解決（配列・オブジェクト両対応）
+  // 設定解決
   // =========================================================
-  function resolveMemoProjectConfig() {
-    const rawProjects = window.FIREBASE_PROJECTS || window.PROJECTS_CONFIG || window.projects;
-    const list = Array.isArray(rawProjects)
-      ? rawProjects
-      : rawProjects && typeof rawProjects === "object"
-        ? Object.entries(rawProjects).map(([k, v]) => ({ id: k, ...v }))
-        : [];
-
-    const found = list.find((p) => {
-      const idStr = String(p.id || p.key || "").toLowerCase();
-      const nameStr = String(p.name || p.title || p.label || "").toLowerCase();
-      return idStr.includes("memo") || nameStr.includes("memo");
-    });
-
-    if (found) {
-      const cfg = found.config || found.firebaseConfig || found;
-      return {
-        config: cfg,
-        passcodePath: found.passcodePath || "passcode",
-        lockPath: found.lockPath || "system/roomLock",
-        usersPath: found.usersPath || "users"
-      };
-    }
+  function resolveMemoConfig() {
+    const savedUrl = (localStorage.getItem(STORAGE_KEY_URL) || "").trim();
+    const finalUrl = savedUrl || MEMO_FIREBASE_CONFIG.databaseURL;
 
     return {
-      config: DEFAULT_MEMO_CONFIG,
-      passcodePath: "passcode",
-      lockPath: "system/roomLock",
-      usersPath: "users"
+      config: {
+        ...MEMO_FIREBASE_CONFIG,
+        databaseURL: finalUrl
+      },
+      passcodePath:
+        (localStorage.getItem(STORAGE_KEY_PASS_PATH) || "").trim() ||
+        MEMO_DEFAULT_PATHS.passcodePath,
+      lockPath:
+        (localStorage.getItem(STORAGE_KEY_LOCK_PATH) || "").trim() ||
+        MEMO_DEFAULT_PATHS.lockPath,
+      usersPath:
+        (localStorage.getItem(STORAGE_KEY_USERS_PATH) || "").trim() ||
+        MEMO_DEFAULT_PATHS.usersPath
     };
+  }
+
+  function ensureManualUrlBox() {
+    const panel = document.getElementById("memoInlinePanel");
+    const statusEl = document.getElementById("memoConnectionStatus");
+    if (!panel || !statusEl || document.getElementById("memoManualConfigBox")) return;
+
+    const box = document.createElement("div");
+    box.id = "memoManualConfigBox";
+    box.className = "memo-adm-manual-box";
+    box.innerHTML = `
+      <div class="memo-adm-sub">
+        接続先URLとユーザー一覧のパス（必要に応じて変更）：
+      </div>
+      <div class="memo-adm-manual-grid">
+        <input
+          type="text"
+          id="memoManualDbUrlInput"
+          class="memo-adm-url-input"
+          placeholder="https://...firebaseio.com"
+          value="${escapeHtml(localStorage.getItem(STORAGE_KEY_URL) || MEMO_FIREBASE_CONFIG.databaseURL)}"
+        />
+        <input
+          type="text"
+          id="memoManualUsersPathInput"
+          class="memo-adm-path-input"
+          placeholder="usersパス"
+          title="ユーザー一覧のRTDBパス"
+          value="${escapeHtml(MEMO_STATE.usersPath)}"
+        />
+        <button type="button" id="memoSaveManualUrlBtn" class="memo-adm-btn memo-adm-btn-primary">
+          接続・保存
+        </button>
+      </div>
+    `;
+    statusEl.insertAdjacentElement("afterend", box);
+
+    document.getElementById("memoSaveManualUrlBtn")?.addEventListener("click", async () => {
+      const urlInput = document.getElementById("memoManualDbUrlInput");
+      const usersInput = document.getElementById("memoManualUsersPathInput");
+      const rawUrl = (urlInput?.value || "").trim().replace(/\/+$/, "");
+      const rawUsersPath = (usersInput?.value || "").trim().replace(/^\/+/, "") || MEMO_DEFAULT_PATHS.usersPath;
+
+      if (!rawUrl || !rawUrl.startsWith("http")) {
+        notify("有効な https://...firebaseio.com のURLを入力してください");
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY_URL, rawUrl);
+      localStorage.setItem(STORAGE_KEY_USERS_PATH, rawUsersPath);
+
+      const existing = firebase.apps.find((a) => a.name === "memoAdminApp");
+      if (existing) {
+        try {
+          await existing.delete();
+        } catch (_) {}
+      }
+      MEMO_STATE.app = null;
+      MEMO_STATE.db = null;
+      MEMO_STATE.auth = null;
+      MEMO_STATE.initialized = false;
+      MEMO_STATE.listenersAttached = false;
+      MEMO_STATE.usersPath = rawUsersPath;
+
+      const ok = await ensureMemoFirebase();
+      if (ok) {
+        notify("MEMO データベースに接続しました");
+      }
+    });
   }
 
   function notify(msg) {
@@ -320,11 +433,15 @@
     }
   }
 
+  // =========================================================
+  // Firebase 接続
+  // =========================================================
   async function ensureMemoFirebase() {
+    ensureManualUrlBox();
     if (MEMO_STATE.initialized && MEMO_STATE.db) return true;
 
     const statusEl = document.getElementById("memoConnectionStatus");
-    const resolved = resolveMemoProjectConfig();
+    const resolved = resolveMemoConfig();
     MEMO_STATE.passcodePath = resolved.passcodePath;
     MEMO_STATE.lockPath = resolved.lockPath;
     MEMO_STATE.usersPath = resolved.usersPath;
@@ -332,8 +449,7 @@
     const cfg = resolved.config;
     if (!cfg || !cfg.databaseURL) {
       if (statusEl) {
-        statusEl.textContent =
-          "MEMO の databaseURL が見つかりません（projects-config.js または memo-admin.js の DEFAULT_MEMO_CONFIG を確認してください）";
+        statusEl.textContent = "MEMO の databaseURL が設定されていません。";
         statusEl.className = "memo-adm-conn is-error";
       }
       return false;
@@ -345,13 +461,19 @@
       MEMO_STATE.auth = MEMO_STATE.app.auth();
       MEMO_STATE.db = MEMO_STATE.app.database();
 
-      if (!MEMO_STATE.auth.currentUser) {
-        await MEMO_STATE.auth.signInAnonymously();
+      if (MEMO_STATE.auth && !MEMO_STATE.auth.currentUser) {
+        try {
+          await MEMO_STATE.auth.signInAnonymously();
+        } catch (authErr) {
+          console.warn("[MEMO Admin] 匿名認証スキップ:", authErr.message);
+        }
       }
 
       MEMO_STATE.initialized = true;
+      MEMO_STATE.connectedUrl = cfg.databaseURL;
+
       if (statusEl) {
-        statusEl.textContent = `接続済み: ${cfg.projectId || cfg.databaseURL}`;
+        statusEl.textContent = `接続済み: ${cfg.databaseURL}（ユーザーパス: /${MEMO_STATE.usersPath}）`;
         statusEl.className = "memo-adm-conn is-connected";
       }
       attachMemoListeners();
@@ -387,20 +509,30 @@
       if (toggle) toggle.checked = locked;
     });
 
-    MEMO_STATE.db.ref(MEMO_STATE.usersPath).on("value", (snap) => {
-      const raw = snap.val();
-      if (!raw || typeof raw !== "object") {
-        MEMO_STATE.users = [];
-      } else {
-        MEMO_STATE.users = Object.entries(raw).map(([key, val]) => {
-          if (typeof val === "object" && val !== null) {
-            return { id: key, ...val };
-          }
-          return { id: key, name: String(val) };
-        });
+    MEMO_STATE.db.ref(MEMO_STATE.usersPath).on(
+      "value",
+      (snap) => {
+        const raw = snap.val();
+        if (!raw || typeof raw !== "object") {
+          MEMO_STATE.users = [];
+        } else {
+          MEMO_STATE.users = Object.entries(raw).map(([key, val]) => {
+            if (typeof val === "object" && val !== null) {
+              return { id: key, ...val };
+            }
+            return { id: key, name: String(val) };
+          });
+        }
+        renderMemoUsersList();
+      },
+      (err) => {
+        console.error("[MEMO Admin] ユーザー読込エラー:", err);
+        const container = document.getElementById("memoAdminUsersList");
+        if (container) {
+          container.innerHTML = `<div class="memo-adm-empty">ユーザー情報の読み込みに失敗しました: ${escapeHtml(err.message)}</div>`;
+        }
       }
-      renderMemoUsersList();
-    });
+    );
   }
 
   // =========================================================
@@ -516,7 +648,6 @@
     document.getElementById("memoUpdatePasscodeBtn")?.addEventListener("click", handleUpdatePasscode);
     document.getElementById("memoRoomLockToggle")?.addEventListener("change", handleToggleRoomLock);
 
-    // #project-tabs 内のクリック検知（文字・dataset・属性すべて判定）
     const projectTabs = document.getElementById("project-tabs");
     projectTabs?.addEventListener("click", (e) => {
       const target = e.target.closest("button, [role='tab'], .tab-btn, a");
@@ -541,7 +672,6 @@
       }
     });
 
-    // ヘッダーの選択中プロジェクトバッジの変化も監視して連動
     const badge = document.getElementById("active-project-badge");
     if (badge) {
       const observer = new MutationObserver(() => checkActiveProjectBadge());
