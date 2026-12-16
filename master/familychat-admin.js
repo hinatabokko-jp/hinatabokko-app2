@@ -114,7 +114,7 @@
       const isDenied = !!user.accessDenied;
 
       row.innerHTML = `
-        <div style="min-width: 0; flex: 1;">
+        <div class="fc-user-info">
           <div class="memo-adm-label" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span>${escapeHtml(nickname)}</span>
             <button type="button" class="memo-adm-btn" data-action="rename">名前変更</button>
@@ -122,7 +122,7 @@
           <div class="memo-adm-sub">UID: <code>${escapeHtml(uid)}</code></div>
           <div class="memo-adm-sub">入室時刻: ${escapeHtml(timeStr)}</div>
         </div>
-        <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">
+        <div class="fc-user-actions">
           <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; cursor: pointer;">
             <span>アクセス拒否</span>
             <input type="checkbox" data-action="deny" ${isDenied ? "checked" : ""}>
