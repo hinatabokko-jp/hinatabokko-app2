@@ -67,13 +67,7 @@ logoutBtn.addEventListener("click", async () => {
 });
 
 // 認証状態の監視
-adminAuth.onAuthStateChanged(async (user) => {
-  if (user) {
-    // 許可リストのチェック
-    const isAllowed =
-      ALLOWED_EMAILS.length === 0 || ALLOWED_EMAILS.includes(user.email);
-
-    if (!isAllowed) {
+if (!isAllowed) {
       await adminAuth.signOut();
       showError(`このアカウント（${user.email}）にはアクセス権限がありません。`);
       loginStatus.textContent = "アクセス拒否";
@@ -81,6 +75,14 @@ adminAuth.onAuthStateChanged(async (user) => {
       loginScreen.hidden = false;
       adminScreen.hidden = true;
       return;
+    }
+
+    // ★ここから下が「ログイン許可されたとき」の処理
+    loginScreen.hidden = true;
+    adminScreen.hidden = false;
+
+    if (window.MasterDbViewer) {
+      window.MasterDbViewer.initOnce();
     }
 
     // 認証成功：管理画面へ切り替え
