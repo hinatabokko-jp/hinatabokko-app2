@@ -1,18 +1,13 @@
 // ==========================================
-// 複数プロジェクトの切り替えと Realtime Database 閲覧
+// 複数プロジェクトの切り替えと Firebase 接続準備
 // ==========================================
 (function () {
   const tabContainer = document.getElementById("project-tabs");
   const activeBadge = document.getElementById("active-project-badge");
-  const pathInput = document.getElementById("db-path-input");
-  const loadBtn = document.getElementById("load-db-btn");
-  const statusEl = document.getElementById("db-status");
-  const outputEl = document.getElementById("db-json-output");
 
   if (!tabContainer || !window.TARGET_PROJECTS) return;
 
   let currentProject = null;
-  let currentRef = null;
 
   function getOrInitApp(project) {
     if (project.id === "master-main") {
@@ -25,18 +20,14 @@
     if (existing) {
       return existing;
     }
+    if (!project.config) {
+      return null;
+    }
     return firebase.initializeApp(project.config, project.id);
   }
 
-  function detachCurrentListener() {
-    if (currentRef) {
-      currentRef.off();
-      currentRef = null;
-    }
-  }
-
   async function ensureProjectAuth(project, app) {
-    if (project.id === "master-main") {
+    if (!app || project.id === "master-main") {
       return;
     }
     if (!app.auth) {
@@ -48,41 +39,30 @@
     }
   }
 
-  async function fetchDatabaseData(project, rawPath) {
-    detachCurrentListener();
-
-    const cleanPath = (rawPath || "/").trim() || "/";
-    const normalizedPath = cleanPath.startsWith("/") ? cleanPath : `/${cleanPath}`;
-    pathInput.value = normalizedPath;
-
-    statusEl.textContent = `${project.label} の ${normalizedPath} を読み込み中...`;
-    outputEl.textContent = "";
-
+  async function prepareProjectConnection(project) {
     try {
       const app = getOrInitApp(project);
       await ensureProjectAuth(project, app);
 
-      const db = app.database();
-      currentRef = db.ref(normalizedPath);
-
-      currentRef.on(
-        "value",
-        (snapshot) => {
-          const val = snapshot.val();
-          statusEl.textContent = `取得完了（${project.label} / ${normalizedPath}）`;
-          outputEl.textContent =
-            val === null || val === undefined
-              ? "(データがありません / null)"
-              : JSON.stringify(val, null, 2);
-        },
-        (error) => {
-          console.error("DB Read Error:", error);
-          statusEl.textContent = `読み込みエラー: ${error.message}`;
-        }
+      window.dispatchEvent(
+        new CustomEvent("master:projectSelected", {
+          detail: {
+            project: project,
+            app: app,
+            db: app && app.database ? app.database() : null
+          }
+        })
       );
     } catch (err) {
-      console.error("Init/Ref Error:", err);
-      statusEl.textContent = `接続エラー: ${err.message}`;
+      console.error("Project Connection Error:", err);
+      window.dispatchEvent(
+        new CustomEvent("master:projectConnectionError", {
+          detail: {
+            project: project,
+            error: err
+          }
+        })
+      );
     }
   }
 
@@ -107,7 +87,7 @@
       });
     }
 
-    fetchDatabaseData(project, project.defaultPath || "/");
+    prepareProjectConnection(project);
   }
 
   function renderTabs() {
@@ -130,32 +110,21 @@
     });
   }
 
-  loadBtn.addEventListener("click", () => {
-    if (!currentProject) return;
-    fetchDatabaseData(currentProject, pathInput.value);
-  });
-
-  pathInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && currentProject) {
-      fetchDatabaseData(currentProject, pathInput.value);
-    }
-  });
-
-  // ログイン画面が開いている間は監視を止めておきたい場合は、
-  // ログアウトボタン押下時にリスナーを解除できるように公開
   window.MasterDbViewer = {
     initOnce: function () {
       if (!tabContainer.dataset.initialized) {
         tabContainer.dataset.initialized = "true";
         renderTabs();
       } else if (currentProject) {
-        fetchDatabaseData(currentProject, pathInput.value);
+        prepareProjectConnection(currentProject);
       }
     },
     resetOnLogout: function () {
-      detachCurrentListener();
-      outputEl.textContent = "";
-      statusEl.textContent = "";
+      currentProject = null;
+      window.dispatchEvent(new CustomEvent("master:logoutReset"));
+    },
+    getCurrentProject: function () {
+      return currentProject;
     }
   };
 })();
