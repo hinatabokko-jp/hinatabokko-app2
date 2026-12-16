@@ -7,7 +7,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
-  <!-- Font Awesome Icons (管理モーダル用) -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -52,6 +51,64 @@
       <div class="glass-card">
         <div id="project-tabs" class="project-tabs"></div>
 
+        <!-- 画面内専用コントロール表示スペース -->
+        <div id="inline-project-workspaces" class="inline-workspaces">
+
+          <!-- MEMO 専用管理スペース -->
+          <section id="memoInlinePanel" class="memo-adm-inline-box" hidden>
+            <div class="memo-adm-header">
+              <h3 class="memo-adm-title">
+                <i class="fa-solid fa-sliders memo-adm-icon"></i>管理画面（MEMO）
+              </h3>
+              <button id="memoBtnCloseAdmin" class="memo-adm-close-btn" type="button" title="閉じる">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div id="memoConnectionStatus" class="memo-adm-conn">
+              MEMO データベースに接続中...
+            </div>
+
+            <!-- あいことばの変更 -->
+            <div class="memo-adm-card memo-adm-row-between">
+              <div>
+                <div class="memo-adm-label">あいことばの変更</div>
+                <div class="memo-adm-sub">入室用のあいことばを新しく設定します</div>
+              </div>
+              <div class="memo-adm-pass-group">
+                <input
+                  type="text"
+                  id="memoNewPasscodeInput"
+                  class="memo-adm-input"
+                  placeholder="新しいあいことば"
+                />
+                <button type="button" id="memoUpdatePasscodeBtn" class="memo-adm-btn memo-adm-btn-primary">
+                  変更
+                </button>
+              </div>
+            </div>
+
+            <!-- 新規ロック（ルームロック） -->
+            <div class="memo-adm-card memo-adm-row-between">
+              <div>
+                <div class="memo-adm-label">新規ロック（ルームロック）</div>
+                <div class="memo-adm-sub">未登録ユーザーの新規入室を拒否します</div>
+              </div>
+              <label class="memo-adm-switch">
+                <input type="checkbox" id="memoRoomLockToggle">
+                <span class="memo-adm-slider"></span>
+              </label>
+            </div>
+
+            <!-- ユーザー一覧・アクセス管理 -->
+            <div class="memo-adm-section">
+              <div class="memo-adm-section-title">ユーザー一覧・アクセス管理</div>
+              <div id="memoAdminUsersList" class="memo-adm-list"></div>
+            </div>
+          </section>
+
+        </div>
+
         <div class="path-bar">
           <input id="db-path-input" type="text" value="/" placeholder="例: / または /items">
           <button id="load-db-btn" class="btn-primary" type="button">表示</button>
@@ -64,9 +121,7 @@
     </main>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- MeetingUp 管理者ダッシュボード モーダル                   -->
-  <!-- ========================================================= -->
+  <!-- MeetingUp 管理者ダッシュボード モーダル -->
   <section id="muAdminModal" class="mu-modal-backdrop" hidden>
     <div class="mu-modal-panel">
       <div class="mu-modal-header">
@@ -110,75 +165,12 @@
     </div>
   </section>
 
-  <!-- ========================================================= -->
-  <!-- MEMO 管理画面 モーダル                                    -->
-  <!-- ========================================================= -->
-  <section id="memoAdminModal" class="memo-adm-backdrop" hidden>
-    <div class="memo-adm-panel">
-      <div class="memo-adm-header">
-        <h3 class="memo-adm-title">
-          <i class="fa-solid fa-sliders memo-adm-icon"></i>管理画面（MEMO）
-        </h3>
-        <button id="memoBtnCloseAdmin" class="memo-adm-close-btn" type="button" title="閉じる">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <div id="memoConnectionStatus" class="memo-adm-conn">
-        MEMO データベースに接続中...
-      </div>
-
-      <!-- あいことばの変更 -->
-      <div class="memo-adm-card memo-adm-row-between">
-        <div>
-          <div class="memo-adm-label">あいことばの変更</div>
-          <div class="memo-adm-sub">入室用のあいことばを新しく設定します</div>
-        </div>
-        <div class="memo-adm-pass-group">
-          <input
-            type="text"
-            id="memoNewPasscodeInput"
-            class="memo-adm-input"
-            placeholder="新しいあいことば"
-          />
-          <button type="button" id="memoUpdatePasscodeBtn" class="memo-adm-btn memo-adm-btn-primary">
-            変更
-          </button>
-        </div>
-      </div>
-
-      <!-- 新規ロック（ルームロック） -->
-      <div class="memo-adm-card memo-adm-row-between">
-        <div>
-          <div class="memo-adm-label">新規ロック（ルームロック）</div>
-          <div class="memo-adm-sub">未登録ユーザーの新規入室を拒否します</div>
-        </div>
-        <label class="memo-adm-switch">
-          <input type="checkbox" id="memoRoomLockToggle">
-          <span class="memo-adm-slider"></span>
-        </label>
-      </div>
-
-      <!-- ユーザー一覧・アクセス管理 -->
-      <div class="memo-adm-section">
-        <div class="memo-adm-section-title">ユーザー一覧・アクセス管理</div>
-        <div id="memoAdminUsersList" class="memo-adm-list"></div>
-      </div>
-
-      <div class="memo-adm-footer">
-        <button type="button" id="memoBtnCloseAdminFooter" class="memo-adm-btn memo-adm-btn-secondary">
-          閉じる
-        </button>
-      </div>
-    </div>
-  </section>
-
   <!-- トースト通知 -->
   <div id="muToast" class="mu-toast" hidden>
     <span id="muToastMessage"></span>
   </div>
 
-  <!-- Firebase SDK (Realtime Database 中心の構成) -->
+  <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
@@ -214,7 +206,6 @@
   <script src="projects-config.js"></script>
   <script src="db-viewer.js"></script>
   <script src="meetingup-admin.js"></script>
-  <!-- MEMO 管理画面制御スクリプト -->
   <script src="memo-admin.js"></script>
 </body>
 </html>
