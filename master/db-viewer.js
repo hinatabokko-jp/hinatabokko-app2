@@ -65,25 +65,33 @@
     }
   }
 
-  function selectProject(project) {
+function selectProject(project) {
     currentProject = project;
 
-    // バッジ更新（今どのプロジェクトを見ているか一目でわかるようにする）
-    activeBadge.textContent = project.label;
-    activeBadge.style.borderColor = project.color;
-    activeBadge.style.color = project.color;
+    // バッジ更新（要素が存在する場合のみ更新）
+    if (activeBadge) {
+      activeBadge.textContent = project.label;
+      if (project.color) {
+        activeBadge.style.borderColor = project.color;
+        activeBadge.style.color = project.color;
+      }
+    }
 
     // タブの選択状態を更新
-    const buttons = tabContainer.querySelectorAll("button[data-project-id]");
-    buttons.forEach((btn) => {
-      const isSelected = btn.dataset.projectId === project.id;
-      btn.classList.toggle("is-active", isSelected);
-    });
+    if (tabContainer) {
+      const buttons = tabContainer.querySelectorAll("button[data-project-id]");
+      buttons.forEach((btn) => {
+        const isSelected = btn.dataset.projectId === project.id;
+        btn.classList.toggle("is-active", isSelected);
+      });
+    }
 
     fetchDatabaseData(project, project.defaultPath || "/");
   }
 
   function renderTabs() {
+    if (!tabContainer || !Array.isArray(window.TARGET_PROJECTS)) return;
+
     tabContainer.innerHTML = "";
     window.TARGET_PROJECTS.forEach((project, index) => {
       const btn = document.createElement("button");
