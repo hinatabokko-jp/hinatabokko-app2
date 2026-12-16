@@ -45,29 +45,40 @@ loginBtn.addEventListener("click", async () => {
   loginBtn.disabled = true;
   loginStatus.textContent = "Google認証ウィンドウを開いています...";
 
-  try {
-    await adminAuth.signInWithPopup(googleProvider);
-  } catch (error) {
-    console.error("Login Error:", error);
-    if (error.code === "auth/popup-closed-by-user") {
-      showError("ログイン画面が閉じられました。もう一度お試しください。");
-    } else if (error.code === "auth/unauthorized-domain") {
-      showError("このURLはFirebaseの「承認済みドメイン」に登録されていません。");
-    } else {
-      showError(`ログインに失敗しました (${error.code})`);
+try {
+      await adminAuth.signInWithPopup(googleProvider);
+    } catch (error) {
+      console.error("Login Error:", error);
+      if (error.code === "auth/popup-closed-by-user") {
+        showError("ログイン画面が閉じられました。もう一度お試しください。");
+      } else if (error.code === "auth/unauthorized-domain") {
+        showError("このURLはFirebaseの「承認済みドメイン」に登録されていません。");
+      } else {
+        showError(`ログインに失敗しました (${error.code})`);
+      }
+      loginStatus.textContent = "待機中";
+      loginBtn.disabled = false;
     }
-    loginStatus.textContent = "待機中";
-    loginBtn.disabled = false;
-  }
-});
+  });
+}
 
 // ログアウトボタン押下
-logoutBtn.addEventListener("click", async () => {
-  await adminAuth.signOut();
-});
+if (logoutBtn) {
+  logoutBtn.addEventListener("click", async () => {
+    if (window.MasterDbViewer) {
+      window.MasterDbViewer.resetOnLogout();
+    }
+    await adminAuth.signOut();
+  });
+}
 
 // 認証状態の監視
-if (!isAllowed) {
+adminAuth.onAuthStateChanged(async (user) => {
+  if (user) {
+    const isAllowed =
+      ALLOWED_EMAILS.length === 0 || ALLOWED_EMAILS.includes(user.email);
+
+    if (!isAllowed) {
       await adminAuth.signOut();
       showError(`このアカウント（${user.email}）にはアクセス権限がありません。`);
       loginStatus.textContent = "アクセス拒否";
@@ -77,20 +88,16 @@ if (!isAllowed) {
       return;
     }
 
-    // ★ここから下が「ログイン許可されたとき」の処理
-    loginScreen.hidden = true;
-    adminScreen.hidden = false;
-
-    if (window.MasterDbViewer) {
-      window.MasterDbViewer.initOnce();
-    }
-
     // 認証成功：管理画面へ切り替え
     clearError();
     userEmailSpan.textContent = user.email;
     userUidCode.textContent = user.uid;
     loginScreen.hidden = true;
     adminScreen.hidden = false;
+
+    if (window.MasterDbViewer) {
+      window.MasterDbViewer.initOnce();
+    }
   } else {
     // 未ログイン状態
     loginStatus.textContent = "ログインしてください";
