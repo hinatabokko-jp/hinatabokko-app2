@@ -1,6 +1,6 @@
 /**
  * meetingup-admin.js
- * master.html 上に MeetingUp の「管理者ダッシュボード」モーダルを再現し、
+ * master.html 上に MeetingUp の「管理者ダッシュボード」をインライン表示し、
  * MeetingUpApp の Realtime Database を直接操作するためのスクリプト
  */
 (function () {
@@ -30,51 +30,34 @@
   };
 
   // =========================================================
-  // スタイル定義の自動注入（MeetingUp のダークグラス調 UI）
+  // スタイル定義の自動注入（MeetingUp インライン用 UI）
   // =========================================================
   function injectStyles() {
     if (document.getElementById("mu-admin-styles")) return;
     const style = document.createElement("style");
     style.id = "mu-admin-styles";
     style.textContent = `
-      .mu-modal-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(2, 6, 23, 0.82);
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        z-index: 9999;
-        padding: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Zen Maru Gothic", sans-serif;
-        color: #f8fafc;
-      }
-      .mu-modal-backdrop[hidden] {
-        display: none !important;
-      }
-      .mu-modal-panel {
+      .mu-inline-box {
         background: rgba(30, 41, 59, 0.92);
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
         border: 1px solid rgba(148, 163, 184, 0.25);
         border-radius: 16px;
-        max-width: 480px;
         width: 100%;
-        max-height: 85vh;
-        overflow-y: auto;
         padding: 20px;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.55);
         display: flex;
         flex-direction: column;
         gap: 16px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Zen Maru Gothic", sans-serif;
+        color: #f8fafc;
       }
-      .mu-modal-panel::-webkit-scrollbar,
+      .mu-inline-box[hidden] {
+        display: none !important;
+      }
       .mu-scroll-list::-webkit-scrollbar {
         display: none;
       }
-      .mu-modal-panel,
       .mu-scroll-list {
         -ms-overflow-style: none;
         scrollbar-width: none;
@@ -210,11 +193,11 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        max-height: 192px;
+        max-height: 220px;
         overflow-y: auto;
       }
       .mu-scroll-sm {
-        max-height: 160px;
+        max-height: 170px;
       }
       .mu-row {
         display: flex;
@@ -328,15 +311,17 @@
   // MeetingUpApp 用 Firebase セカンダリアプリの初期化
   // =========================================================
   function resolveMeetingUpConfig() {
-    // projects-config.js に MeetingUp の設定が含まれている場合はそれを利用
-    if (Array.isArray(window.FIREBASE_PROJECTS)) {
-      const found = window.FIREBASE_PROJECTS.find(
-        (p) =>
-          (p.id && p.id.toLowerCase().includes("meetingup")) ||
-          (p.name && p.name.toLowerCase().includes("meetingup")) ||
-          (p.config && p.config.projectId === "meetingupapp-99624")
-      );
-      if (found && found.config) return found.config;
+    const projectLists = [window.TARGET_PROJECTS, window.FIREBASE_PROJECTS];
+    for (const list of projectLists) {
+      if (Array.isArray(list)) {
+        const found = list.find(
+          (p) =>
+            (p.id && p.id.toLowerCase().includes("meetingup")) ||
+            (p.name && p.name.toLowerCase().includes("meetingup")) ||
+            (p.config && p.config.projectId === "meetingupapp-99624")
+        );
+        if (found && found.config) return found.config;
+      }
     }
     return DEFAULT_MEETINGUP_CONFIG;
   }
@@ -581,12 +566,16 @@
   }
 
   // =========================================================
-  // モーダル開閉 & イベントバインド
+  // インラインパネル開閉 & イベントバインド
   // =========================================================
-  async function openMeetingUpAdminModal() {
-    const modal = document.getElementById("muAdminModal");
-    if (!modal) return;
-    modal.hidden = false;
+  function getInlinePanel() {
+    return document.getElementById("muInlinePanel") || document.getElementById("muAdminModal");
+  }
+
+  async function openMeetingUpAdminInline() {
+    const panel = getInlinePanel();
+    if (!panel) return;
+    panel.hidden = false;
 
     const ok = await ensureMeetingUpFirebase();
     if (ok) {
@@ -596,23 +585,15 @@
     }
   }
 
-  function closeMeetingUpAdminModal() {
-    const modal = document.getElementById("muAdminModal");
-    if (modal) modal.hidden = true;
+  function closeMeetingUpAdminInline() {
+    const panel = getInlinePanel();
+    if (panel) panel.hidden = true;
   }
 
-  function bindModalEvents() {
+  function bindInlineEvents() {
     const closeBtn = document.getElementById("muBtnCloseAdmin");
     if (closeBtn) {
-      closeBtn.addEventListener("click", closeMeetingUpAdminModal);
-    }
-
-    // 背景クリックでも閉じる
-    const modal = document.getElementById("muAdminModal");
-    if (modal) {
-      modal.addEventListener("click", (e) => {
-        if (e.target === modal) closeMeetingUpAdminModal();
-      });
+      closeBtn.addEventListener("click", closeMeetingUpAdminInline);
     }
 
     // アクセス制限トグル
@@ -632,7 +613,7 @@
       });
     }
 
-    // #project-tabs 内の「MeetingUp」ボタン押下を検知してモーダルを開く
+    // #project-tabs 内の「MeetingUp」ボタン押下を検知してインラインパネルを表示
     const projectTabs = document.getElementById("project-tabs");
     if (projectTabs) {
       projectTabs.addEventListener("click", (e) => {
@@ -641,10 +622,26 @@
         const label = (btn.textContent || "").trim().toLowerCase();
         const projectId = (btn.dataset.projectId || btn.dataset.id || "").toLowerCase();
         if (label.includes("meetingup") || projectId.includes("meetingup")) {
-          openMeetingUpAdminModal();
+          openMeetingUpAdminInline();
+        } else {
+          closeMeetingUpAdminInline();
         }
       });
     }
+
+    // db-viewer.js のプロジェクト選択イベントと連動
+    window.addEventListener("master:projectSelected", (e) => {
+      const project = e.detail && e.detail.project;
+      if (project && project.id === "meetingup") {
+        openMeetingUpAdminInline();
+      } else {
+        closeMeetingUpAdminInline();
+      }
+    });
+
+    window.addEventListener("master:logoutReset", () => {
+      closeMeetingUpAdminInline();
+    });
   }
 
   function escapeHtml(str) {
@@ -669,11 +666,13 @@
     }, 3000);
   }
 
-  // 外部から直接呼び出せるようグローバル公開
-  window.openMeetingUpAdminModal = openMeetingUpAdminModal;
+  // 外部から直接呼び出せるようグローバル公開（旧関数名も互換維持）
+  window.openMeetingUpAdminInline = openMeetingUpAdminInline;
+  window.closeMeetingUpAdminInline = closeMeetingUpAdminInline;
+  window.openMeetingUpAdminModal = openMeetingUpAdminInline;
 
   document.addEventListener("DOMContentLoaded", () => {
     injectStyles();
-    bindModalEvents();
+    bindInlineEvents();
   });
 })();
