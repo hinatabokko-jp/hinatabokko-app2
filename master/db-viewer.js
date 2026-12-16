@@ -14,7 +14,13 @@
   let currentProject = null;
   let currentRef = null;
 
-  function getOrInitApp(project) {
+function getOrInitApp(project) {
+    if (project.id === "master-main") {
+      const adminExisting = firebase.apps.find((app) => app.name === "adminPortal");
+      if (adminExisting) {
+        return adminExisting;
+      }
+    }
     const existing = firebase.apps.find((app) => app.name === project.id);
     if (existing) {
       return existing;
