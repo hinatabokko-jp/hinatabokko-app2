@@ -14,6 +14,7 @@ window.TARGET_PROJECTS = [
 {
   id: "meetingup",
   label: "MeetingUp (meetingupapp-99624)",
+  color: "#34d399",
   name: "MeetingUp",
   config: {
     apiKey: "AIzaSyD7zMaJys6IGRN1gV0cPEQveVO6Oq7hNlM",
@@ -32,10 +33,14 @@ window.TARGET_PROJECTS = [
     color: "#34d399",
     defaultPath: "/",
     config: {
-      apiKey: "AIzaSyCPkZxnMh79D1OxIxYZbBbLLBi2wlyaa8Y",
-      authDomain: "memo-32979.firebaseapp.com",
-      databaseURL: "https://memo-32979-default-rtdb.firebaseio.com",
-      projectId: "memo-32979"
+  apiKey: "AIzaSyCPkZxnMh79D1OxIxYZbBbLLBi2wlyaa8Y",
+  authDomain: "memo-32979.firebaseapp.com",
+  databaseURL: "https://memo-32979-default-rtdb.firebaseio.com",
+  projectId: "memo-32979",
+  storageBucket: "memo-32979.firebasestorage.app",
+  messagingSenderId: "798457900857",
+  appId: "1:798457900857:web:8b5ac2812aee8c3c8402e8",
+  measurementId: "G-7ZFJFTTHNW"
     }
   },
   {
