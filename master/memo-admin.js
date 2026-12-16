@@ -1,13 +1,11 @@
-```javascript
 /**
  * memo-admin.js
- * master.html 上に MEMO の「管理画面」モーダルを再現し、
- * MEMO の Realtime Database（あいことば・ルームロック・ユーザー管理）を操作するスクリプト
+ * master.html の画面内専用スペース（#memoInlinePanel）に
+ * MEMO の管理画面（あいことば変更・新規ロック・ユーザー管理）を表示するスクリプト
  */
 (function () {
   "use strict";
 
-  // フォールバック用設定（projects-config.js に MEMO プロジェクトがあればそちらを優先）
   const DEFAULT_MEMO_CONFIG = {
     apiKey: "",
     authDomain: "",
@@ -32,45 +30,32 @@
   };
 
   // =========================================================
-  // スタイル注入（MEMO のダークグラス調モーダル）
+  // スタイル注入（画面内カード表示用）
   // =========================================================
   function injectMemoAdminStyles() {
     if (document.getElementById("memo-admin-styles")) return;
     const style = document.createElement("style");
     style.id = "memo-admin-styles";
     style.textContent = `
-      .memo-adm-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.78);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        z-index: 9999;
-        padding: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Zen Maru Gothic", sans-serif;
-        color: #f1f5f9;
+      .inline-workspaces {
+        margin: 14px 0;
       }
-      .memo-adm-backdrop[hidden] {
+      .memo-adm-inline-box {
+        background: rgba(19, 27, 46, 0.85);
+        border: 1px solid rgba(168, 85, 247, 0.35);
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        color: #f1f5f9;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Zen Maru Gothic", sans-serif;
+        padding-bottom: 16px;
+      }
+      .memo-adm-inline-box[hidden] {
         display: none !important;
       }
-      .memo-adm-panel {
-        background: #131b2e;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 20px;
-        width: 100%;
-        max-width: 560px;
-        max-height: 88vh;
-        overflow-y: auto;
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 24px rgba(168, 85, 247, 0.12);
-        display: flex;
-        flex-direction: column;
-      }
       .memo-adm-header {
-        padding: 16px 20px;
-        background: #1a233a;
+        padding: 14px 18px;
+        background: rgba(26, 35, 58, 0.95);
         border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         display: flex;
         justify-content: space-between;
@@ -78,7 +63,7 @@
       }
       .memo-adm-title {
         margin: 0;
-        font-size: 1.08rem;
+        font-size: 1.05rem;
         font-weight: 700;
         background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
         -webkit-background-clip: text;
@@ -91,11 +76,11 @@
         -webkit-text-fill-color: #c084fc;
       }
       .memo-adm-close-btn {
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
         color: #94a3b8;
-        width: 32px;
-        height: 32px;
+        width: 30px;
+        height: 30px;
         border-radius: 50%;
         cursor: pointer;
         display: inline-flex;
@@ -104,14 +89,14 @@
         transition: all 0.2s;
       }
       .memo-adm-close-btn:hover {
-        background: rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.14);
         color: #ffffff;
       }
       .memo-adm-conn {
-        margin: 14px 20px 0;
+        margin: 12px 18px 0;
         padding: 7px 12px;
         border-radius: 8px;
-        font-size: 0.75rem;
+        font-size: 0.76rem;
         background: rgba(11, 15, 25, 0.75);
         border: 1px solid rgba(255, 255, 255, 0.08);
         color: #c4b5fd;
@@ -125,11 +110,11 @@
         border-color: rgba(244, 63, 94, 0.4);
       }
       .memo-adm-card {
-        margin: 14px 20px 0;
+        margin: 12px 18px 0;
         background: rgba(255, 255, 255, 0.03);
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 10px;
-        padding: 14px 16px;
+        padding: 13px 15px;
       }
       .memo-adm-row-between {
         display: flex;
@@ -157,11 +142,11 @@
         padding: 8px 12px;
         background: #292930;
         color: #ffffff;
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.14);
         border-radius: 8px;
         outline: none;
         font-size: 0.88rem;
-        width: 148px;
+        width: 160px;
       }
       .memo-adm-input:focus {
         border-color: #a855f7;
@@ -205,7 +190,7 @@
         transform: translateX(20px);
       }
       .memo-adm-section {
-        padding: 16px 20px 4px;
+        padding: 14px 18px 0;
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -220,7 +205,7 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        max-height: 220px;
+        max-height: 240px;
         overflow-y: auto;
       }
       .memo-adm-user-row {
@@ -265,14 +250,6 @@
         display: inline-flex;
         align-items: center;
       }
-      .memo-adm-btn-secondary {
-        background: rgba(255, 255, 255, 0.06);
-        color: #f1f5f9;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-      }
-      .memo-adm-btn-secondary:hover {
-        background: rgba(255, 255, 255, 0.12);
-      }
       .memo-adm-btn-danger {
         background: rgba(244, 63, 94, 0.18);
         color: #fda4af;
@@ -287,38 +264,39 @@
         text-align: center;
         color: #64748b;
         font-size: 0.85rem;
-        padding: 14px 0;
-      }
-      .memo-adm-footer {
-        padding: 14px 20px;
-        margin-top: 12px;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-        display: flex;
-        justify-content: flex-end;
+        padding: 12px 0;
       }
     `;
     document.head.appendChild(style);
   }
 
   // =========================================================
-  // MEMO プロジェクト設定の解決と Firebase 接続
+  // MEMO プロジェクト設定の解決（配列・オブジェクト両対応）
   // =========================================================
   function resolveMemoProjectConfig() {
-    if (Array.isArray(window.FIREBASE_PROJECTS)) {
-      const found = window.FIREBASE_PROJECTS.find((p) => {
-        const idStr = String(p.id || "").toLowerCase();
-        const nameStr = String(p.name || "").toLowerCase();
-        return idStr === "memo" || idStr.includes("memo") || nameStr === "memo";
-      });
-      if (found && found.config) {
-        return {
-          config: found.config,
-          passcodePath: found.passcodePath || "passcode",
-          lockPath: found.lockPath || "system/roomLock",
-          usersPath: found.usersPath || "users"
-        };
-      }
+    const rawProjects = window.FIREBASE_PROJECTS || window.PROJECTS_CONFIG || window.projects;
+    const list = Array.isArray(rawProjects)
+      ? rawProjects
+      : rawProjects && typeof rawProjects === "object"
+        ? Object.entries(rawProjects).map(([k, v]) => ({ id: k, ...v }))
+        : [];
+
+    const found = list.find((p) => {
+      const idStr = String(p.id || p.key || "").toLowerCase();
+      const nameStr = String(p.name || p.title || p.label || "").toLowerCase();
+      return idStr.includes("memo") || nameStr.includes("memo");
+    });
+
+    if (found) {
+      const cfg = found.config || found.firebaseConfig || found;
+      return {
+        config: cfg,
+        passcodePath: found.passcodePath || "passcode",
+        lockPath: found.lockPath || "system/roomLock",
+        usersPath: found.usersPath || "users"
+      };
     }
+
     return {
       config: DEFAULT_MEMO_CONFIG,
       passcodePath: "passcode",
@@ -328,10 +306,6 @@
   }
 
   function notify(msg) {
-    if (typeof window.showMuToast === "function") {
-      window.showMuToast(msg);
-      return;
-    }
     const toast = document.getElementById("muToast");
     const msgEl = document.getElementById("muToastMessage");
     if (toast && msgEl) {
@@ -359,7 +333,7 @@
     if (!cfg || !cfg.databaseURL) {
       if (statusEl) {
         statusEl.textContent =
-          "MEMO の databaseURL が未設定です（projects-config.js または memo-admin.js の設定を確認してください）";
+          "MEMO の databaseURL が見つかりません（projects-config.js または memo-admin.js の DEFAULT_MEMO_CONFIG を確認してください）";
         statusEl.className = "memo-adm-conn is-error";
       }
       return false;
@@ -399,7 +373,6 @@
     if (MEMO_STATE.listenersAttached || !MEMO_STATE.db) return;
     MEMO_STATE.listenersAttached = true;
 
-    // 現在のあいことば（入力欄のプレースホルダー等に反映）
     MEMO_STATE.db.ref(MEMO_STATE.passcodePath).on("value", (snap) => {
       const currentPass = snap.val();
       const input = document.getElementById("memoNewPasscodeInput");
@@ -408,14 +381,12 @@
       }
     });
 
-    // 新規ロック（ルームロック）状態監視
     MEMO_STATE.db.ref(MEMO_STATE.lockPath).on("value", (snap) => {
       const locked = Boolean(snap.val());
       const toggle = document.getElementById("memoRoomLockToggle");
       if (toggle) toggle.checked = locked;
     });
 
-    // ユーザー一覧監視
     MEMO_STATE.db.ref(MEMO_STATE.usersPath).on("value", (snap) => {
       const raw = snap.val();
       if (!raw || typeof raw !== "object") {
@@ -433,7 +404,7 @@
   }
 
   // =========================================================
-  // 描画と操作（あいことば変更・ルームロック・ユーザー削除）
+  // 描画と操作
   // =========================================================
   function renderMemoUsersList() {
     const container = document.getElementById("memoAdminUsersList");
@@ -511,12 +482,12 @@
   }
 
   // =========================================================
-  // モーダル開閉と「MEMO」ボタン検知
+  // 画面内パネルの開閉制御
   // =========================================================
-  async function openMemoAdminModal() {
-    const modal = document.getElementById("memoAdminModal");
-    if (!modal) return;
-    modal.hidden = false;
+  async function openMemoAdminPanel() {
+    const panel = document.getElementById("memoInlinePanel");
+    if (!panel) return;
+    panel.hidden = false;
 
     const ok = await ensureMemoFirebase();
     if (ok) {
@@ -524,43 +495,59 @@
     }
   }
 
-  function closeMemoAdminModal() {
-    const modal = document.getElementById("memoAdminModal");
-    if (modal) modal.hidden = true;
+  function closeMemoAdminPanel() {
+    const panel = document.getElementById("memoInlinePanel");
+    if (panel) panel.hidden = true;
+  }
+
+  function checkActiveProjectBadge() {
+    const badge = document.getElementById("active-project-badge");
+    if (!badge) return;
+    const label = (badge.textContent || "").trim().toLowerCase();
+    if (label.includes("memo")) {
+      openMemoAdminPanel();
+    } else if (label.length > 0) {
+      closeMemoAdminPanel();
+    }
   }
 
   function bindMemoAdminEvents() {
-    document.getElementById("memoBtnCloseAdmin")?.addEventListener("click", closeMemoAdminModal);
-    document.getElementById("memoBtnCloseAdminFooter")?.addEventListener("click", closeMemoAdminModal);
-
-    const modal = document.getElementById("memoAdminModal");
-    modal?.addEventListener("click", (e) => {
-      if (e.target === modal) closeMemoAdminModal();
-    });
-
+    document.getElementById("memoBtnCloseAdmin")?.addEventListener("click", closeMemoAdminPanel);
     document.getElementById("memoUpdatePasscodeBtn")?.addEventListener("click", handleUpdatePasscode);
     document.getElementById("memoRoomLockToggle")?.addEventListener("change", handleToggleRoomLock);
 
-    // #project-tabs 内の「MEMO」ボタン押下を検知
+    // #project-tabs 内のクリック検知（文字・dataset・属性すべて判定）
     const projectTabs = document.getElementById("project-tabs");
     projectTabs?.addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-      const rawText = (btn.textContent || "").trim();
-      const lowerText = rawText.toLowerCase();
-      const dataId = String(btn.dataset.projectId || btn.dataset.id || "").toLowerCase();
+      const target = e.target.closest("button, [role='tab'], .tab-btn, a");
+      if (!target) return;
+      const combined = [
+        target.textContent,
+        target.id,
+        target.dataset.projectId,
+        target.dataset.project,
+        target.dataset.id,
+        target.getAttribute("aria-label"),
+        target.title
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
 
-      // 「MeetingUp」等と誤爆しないよう、完全一致または "memo" ワードとして一致させる
-      const isMemoButton =
-        rawText === "MEMO" ||
-        lowerText === "memo" ||
-        dataId === "memo" ||
-        /\bmemo\b/.test(lowerText);
-
-      if (isMemoButton) {
-        openMemoAdminModal();
+      if (combined.includes("memo")) {
+        openMemoAdminPanel();
+      } else {
+        closeMemoAdminPanel();
       }
     });
+
+    // ヘッダーの選択中プロジェクトバッジの変化も監視して連動
+    const badge = document.getElementById("active-project-badge");
+    if (badge) {
+      const observer = new MutationObserver(() => checkActiveProjectBadge());
+      observer.observe(badge, { childList: true, characterData: true, subtree: true });
+      checkActiveProjectBadge();
+    }
   }
 
   function escapeHtml(str) {
@@ -572,7 +559,8 @@
       .replace(/'/g, "&#039;");
   }
 
-  window.openMemoAdminModal = openMemoAdminModal;
+  window.openMemoAdminModal = openMemoAdminPanel;
+  window.openMemoAdminPanel = openMemoAdminPanel;
 
   document.addEventListener("DOMContentLoaded", () => {
     injectMemoAdminStyles();
