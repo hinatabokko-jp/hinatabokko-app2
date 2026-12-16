@@ -60,7 +60,6 @@ try {
       loginBtn.disabled = false;
     }
   });
-}
 
 // ログアウトボタン押下
 if (logoutBtn) {
