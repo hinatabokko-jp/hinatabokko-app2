@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>master - Firebase 統合管理コンソール</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ログイン画面 -->
+  <main id="login-screen" class="screen-center">
+    <div class="glass-card login-card">
+      <div class="lock-badge">MASTER CONSOLE</div>
+      <h1>Firebase 統合管理</h1>
+      <p class="subtitle">複数のプロジェクトデータを一括管理します</p>
+
+      <button id="google-login-btn" class="btn-google" type="button">
+        <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20">
+          <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.6 2.8C6.1 7.2 8.8 5 12 5z"/>
+          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+          <path fill="#FBBC05" d="M5.2 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.6-2.8z"/>
+          <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.2 0-5.9-2.2-6.8-5.1l-3.6 2.8C3.5 21.4 7.4 24 12 24z"/>
+        </svg>
+        <span>Googleアカウントでログイン</span>
+      </button>
+
+      <p id="login-status" class="status-text">認証状態を確認中...</p>
+      <p id="login-error" class="error-text" hidden></p>
+    </div>
+  </main>
+
+  <!-- ログイン後の管理画面 -->
+  <div id="admin-screen" class="admin-container" hidden>
+    <header class="glass-header">
+      <div class="header-left">
+        <span class="app-title">master 管理コンソール</span>
+      </div>
+      <div class="header-right">
+        <span id="user-email" class="user-badge"></span>
+        <button id="logout-btn" class="btn-outline" type="button">ログアウト</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <div class="glass-card">
+        <h2>ログイン完了</h2>
+        <p>master プロジェクト（<code>master-a2ed7</code>）の認証基盤に接続されました。</p>
+        <p class="uid-info">あなたのUID: <code id="user-uid"></code></p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Firebase SDK (Realtime Database 中心の構成) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <!-- 難読化された Firebase 設定の復元 -->
+  <script>
+    (function () {
+      const decodeCodes = (arr) => String.fromCharCode(...arr);
+
+      const _k = [65,73,122,97,83,121,65,69,95,98,100,80,100,76,52,77,102,99,102,66,70,106,67,115,106,109,84,104,78,121,101,108,106,49,97,81,103,80,65];
+      const _a = [109,97,115,116,101,114,45,97,50,101,100,55,46,102,105,114,101,98,97,115,101,97,112,112,46,99,111,109];
+      const _d = [104,116,116,112,115,58,47,47,109,97,115,116,101,114,45,97,50,101,100,55,45,100,101,102,97,117,108,116,45,114,116,100,98,46,102,105,114,101,98,97,115,101,105,111,46,99,111,109];
+      const _p = [109,97,115,116,101,114,45,97,50,101,100,55];
+      const _s = [109,97,115,116,101,114,45,97,50,101,100,55,46,102,105,114,101,98,97,115,101,115,116,111,114,97,103,101,46,97,112,112];
+      const _m = [56,49,48,54,53,55,56,55,48,49,53];
+      const _i = [49,58,56,49,48,54,53,55,56,55,48,49,53,58,119,101,98,58,50,97,53,49,55,102,52,57,97,99,48,102,97,100,57,100,50,99,56,50,50,50];
+      const _g = [71,45,68,52,75,48,83,84,55,56,72,88];
+
+      window.MASTER_FIREBASE_CONFIG = {
+        apiKey: decodeCodes(_k),
+        authDomain: decodeCodes(_a),
+        databaseURL: decodeCodes(_d),
+        projectId: decodeCodes(_p),
+        storageBucket: decodeCodes(_s),
+        messagingSenderId: decodeCodes(_m),
+        appId: decodeCodes(_i),
+        measurementId: decodeCodes(_g)
+      };
+    })();
+  </script>
+
+  <script src="auth.js"></script>
+</body>
+</html>
