@@ -14,7 +14,7 @@ const ALLOWED_EMAILS = [
 // 親アプリの初期化（名前を "adminPortal" に固定）
 const adminApp = firebase.initializeApp(adminFirebaseConfig, "adminPortal");
 const adminAuth = adminApp.auth();
-const googleProvider = new firebase.GoogleAuthProvider();
+const googleProvider = new firebase.auth.GoogleAuthProvider();
 
 // アカウント選択画面を毎回出したい場合は以下を有効にする
 // googleProvider.setCustomParameters({ prompt: "select_account" });
