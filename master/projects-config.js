@@ -10,18 +10,21 @@ window.TARGET_PROJECTS = [
     defaultPath: "/",
     config: window.MASTER_FIREBASE_CONFIG
   },
-  {
-    id: "MeetingUp",
-    label: "MeetingUp(meetingupapp-99624)",
-    color: "#34d399",
-    defaultPath: "/",
-    config: {
-      apiKey: "AIzaSyD7zMaJys6IGRN1gV0cPEQveVO6Oq7hNlM",
-      authDomain: "meetingupapp-99624.firebaseapp.com",
-      databaseURL: "https://meetingupapp-99624-default-rtdb.firebaseio.com",
-      projectId: "meetingupapp-99624"
-    }
-  },
+  // projects-config.js 内のプロジェクト配列に追加する例
+{
+  id: "meetingup",
+  name: "MeetingUp",
+  config: {
+    apiKey: "AIzaSyD7zMaJys6IGRN1gV0cPEQveVO6Oq7hNlM",
+    authDomain: "meetingupapp-99624.firebaseapp.com",
+    databaseURL: "https://meetingupapp-99624-default-rtdb.firebaseio.com",
+    projectId: "meetingupapp-99624",
+    storageBucket: "meetingupapp-99624.firebasestorage.app",
+    messagingSenderId: "675238703207",
+    appId: "1:675238703207:web:64a2d64c1e33340e47e4c2",
+    measurementId: "G-7Q2KK5ZDB1"
+  }
+},
   {
     id: "MEMO",
     label: "MEMO(memo-32979)",
