@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Family Chat</title>
-  <!-- Tailwind CSS CDN (管理画面のUIコンポーネント用) -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -262,10 +261,18 @@
       font-size: 0.85rem;
       margin-top: 12px;
       display: none;
+      text-align: center;
+      word-break: break-word;
+    }
+    .conn-hint {
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: #6ee7b7;
+      text-align: center;
     }
     .login-footer {
       width: 100%;
-      margin-top: 32px;
+      margin-top: 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1003,6 +1010,7 @@
 
         <button id="pass-btn">入室する</button>
         <div id="pass-error">あいことばが違います</div>
+        <div id="db-conn-status" class="conn-hint">データベース接続を確認中...</div>
 
         <div class="login-footer">
           <span>安心・安全なコミュニケーション</span>
@@ -1238,7 +1246,6 @@
     </div>
   </div>
 
-  <!-- Firebase SDK (v10) & 匿名認証・セキュア化された設定処理 -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
@@ -1253,7 +1260,7 @@
       authDomain: "ZmFtaWx5LWNoYXQtM2UwZDYuZmlyZWJhc2VhcHAuY29t",
       databaseURL: "aHR0cHM6Ly9mYW1pbHktY2hhdC0zZTBkNi1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=",
       projectId: "ZmFtaWx5LWNoYXQtM2UwZDY=",
-      storageBucket: "ZmFtaWx5LWNoYXQtM2UwZDYuZmlyZWJhc3Rvc3RvcmFnZS5hcHA=",
+      storageBucket: "ZmFtaWx5LWNoYXQtM2UwZDYuZmlyZWJhc3RvcmFnZS5hcHA=",
       messagingSenderId: "OTI5NTM2Mzg3Mjk1",
       appId: "MTo5Mjk1MzYzODcyOTU6d2ViOjg0ZDYyYjAzZWYzNzBmMTlmN2ExNmE=",
       measurementId: "Ry1DVDJIR0xLNzVU"
@@ -1285,6 +1292,7 @@
     const passInput = document.getElementById('pass-input');
     const passBtn = document.getElementById('pass-btn');
     const passError = document.getElementById('pass-error');
+    const dbConnStatus = document.getElementById('db-conn-status');
     const rememberMeCheckbox = document.getElementById('remember-me-checkbox');
 
     const adminLoginTriggerBtn = document.getElementById('adminLoginTriggerBtn');
@@ -1297,6 +1305,22 @@
     const authErrorMessage = document.getElementById('authErrorMessage');
     const exitAdminBtn = document.getElementById('exitAdminBtn');
 
+    function setDbStatus(text, isError = false) {
+      if (!dbConnStatus) return;
+      dbConnStatus.textContent = text;
+      dbConnStatus.style.color = isError ? '#ff5c75' : '#6ee7b7';
+    }
+
+    function showAuthError(msg) {
+      passError.textContent = msg;
+      passError.style.display = 'block';
+    }
+
+    function clearAuthError() {
+      passError.textContent = '';
+      passError.style.display = 'none';
+    }
+
     let deviceUID = localStorage.getItem('family_chat_device_uid');
     if (!deviceUID) {
       deviceUID = 'uid_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
@@ -1307,14 +1331,20 @@
     let registeredUsersList = [];
     let roomSettings = { roomLocked: false };
 
-    let mainAuthReady = false;
     let listenersInitialized = false;
     let autoUnlockAttempted = false;
 
     async function ensureMainAuth() {
       if (auth.currentUser) return auth.currentUser;
-      const cred = await signInAnonymously(auth);
-      return cred.user;
+      try {
+        const cred = await signInAnonymously(auth);
+        setDbStatus(`匿名認証OK（UID: ${cred.user.uid.slice(0, 8)}...）`, false);
+        return cred.user;
+      } catch (err) {
+        console.error("ensureMainAuth failed:", err);
+        setDbStatus(`匿名認証エラー: ${err.code || err.message}`, true);
+        throw err;
+      }
     }
 
     function listenToAdminData() {
@@ -1331,11 +1361,13 @@
         }
       }, (err) => {
         console.error("Users listener error:", err);
+        setDbStatus(`users読込エラー: ${err.code || err.message}`, true);
       });
 
-      onValue(roomConfigRef, (docSnap) => {
-        if (docSnap.exists()) {
-          roomSettings = docSnap.val();
+      onValue(roomConfigRef, (snapshot) => {
+        const val = snapshot.val();
+        if (val && typeof val === 'object') {
+          roomSettings = val;
           const toggleEl = document.getElementById('roomLockToggle');
           if (toggleEl) {
             toggleEl.checked = !!roomSettings.roomLocked;
@@ -1343,6 +1375,7 @@
         }
       }, (err) => {
         console.error("RoomConfig listener error:", err);
+        setDbStatus(`roomConfig読込エラー: ${err.code || err.message}`, true);
       });
     }
 
@@ -1353,11 +1386,17 @@
       lockScreen.style.display = 'flex';
       appContent.style.display = 'none';
       passInput.value = '';
+      clearAuthError();
     });
 
     window.toggleRoomLock = async function(isLocked) {
-      await ensureMainAuth();
-      await set(roomConfigRef, { roomLocked: isLocked });
+      try {
+        await ensureMainAuth();
+        await set(roomConfigRef, { roomLocked: isLocked });
+      } catch (e) {
+        console.error("toggleRoomLock error:", e);
+        alert(`ルームロックの変更に失敗しました: ${e.code || e.message}`);
+      }
     };
 
     const updatePasscodeBtn = document.getElementById('updatePasscodeBtn');
@@ -1380,7 +1419,7 @@
         }, 3000);
       } catch (e) {
         console.error("Passcode update error:", e);
-        alert('あいことばの変更に失敗しました');
+        alert(`あいことばの変更に失敗しました: ${e.code || e.message}`);
       }
     });
 
@@ -1389,7 +1428,7 @@
         await ensureMainAuth();
 
         const configSnap = await get(roomConfigRef);
-        const currentRoomConfig = configSnap.exists() ? configSnap.val() : {};
+        const currentRoomConfig = configSnap.exists() ? (configSnap.val() || {}) : {};
         const isLocked = currentRoomConfig.roomLocked || false;
 
         const usersSnap = await get(usersRef);
@@ -1402,14 +1441,12 @@
         const foundUserByUid = currentRegisteredUsers.find(u => (u.userId === deviceUID || u.id === deviceUID));
 
         if (foundUserByUid && foundUserByUid.accessDenied) {
-          passError.textContent = '今は入室できません。';
-          passError.style.display = 'block';
+          showAuthError('今は入室できません。');
           return false;
         }
 
         if (isLocked && !foundUserByUid) {
-          passError.textContent = '新規入室が制限されています。';
-          passError.style.display = 'block';
+          showAuthError('新規入室が制限されています。');
           return false;
         }
 
@@ -1423,9 +1460,12 @@
           accessDenied: (foundUserByUid ? !!foundUserByUid.accessDenied : false)
         });
 
+        setDbStatus('データベース接続済み', false);
         return true;
       } catch (err) {
         console.error("User registration error:", err);
+        setDbStatus(`DB接続エラー: ${err.code || err.message}`, true);
+        showAuthError(`データベース接続に失敗しました (${err.code || err.message})`);
         return false;
       }
     }
@@ -1450,8 +1490,7 @@
     async function handleAuth() {
       const inputPass = passInput.value;
       if (!inputPass) {
-        passError.textContent = 'あいことばを入力してください';
-        passError.style.display = 'block';
+        showAuthError('あいことばを入力してください');
         return;
       }
 
@@ -1461,7 +1500,7 @@
         const correctPass = snap.exists() ? snap.val() : '1234';
 
         if (inputPass === correctPass) {
-          passError.style.display = 'none';
+          clearAuthError();
           localStorage.setItem(userStorageKey, userSelect.value);
 
           if (rememberMeCheckbox.checked) {
@@ -1471,13 +1510,12 @@
           }
           await unlockApp();
         } else {
-          passError.textContent = 'あいことばが違います';
-          passError.style.display = 'block';
+          showAuthError('あいことばが違います');
         }
       } catch (e) {
         console.error("Auth error:", e);
-        passError.textContent = '認証に失敗しました';
-        passError.style.display = 'block';
+        setDbStatus(`認証/DBエラー: ${e.code || e.message}`, true);
+        showAuthError(`認証またはDB接続に失敗しました (${e.code || e.message})`);
       }
     }
 
@@ -1500,12 +1538,19 @@
       const id = adminIdInput.value.trim();
       const pass = adminPassInput.value.trim();
       if (id === 'master' && pass === '0813') {
-        await ensureMainAuth();
-        closeAdminAuthModal();
-        lockScreen.style.display = 'none';
-        adminScreen.style.display = 'flex';
-        renderAdminUserList();
+        try {
+          await ensureMainAuth();
+          closeAdminAuthModal();
+          lockScreen.style.display = 'none';
+          adminScreen.style.display = 'flex';
+          renderAdminUserList();
+        } catch (e) {
+          console.error("Admin auth DB error:", e);
+          authErrorMessage.textContent = `DB接続エラー: ${e.code || e.message}`;
+          authErrorMessage.classList.remove('hidden');
+        }
       } else {
+        authErrorMessage.textContent = 'IDまたはパスワードが違います';
         authErrorMessage.classList.remove('hidden');
       }
     });
@@ -2327,15 +2372,23 @@
 
       get(passcodeRef).then(snapshot => {
         if (!snapshot.exists()) {
-          set(passcodeRef, "1234");
+          set(passcodeRef, "1234").catch(err => {
+            console.error("Passcode default write error:", err);
+            setDbStatus(`初期パスコード書込エラー: ${err.code || err.message}`, true);
+          });
         }
-      }).catch(err => console.error("Passcode init error:", err));
+      }).catch(err => {
+        console.error("Passcode init error:", err);
+        setDbStatus(`パスコード読込エラー: ${err.code || err.message}`, true);
+      });
 
       onValue(messagesRef, (snapshot) => {
         cachedMessages = snapshot.val() || {};
+        setDbStatus('データベース接続済み', false);
         renderMessages();
       }, (err) => {
         console.error("Messages listener error:", err);
+        setDbStatus(`メッセージ読込エラー: ${err.code || err.message}`, true);
       });
 
       onValue(stampHistoryRef, (snapshot) => {
@@ -2343,6 +2396,7 @@
         if (historyModalOverlay.classList.contains('active')) renderStampHistory();
       }, (err) => {
         console.error("Stamp history listener error:", err);
+        setDbStatus(`スタンプ履歴読込エラー: ${err.code || err.message}`, true);
       });
 
       listenToAdminData();
@@ -2357,7 +2411,7 @@
 
     onAuthStateChanged(auth, (user) => {
       if (user) {
-        mainAuthReady = true;
+        setDbStatus(`匿名認証OK（UID: ${user.uid.slice(0, 8)}...）`, false);
         initMainRealtimeListeners();
         if (!autoUnlockAttempted && (localStorage.getItem('family_chat_unlocked') === 'true' || sessionStorage.getItem('family_chat_unlocked') === 'true')) {
           autoUnlockAttempted = true;
@@ -2368,6 +2422,7 @@
 
     signInAnonymously(auth).catch((err) => {
       console.error("Main anonymous sign-in failed:", err);
+      setDbStatus(`匿名サインイン失敗: ${err.code || err.message}`, true);
     });
   </script>
 </body>
