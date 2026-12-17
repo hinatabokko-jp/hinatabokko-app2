@@ -1711,16 +1711,17 @@
       lockScreen.style.display = 'flex';
     });
 
-    window.toggleUserAccess = async function(userId, isDenied) {
-      const userRef = ref(db, `users/${userId}`);
-      await set(userRef, { accessDenied: isDenied }, { merge: true });
-    };
+window.toggleUserAccess = async function(userId, isDenied) {
+  const userRef = ref(db, `users/${userId}`);
+  await update(userRef, { accessDenied: isDenied });
+};
 
-    window.promptDeleteUser = async function(userId, nickname) {
-      if (confirm(`ユーザー「${nickname}」を削除しますか？`)) {
-        await remove(ref(db, `users/${userId}`));
-      }
-    };
+window.promptChangeNickname = async function(userId, currentName) {
+  const newName = prompt("新しい名前を入力してください:", currentName);
+  if (newName && newName.trim() !== '') {
+    await update(ref(db, `users/${userId}`), { nickname: newName.trim() });
+  }
+};
 
     window.promptChangeNickname = async function(userId, currentName) {
       const newName = prompt("新しい名前を入力してください:", currentName);
