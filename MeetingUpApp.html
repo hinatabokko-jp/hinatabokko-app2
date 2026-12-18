@@ -57,8 +57,16 @@
             <span class="text-xl font-extrabold tracking-tight brand-gradient-text">MEETING UP</span>
         </div>
         <div id="headerUserNav" class="flex items-center space-x-2">
-            <button id="btnSettingsModal" class="p-2 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700" title="設定・ユーザー情報">
-                <span class="text-xl">⚙️</span>
+            <!-- ホーム画面専用: 現在地取得ボタン -->
+            <button id="btnMyLocationModal" class="p-2 text-slate-300 hover:text-emerald-300 transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 w-9 h-9" title="自分の現在地座標">
+                <i class="fa-solid fa-location-dot text-sm"></i>
+            </button>
+            <!-- ホーム画面専用: 共有ボタン -->
+            <button id="btnShareAppModal" class="px-2.5 h-9 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-bold" title="このアプリを共有">
+                共有
+            </button>
+            <button id="btnSettingsModal" class="p-2 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 h-9 w-9" title="設定・ユーザー情報">
+                <span class="text-base">⚙️</span>
             </button>
             <button id="btnUserMenu" class="hidden bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 px-3 py-1.5 rounded-lg text-sm font-bold transition items-center space-x-1 cursor-pointer">
                 <span>ルーム選択に戻る</span>
@@ -171,6 +179,57 @@
                 <!-- Room Tiles Grid (No rounded corners, no gap) -->
                 <div id="roomTileGrid" class="grid grid-cols-2 gap-0 max-h-64 overflow-y-auto no-scrollbar border border-slate-800">
                     <div class="col-span-2 text-center text-slate-500 text-sm py-6">ルームを読み込み中...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- My Current Location Modal (Home) -->
+        <section id="myLocationModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-base"><i class="fa-solid fa-location-dot text-emerald-400 mr-2"></i>自分の現在座標</h3>
+                    <button id="btnCloseMyLocation" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div id="myLocationStatus" class="text-xs text-slate-400">取得時刻: --</div>
+                        <button type="button" id="btnRefreshMyLocation" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded border border-slate-700 transition">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>再取得
+                        </button>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">緯度, 経度（Googleマップ検索用）</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="myCoordsDisplay" readonly placeholder="位置情報を取得中..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-emerald-300 focus:outline-none">
+                            <button type="button" id="btnCopyMyCoords" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-sm font-bold transition shrink-0">コピー</button>
+                        </div>
+                    </div>
+                    <button type="button" id="btnOpenGoogleMapMyLoc" class="w-full brand-gradient-bg hover:opacity-95 text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-map-location-dot"></i>
+                        <span>GoogleMapで表示</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Share App Modal (Home) -->
+        <section id="shareAppModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-base"><i class="fa-solid fa-share-nodes text-purple-400 mr-2"></i>アプリを共有</h3>
+                    <button id="btnCloseShareApp" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-4 flex flex-col items-center">
+                    <div class="bg-white p-3 rounded-2xl shadow-lg">
+                        <img id="shareQrImage" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https%3A%2F%2Fhinatabokko-jp.github.io%2Fhinatabokko-app2%2FMeetingUpApp.html" alt="共有用QRコード" class="w-44 h-44 block">
+                    </div>
+                    <p id="shareAppUrlText" class="text-xs text-slate-400 font-mono break-all text-center px-2 select-all">
+                        https://hinatabokko-jp.github.io/hinatabokko-app2/MeetingUpApp.html
+                    </p>
+                    <button type="button" id="btnCopyAppUrl" class="w-full brand-gradient-bg hover:opacity-95 text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-copy"></i>
+                        <span>URLをコピーする</span>
+                    </button>
                 </div>
             </div>
         </section>
@@ -507,6 +566,8 @@
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getDatabase, ref, set, onValue, push, remove, update, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
+        const APP_SHARE_URL = "https://hinatabokko-jp.github.io/hinatabokko-app2/MeetingUpApp.html";
+
         const firebaseConfig = {
             apiKey: "AIzaSyD7zMaJys6IGRN1gV0cPEQveVO6Oq7hNlM",
             authDomain: "meetingupapp-99624.firebaseapp.com",
@@ -660,6 +721,18 @@
             document.getElementById("btnSettingsModal").addEventListener("click", openSettingsModal);
             document.getElementById("btnCloseSettings").addEventListener("click", () => hideModal("settingsModal"));
 
+            // Home: My Location Modal
+            document.getElementById("btnMyLocationModal").addEventListener("click", openMyLocationModal);
+            document.getElementById("btnCloseMyLocation").addEventListener("click", () => hideModal("myLocationModal"));
+            document.getElementById("btnRefreshMyLocation").addEventListener("click", fetchMyLocationForModal);
+            document.getElementById("btnCopyMyCoords").addEventListener("click", copyMyCoordsToClipboard);
+            document.getElementById("btnOpenGoogleMapMyLoc").addEventListener("click", openGoogleMapWithMyCoords);
+
+            // Home: Share App Modal
+            document.getElementById("btnShareAppModal").addEventListener("click", () => showModal("shareAppModal"));
+            document.getElementById("btnCloseShareApp").addEventListener("click", () => hideModal("shareAppModal"));
+            document.getElementById("btnCopyAppUrl").addEventListener("click", copyAppUrlToClipboard);
+
             // Room creation UI
             document.getElementById("btnToggleCreateRoom").addEventListener("click", () => {
                 document.getElementById("createRoomPanel").classList.toggle("hidden");
@@ -754,6 +827,84 @@
 
             document.getElementById("btnCloseAdmin").addEventListener("click", () => hideModal("adminModal"));
             document.getElementById("toggleAccessRestriction").addEventListener("change", handleToggleAccessRestriction);
+        }
+
+        function setHomeHeaderButtonsVisible(visible) {
+            const locBtn = document.getElementById("btnMyLocationModal");
+            const shareBtn = document.getElementById("btnShareAppModal");
+            if (locBtn) locBtn.classList.toggle("hidden", !visible);
+            if (shareBtn) shareBtn.classList.toggle("hidden", !visible);
+        }
+
+        // Home: My Location Modal Functions
+        function openMyLocationModal() {
+            showModal("myLocationModal");
+            fetchMyLocationForModal();
+        }
+
+        function fetchMyLocationForModal() {
+            const statusEl = document.getElementById("myLocationStatus");
+            const coordsInput = document.getElementById("myCoordsDisplay");
+
+            if (!navigator.geolocation) {
+                statusEl.innerText = "位置情報非対応";
+                coordsInput.value = "";
+                showToast("お使いの端末は位置情報機能に対応していません");
+                return;
+            }
+
+            statusEl.innerText = "現在地を取得中...";
+            coordsInput.value = "";
+            coordsInput.placeholder = "位置情報を取得中...";
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    STATE.myLocation = { lat, lng };
+                    coordsInput.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                    statusEl.innerText = `取得時刻: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+                },
+                (err) => {
+                    statusEl.innerText = "取得に失敗しました";
+                    coordsInput.placeholder = "位置情報未取得";
+                    showToast("現在地を取得できませんでした: " + err.message);
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        function copyMyCoordsToClipboard() {
+            const coordsInput = document.getElementById("myCoordsDisplay");
+            if (!coordsInput.value.trim()) {
+                showToast("コピーできる座標がありません");
+                return;
+            }
+            navigator.clipboard.writeText(coordsInput.value.trim()).then(() => {
+                showToast("自分の現在座標をコピーしました");
+            }).catch(() => {
+                showToast("コピーに失敗しました");
+            });
+        }
+
+        function openGoogleMapWithMyCoords() {
+            const coordsInput = document.getElementById("myCoordsDisplay");
+            const rawCoords = coordsInput.value.trim();
+            if (!rawCoords) {
+                showToast("表示できる座標がありません");
+                return;
+            }
+            const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rawCoords)}`;
+            window.open(url, "_blank", "noopener,noreferrer");
+        }
+
+        // Home: Share App Modal Functions
+        function copyAppUrlToClipboard() {
+            navigator.clipboard.writeText(APP_SHARE_URL).then(() => {
+                showToast("アプリのURLをコピーしました");
+            }).catch(() => {
+                showToast("コピーに失敗しました");
+            });
         }
 
         function applyPastedCoords(rawText, latInputId, lngInputId) {
@@ -1006,6 +1157,7 @@
             document.getElementById("btnUserMenu").classList.remove("flex");
             document.getElementById("activeRoomSection").classList.add("hidden");
             document.getElementById("authSection").classList.remove("hidden");
+            setHomeHeaderButtonsVisible(true);
 
             showToast("ルームを削除しました");
         }
@@ -1252,6 +1404,7 @@
             backBtn.classList.add("flex");
             document.getElementById("authSection").classList.add("hidden");
             document.getElementById("activeRoomSection").classList.remove("hidden");
+            setHomeHeaderButtonsVisible(false);
 
             if (STATE.watchPositionId === null) {
                 toggleGpsSharing();
@@ -1842,6 +1995,7 @@
             backBtn.classList.remove("flex");
             document.getElementById("activeRoomSection").classList.add("hidden");
             document.getElementById("authSection").classList.remove("hidden");
+            setHomeHeaderButtonsVisible(true);
 
             showToast("退室してルーム選択画面に戻りました");
         }
@@ -1860,6 +2014,7 @@
             backBtn.classList.remove("flex");
             document.getElementById("activeRoomSection").classList.add("hidden");
             document.getElementById("authSection").classList.remove("hidden");
+            setHomeHeaderButtonsVisible(true);
             showToast(customMessage);
         }
 
