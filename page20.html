@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AirBridge - 簡単WebRTC P2Pファイル転送</title>
-    
+    <title>AirBridge - P2P転送 & 6桁番号お預かり</title>
+
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- PeerJS CDN -->
@@ -15,6 +15,11 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Inter Font -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+    <!-- Firebase Compat SDK (Single-file HTML向け) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 
     <script>
         tailwind.config = {
@@ -94,7 +99,7 @@
                 </div>
                 <div>
                     <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-teal-300 bg-clip-text text-transparent">AirBridge</h1>
-                    <p class="text-[11px] text-slate-400 font-medium">P2P Direct File Transfer</p>
+                    <p class="text-[11px] text-slate-400 font-medium">P2P Direct & 6-Digit 24h Drop</p>
                 </div>
             </div>
 
@@ -152,7 +157,7 @@
                 </h2>
                 <div class="space-y-3">
                     <div class="relative">
-                        <input type="text" id="targetPeerId" placeholder="相手のIDを入力 (例: drop-12345)" 
+                        <input type="text" id="targetPeerId" placeholder="相手のIDを入力 (例: drop-12345)"
                             class="w-full bg-slate-950/80 border border-slate-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-xl px-4 py-2.5 text-sm outline-none transition placeholder-slate-600 font-mono text-teal-300">
                     </div>
                     <button id="connectBtn" class="w-full bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl transition shadow-lg shadow-teal-600/20 text-sm flex items-center justify-center gap-2">
@@ -164,18 +169,18 @@
             <!-- Troubleshooting Info Guide -->
             <div class="glass-card rounded-2xl p-4 text-xs text-slate-400 space-y-2">
                 <p class="font-semibold text-slate-300 flex items-center gap-1.5">
-                    <i class="fa-solid fa-circle-question text-teal-400"></i> 接続できない場合の確認事項
+                    <i class="fa-solid fa-circle-question text-teal-400"></i> 接続・お預かりのポイント
                 </p>
                 <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-400 leading-relaxed">
-                    <li>両端末が同じWi-Fiに接続されているか確認してください。</li>
-                    <li>iPhoneは標準カメラでQRを読み取り、Safariで開きます。</li>
-                    <li>学校・企業のWi-Fiは通信が制限されている場合があります。その場合はスマホのテザリングをお試しください。</li>
+                    <li>大きめのファイルや時間差の受け渡しには「6桁番号でお預かり」が便利です。</li>
+                    <li>6桁番号で預けたファイルは <strong>24時間後に自動消滅</strong> します。</li>
+                    <li>P2P転送は両端末が同時にオンラインで開いている必要があります。</li>
                 </ul>
             </div>
 
         </section>
 
-        <!-- Right Panel: File Transfer & Feed (7 columns) -->
+        <!-- Right Panel: File Transfer, 6-Digit Code & Feed (7 columns) -->
         <section class="md:col-span-7 space-y-5">
 
             <!-- Active Connection Banner -->
@@ -194,13 +199,85 @@
                 </div>
             </div>
 
-            <!-- Drag & Drop Send File Zone -->
+            <!-- 6-Digit Code Drop & Pickup Card (24h Auto-Expire) -->
+            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <h2 class="text-xs font-bold text-teal-400 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-hashtag"></i> 6桁番号でお預かり・受け取り
+                    </h2>
+                    <span class="text-[10px] bg-teal-500/10 text-teal-300 border border-teal-500/30 px-2.5 py-0.5 rounded-full font-medium">
+                        <i class="fa-regular fa-clock mr-1"></i>24時間で自動消滅
+                    </span>
+                </div>
+
+                <!-- Step 1: Upload & Issue 6-Digit Code -->
+                <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 space-y-3">
+                    <p class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                        <span class="w-4 h-4 rounded-full bg-teal-500/20 text-teal-300 text-[10px] flex items-center justify-center font-bold">1</span>
+                        ファイルを預けて6桁番号を発行
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="file" id="cloudFileInput" class="block w-full text-xs text-slate-400
+                            file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0
+                            file:text-xs file:font-semibold file:bg-slate-800 file:text-teal-300
+                            hover:file:bg-slate-700 cursor-pointer">
+                        <button id="uploadCodeBtn" type="button"
+                            class="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 active:scale-95 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-md">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> 預けて発行
+                        </button>
+                    </div>
+
+                    <!-- Cloud Upload Progress -->
+                    <div id="cloudUploadProgressWrap" class="hidden space-y-1.5 pt-1">
+                        <div class="flex justify-between text-[11px] font-mono text-slate-400">
+                            <span id="cloudUploadStatusText">アップロード中...</span>
+                            <span id="cloudUploadPercent">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                            <div id="cloudUploadBar" class="bg-gradient-to-r from-teal-500 to-blue-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Issued Code Result Box -->
+                    <div id="issuedCodeBox" class="hidden bg-slate-900/95 border border-teal-500/40 rounded-xl p-3.5 flex items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">発行された6桁番号（24時間有効）</span>
+                            <span id="issuedCodeText" class="font-mono text-2xl font-bold tracking-[0.25em] text-teal-300">000000</span>
+                            <span id="issuedExpireText" class="text-[10px] text-slate-500 block mt-0.5">期限: --:--</span>
+                        </div>
+                        <button id="copyCodeBtn" type="button"
+                            class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-teal-600 text-slate-200 hover:text-white rounded-lg transition border border-slate-700 flex items-center gap-1.5 shrink-0">
+                            <i class="fa-regular fa-copy"></i> コピー
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Enter 6-Digit Code to Pickup -->
+                <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 space-y-3">
+                    <p class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                        <span class="w-4 h-4 rounded-full bg-blue-500/20 text-blue-300 text-[10px] flex items-center justify-center font-bold">2</span>
+                        6桁番号を入力してファイルを取得
+                    </p>
+                    <div class="flex gap-2">
+                        <input type="text" id="pickupCodeInput" inputmode="numeric" maxlength="6" pattern="[0-9]*"
+                            placeholder="6桁の番号 (例: 482910)"
+                            class="flex-1 bg-slate-900 border border-slate-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-xl px-4 py-2 text-sm font-mono tracking-[0.2em] text-teal-300 outline-none placeholder-slate-600">
+                        <button id="pickupCodeBtn" type="button"
+                            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-white text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5 shrink-0">
+                            <i class="fa-solid fa-magnifying-glass"></i> 確認・取得
+                        </button>
+                    </div>
+                    <div id="pickupResultArea" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- Drag & Drop Send File Zone (Direct P2P) -->
             <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
                 <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3.5 flex items-center gap-2">
-                    <i class="fa-solid fa-paper-plane text-teal-400"></i> ファイルを送信
+                    <i class="fa-solid fa-paper-plane text-teal-400"></i> ファイルを直接送信（P2P）
                 </h2>
 
-                <div id="dropZone" class="border-2 border-dashed border-slate-700/80 hover:border-teal-500/80 bg-slate-950/40 hover:bg-slate-950/80 rounded-xl p-8 text-center transition cursor-pointer group flex flex-col items-center justify-center min-h-[190px]">
+                <div id="dropZone" class="border-2 border-dashed border-slate-700/80 hover:border-teal-500/80 bg-slate-950/40 hover:bg-slate-950/80 rounded-xl p-7 text-center transition cursor-pointer group flex flex-col items-center justify-center min-h-[165px]">
                     <input type="file" id="fileInput" class="hidden" multiple>
                     <div class="w-14 h-14 rounded-full bg-slate-800/80 group-hover:bg-teal-500/10 group-hover:scale-110 flex items-center justify-center text-slate-400 group-hover:text-teal-400 transition duration-300 mb-3 shadow-inner">
                         <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
@@ -231,7 +308,7 @@
             <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
                 <div class="flex items-center justify-between mb-3.5">
                     <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
-                        <i class="fa-solid fa-inbox text-blue-400"></i> 受信したファイル
+                        <i class="fa-solid fa-inbox text-blue-400"></i> 受信・取得したファイル
                     </h2>
                     <span id="receivedCountBadge" class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full">0 件</span>
                 </div>
@@ -239,7 +316,7 @@
                 <div id="receivedFilesList" class="space-y-3 max-h-[320px] overflow-y-auto pr-1">
                     <div id="emptyReceivedState" class="text-center py-10 text-slate-600 text-xs flex flex-col items-center gap-2">
                         <i class="fa-regular fa-folder-open text-2xl text-slate-700"></i>
-                        <span>まだ受信したファイルはありません</span>
+                        <span>まだ受信・取得したファイルはありません</span>
                     </div>
                 </div>
             </div>
@@ -252,20 +329,58 @@
 
     <!-- Application Script Logic -->
     <script>
-        // Application State
+        // ==========================================
+        // 1. Firebase 設定（ご自身のプロジェクト設定に書き換えてください）
+        // ==========================================
+        const FIREBASE_CONFIG = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        const EXPIRATION_MS = 24 * 60 * 60 * 1000; // 24時間
+        const FIRESTORE_COLLECTION = "airbridge_codes";
+        const STORAGE_FOLDER = "airbridge_drops";
+
+        let db = null;
+        let storage = null;
+        let firebaseReady = false;
+
+        function initFirebase() {
+            const hasPlaceholder = !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("YOUR_");
+            if (hasPlaceholder) {
+                console.warn("Firebase config is using placeholders. 6-digit code cloud drop is disabled until configured.");
+                return;
+            }
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(FIREBASE_CONFIG);
+                }
+                db = firebase.firestore();
+                storage = firebase.storage();
+                firebaseReady = true;
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                showToast("Firebaseの初期化に失敗しました。", "error");
+            }
+        }
+
+        // ==========================================
+        // 2. WebRTC P2P State & DOM References
+        // ==========================================
         let peer = null;
         let activeConn = null;
         let myId = null;
 
-        // Receiver Chunks Buffer
         let incomingFileInfo = null;
         let incomingChunks = [];
         let receivedBytes = 0;
 
-        // WebRTC Data Chunking (16KB)
         const CHUNK_SIZE = 16 * 1024;
 
-        // DOM References
         const statusBadge = document.getElementById('statusBadge');
         const statusDot = document.getElementById('statusDot');
         const statusText = document.getElementById('statusText');
@@ -291,17 +406,36 @@
         const emptyReceivedState = document.getElementById('emptyReceivedState');
         const receivedCountBadge = document.getElementById('receivedCountBadge');
 
+        // 6-Digit Code DOM References
+        const cloudFileInput = document.getElementById('cloudFileInput');
+        const uploadCodeBtn = document.getElementById('uploadCodeBtn');
+        const cloudUploadProgressWrap = document.getElementById('cloudUploadProgressWrap');
+        const cloudUploadStatusText = document.getElementById('cloudUploadStatusText');
+        const cloudUploadPercent = document.getElementById('cloudUploadPercent');
+        const cloudUploadBar = document.getElementById('cloudUploadBar');
+        const issuedCodeBox = document.getElementById('issuedCodeBox');
+        const issuedCodeText = document.getElementById('issuedCodeText');
+        const issuedExpireText = document.getElementById('issuedExpireText');
+        const copyCodeBtn = document.getElementById('copyCodeBtn');
+        const pickupCodeInput = document.getElementById('pickupCodeInput');
+        const pickupCodeBtn = document.getElementById('pickupCodeBtn');
+        const pickupResultArea = document.getElementById('pickupResultArea');
+
         let totalReceivedFilesCount = 0;
 
         window.addEventListener('load', () => {
+            initFirebase();
             initPeer();
             setupEventListeners();
+            if (firebaseReady) {
+                cleanupExpiredCodes().catch(console.error);
+            }
         });
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
-            
+
             const bgClass = type === 'error' ? 'bg-rose-950/90 border-rose-800 text-rose-200' :
                             type === 'success' ? 'bg-emerald-950/90 border-emerald-800 text-emerald-200' :
                             'bg-slate-800/90 border-slate-700 text-slate-200';
@@ -322,13 +456,226 @@
             }, 4000);
         }
 
-        // Initialize PeerJS with explicit public STUN configuration for NAT traversal
+        // ==========================================
+        // 3. 6桁番号お預かり・受け取り & 24時間自動消滅
+        // ==========================================
+        function generateSixDigitCode() {
+            return String(Math.floor(100000 + Math.random() * 900000));
+        }
+
+        function isExpired(docData) {
+            if (!docData || !docData.expiresAt) return true;
+            const expMs = typeof docData.expiresAt === 'number'
+                ? docData.expiresAt
+                : (docData.expiresAt.toMillis ? docData.expiresAt.toMillis() : Number(docData.expiresAt));
+            return Date.now() >= expMs;
+        }
+
+        async function deleteExpiredEntry(code, docData) {
+            try {
+                if (docData && docData.storagePath && storage) {
+                    await storage.ref(docData.storagePath).delete().catch(() => {});
+                }
+                if (db) {
+                    await db.collection(FIRESTORE_COLLECTION).doc(code).delete().catch(() => {});
+                }
+            } catch (err) {
+                console.warn("Expired cleanup error for code:", code, err);
+            }
+        }
+
+        // 開いたときに期限切れ（24時間経過）データを掃除
+        async function cleanupExpiredCodes() {
+            if (!firebaseReady || !db) return;
+            const now = Date.now();
+            const snapshot = await db.collection(FIRESTORE_COLLECTION)
+                .where("expiresAt", "<=", now)
+                .limit(20)
+                .get();
+
+            for (const doc of snapshot.docs) {
+                await deleteExpiredEntry(doc.id, doc.data());
+            }
+        }
+
+        // 重複しない6桁番号を確保
+        async function reserveUniqueSixDigitCode() {
+            for (let attempt = 0; attempt < 10; attempt++) {
+                const code = generateSixDigitCode();
+                const docRef = db.collection(FIRESTORE_COLLECTION).doc(code);
+                const snap = await docRef.get();
+
+                if (!snap.exists) {
+                    return code;
+                }
+
+                const existing = snap.data();
+                if (isExpired(existing)) {
+                    await deleteExpiredEntry(code, existing);
+                    return code;
+                }
+            }
+            throw new Error("6桁番号の空きが見つかりませんでした。時間をおいて再試行してください。");
+        }
+
+        async function handleUploadWithSixDigitCode() {
+            if (!firebaseReady || !db || !storage) {
+                showToast("Firebase設定（FIREBASE_CONFIG）を設定すると6桁番号機能が使えます。", "error");
+                return;
+            }
+
+            const file = cloudFileInput.files[0];
+            if (!file) {
+                showToast("預けるファイルを選択してください。", "error");
+                return;
+            }
+
+            uploadCodeBtn.disabled = true;
+            cloudUploadProgressWrap.classList.remove('hidden');
+            cloudUploadStatusText.textContent = "6桁番号を発行中...";
+            cloudUploadPercent.textContent = "0%";
+            cloudUploadBar.style.width = "0%";
+
+            try {
+                const code = await reserveUniqueSixDigitCode();
+                const now = Date.now();
+                const expiresAt = now + EXPIRATION_MS;
+                const safeFileName = `${now}_${file.name.replace(/[^\w.\-ぁ-んァ-ヶ一-龠]/g, '_')}`;
+                const storagePath = `${STORAGE_FOLDER}/${code}/${safeFileName}`;
+
+                const uploadTask = storage.ref(storagePath).put(file, {
+                    contentType: file.type || 'application/octet-stream'
+                });
+
+                cloudUploadStatusText.textContent = `アップロード中 (${file.name})...`;
+
+                await new Promise((resolve, reject) => {
+                    uploadTask.on(
+                        'state_changed',
+                        (snapshot) => {
+                            const pct = snapshot.totalBytes > 0
+                                ? (snapshot.bytesTransferred / snapshot.totalBytes) * 100
+                                : 0;
+                            cloudUploadBar.style.width = `${pct.toFixed(1)}%`;
+                            cloudUploadPercent.textContent = `${pct.toFixed(0)}%`;
+                        },
+                        (error) => reject(error),
+                        () => resolve()
+                    );
+                });
+
+                const downloadUrl = await uploadTask.snapshot.ref.getDownloadURL();
+
+                await db.collection(FIRESTORE_COLLECTION).doc(code).set({
+                    code,
+                    fileName: file.name,
+                    fileSize: file.size,
+                    fileType: file.type || 'application/octet-stream',
+                    storagePath,
+                    downloadUrl,
+                    createdAt: now,
+                    expiresAt
+                });
+
+                const expDate = new Date(expiresAt);
+                const expFormatted = `${expDate.getMonth() + 1}/${expDate.getDate()} ${String(expDate.getHours()).padStart(2, '0')}:${String(expDate.getMinutes()).padStart(2, '0')}`;
+
+                issuedCodeText.textContent = code;
+                issuedExpireText.textContent = `自動消滅予定: ${expFormatted}（24時間後）`;
+                issuedCodeBox.classList.remove('hidden');
+                cloudUploadStatusText.textContent = "お預かり完了！";
+
+                showToast(`6桁番号「${code}」を発行しました（24時間有効）`, "success");
+                cloudFileInput.value = "";
+            } catch (err) {
+                console.error("Cloud upload error:", err);
+                showToast("お預かりに失敗しました: " + (err.message || err), "error");
+                cloudUploadStatusText.textContent = "エラーが発生しました";
+            } finally {
+                uploadCodeBtn.disabled = false;
+                setTimeout(() => {
+                    cloudUploadProgressWrap.classList.add('hidden');
+                }, 2500);
+            }
+        }
+
+        async function handlePickupBySixDigitCode() {
+            if (!firebaseReady || !db) {
+                showToast("Firebase設定（FIREBASE_CONFIG）を設定すると6桁番号機能が使えます。", "error");
+                return;
+            }
+
+            const code = pickupCodeInput.value.trim();
+            if (!/^\d{6}$/.test(code)) {
+                showToast("半角数字6桁の番号を入力してください。", "error");
+                return;
+            }
+
+            pickupCodeBtn.disabled = true;
+            pickupResultArea.innerHTML = `<p class="text-xs text-slate-400">番号「${escapeHtml(code)}」を確認中...</p>`;
+
+            try {
+                const docRef = db.collection(FIRESTORE_COLLECTION).doc(code);
+                const snap = await docRef.get();
+
+                if (!snap.exists) {
+                    pickupResultArea.innerHTML = `<p class="text-xs text-rose-300">該当するファイルが見つかりません（番号違い、または24時間経過で消滅済み）。</p>`;
+                    return;
+                }
+
+                const data = snap.data();
+                if (isExpired(data)) {
+                    await deleteExpiredEntry(code, data);
+                    pickupResultArea.innerHTML = `<p class="text-xs text-amber-300">この6桁番号は有効期限（24時間）を過ぎたため自動消滅しました。</p>`;
+                    return;
+                }
+
+                const remainingHours = Math.max(0, Math.ceil((data.expiresAt - Date.now()) / (1000 * 60 * 60)));
+
+                pickupResultArea.innerHTML = `
+                    <div class="flex items-center justify-between gap-3 p-3 bg-slate-900 border border-teal-500/30 rounded-xl">
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold text-slate-200 truncate">${escapeHtml(data.fileName)}</p>
+                            <p class="text-[10px] text-slate-400 font-mono mt-0.5">
+                                ${formatBytes(data.fileSize)} ・ 残り約${remainingHours}時間で自動消滅
+                            </p>
+                        </div>
+                        <button id="downloadCloudFileBtn" type="button"
+                            class="shrink-0 px-3.5 py-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow">
+                            <i class="fa-solid fa-download"></i> 受信リストに追加
+                        </button>
+                    </div>
+                `;
+
+                document.getElementById('downloadCloudFileBtn').addEventListener('click', async () => {
+                    try {
+                        showToast("ファイルを読み込み中...", "info");
+                        const response = await fetch(data.downloadUrl);
+                        if (!response.ok) throw new Error("ダウンロード取得に失敗しました");
+                        const blob = await response.blob();
+                        addReceivedFile(data.fileName, blob, data.fileSize, `6桁:${code}`);
+                        showToast(`ファイルを取得しました: ${data.fileName}`, "success");
+                    } catch (dlErr) {
+                        console.error("Download error:", dlErr);
+                        showToast("取得に失敗しました: " + dlErr.message, "error");
+                    }
+                });
+            } catch (err) {
+                console.error("Pickup error:", err);
+                pickupResultArea.innerHTML = `<p class="text-xs text-rose-300">確認中にエラーが発生しました。</p>`;
+            } finally {
+                pickupCodeBtn.disabled = false;
+            }
+        }
+
+        // ==========================================
+        // 4. WebRTC P2P Logic (既存機能)
+        // ==========================================
         function initPeer() {
             updateStatus('connecting', 'サーバーに接続中...');
-            
+
             const shortId = 'drop-' + Math.random().toString(36).substring(2, 8);
-            
-            // Explicit IceServers config using Google Public STUN
+
             peer = new Peer(shortId, {
                 config: {
                     iceServers: [
@@ -392,10 +739,9 @@
 
         function generateQRCode(peerId) {
             qrcodeEl.innerHTML = "";
-            // Clean URL base for GitHub Pages hosting
             const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
             const connectUrl = `${cleanUrl}?peer=${peerId}`;
-            
+
             new QRCode(qrcodeEl, {
                 text: connectUrl,
                 width: 140,
@@ -466,12 +812,12 @@
                 incomingFileInfo = data;
                 incomingChunks = [];
                 receivedBytes = 0;
-                
+
                 transferProgressContainer.classList.remove('hidden');
                 transferFileName.textContent = data.name;
                 transferStatusText.textContent = '受信中...';
                 updateProgress(0);
-            } 
+            }
             else if (data.type === 'file-chunk') {
                 incomingChunks.push(data.chunk);
                 receivedBytes += data.chunk.byteLength;
@@ -481,14 +827,14 @@
 
                 if (receivedBytes >= incomingFileInfo.size) {
                     const fileBlob = new Blob(incomingChunks, { type: incomingFileInfo.fileType });
-                    addReceivedFile(incomingFileInfo.name, fileBlob, incomingFileInfo.size);
-                    
+                    addReceivedFile(incomingFileInfo.name, fileBlob, incomingFileInfo.size, 'P2P');
+
                     showToast(`ファイルを受信しました: ${incomingFileInfo.name}`, 'success');
                     transferStatusText.textContent = '完了';
                     setTimeout(() => {
                         transferProgressContainer.classList.add('hidden');
                     }, 2000);
-                    
+
                     incomingFileInfo = null;
                     incomingChunks = [];
                 }
@@ -505,7 +851,7 @@
                 transferProgressContainer.classList.remove('hidden');
                 transferFileName.textContent = file.name;
                 transferStatusText.textContent = '送信準備中...';
-                
+
                 activeConn.send({
                     type: 'file-header',
                     name: file.name,
@@ -528,7 +874,7 @@
 
                     offset += buffer.byteLength;
                     const progress = (offset / file.size) * 100;
-                    
+
                     const elapsedTime = (Date.now() - startTime) / 1000;
                     const speedKB = elapsedTime > 0 ? (offset / 1024 / elapsedTime).toFixed(1) : 0;
                     transferSpeed.textContent = `${speedKB} KB/s`;
@@ -553,13 +899,13 @@
             transferPercentage.textContent = `${Math.min(percent, 100).toFixed(0)}%`;
         }
 
-        function addReceivedFile(name, blob, size) {
+        function addReceivedFile(name, blob, size, sourceLabel = 'P2P') {
             emptyReceivedState.classList.add('hidden');
             totalReceivedFilesCount++;
             receivedCountBadge.textContent = `${totalReceivedFilesCount} 件`;
 
             const fileUrl = URL.createObjectURL(blob);
-            const isImage = blob.type.startsWith('image/');
+            const isImage = blob.type && blob.type.startsWith('image/');
 
             const item = document.createElement('div');
             item.className = 'flex items-center justify-between p-3 bg-slate-950/80 border border-slate-800 rounded-xl hover:border-slate-700 transition shadow-md';
@@ -571,7 +917,7 @@
                     </div>
                     <div class="truncate">
                         <p class="text-xs font-semibold text-slate-200 truncate">${escapeHtml(name)}</p>
-                        <p class="text-[10px] text-slate-500 font-mono mt-0.5">${formatBytes(size)}</p>
+                        <p class="text-[10px] text-slate-500 font-mono mt-0.5">${formatBytes(size)} ・ ${escapeHtml(sourceLabel)}</p>
                     </div>
                 </div>
                 <a href="${fileUrl}" download="${escapeHtml(name)}" class="shrink-0 px-3.5 py-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-md active:scale-95">
@@ -582,20 +928,32 @@
             receivedFilesList.prepend(item);
         }
 
+        function copyTextToClipboard(text, successMsg) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast(successMsg, 'success');
+                }).catch(() => fallbackCopy(text, successMsg));
+            } else {
+                fallbackCopy(text, successMsg);
+            }
+        }
+
+        function fallbackCopy(text, successMsg) {
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(successMsg, 'success');
+        }
+
         function setupEventListeners() {
             copyIdBtn.addEventListener('click', () => {
                 if (!myId) return;
                 const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
                 const shareUrl = `${cleanUrl}?peer=${myId}`;
-                
-                const tempInput = document.createElement('input');
-                tempInput.value = shareUrl;
-                document.body.appendChild(tempInput);
-                tempInput.select();
-                document.execCommand('copy');
-                document.body.removeChild(tempInput);
-                
-                showToast('接続用リンクをコピーしました！', 'success');
+                copyTextToClipboard(shareUrl, '接続用リンクをコピーしました！');
             });
 
             refreshIdBtn.addEventListener('click', () => {
@@ -640,6 +998,28 @@
                     sendFiles(e.target.files);
                 }
             });
+
+            // 6-Digit Code Events
+            uploadCodeBtn.addEventListener('click', handleUploadWithSixDigitCode);
+
+            copyCodeBtn.addEventListener('click', () => {
+                const code = issuedCodeText.textContent.trim();
+                if (/^\d{6}$/.test(code)) {
+                    copyTextToClipboard(code, `6桁番号「${code}」をコピーしました！`);
+                }
+            });
+
+            pickupCodeInput.addEventListener('input', (e) => {
+                e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+            });
+
+            pickupCodeInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    handlePickupBySixDigitCode();
+                }
+            });
+
+            pickupCodeBtn.addEventListener('click', handlePickupBySixDigitCode);
         }
 
         function formatBytes(bytes, decimals = 1) {
@@ -652,7 +1032,7 @@
         }
 
         function escapeHtml(str) {
-            return str.replace(/[&<>"']/g, (m) => ({
+            return String(str).replace(/[&<>"']/g, (m) => ({
                 '&': '&amp;',
                 '<': '&lt;',
                 '>': '&gt;',
