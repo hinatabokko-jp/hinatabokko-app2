@@ -114,6 +114,3 @@ adminAuth.onAuthStateChanged(async (user) => {
     adminScreen.hidden = true;
   }
 });
-```[cite: 3]
-
-<FollowUp label="projects-config.js と db-viewer.js も確認して調整しましょうか？" query="projects-config.js と db-viewer.js の中身も確認して、admin_*.html を iframe 表示する仕様に合わせて調整が必要か教えてください。"/>
