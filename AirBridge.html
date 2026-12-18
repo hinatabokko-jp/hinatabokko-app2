@@ -138,6 +138,12 @@
             </button>
 
             <div class="flex items-center gap-2">
+                <!-- Storage QR Modal Button (Shown on storage mode) -->
+                <button id="storageQrBtn" type="button" title="共有用QRコードを表示" aria-label="共有用QRコードを表示"
+                    class="hidden items-center justify-center w-9 h-9 rounded-full bg-slate-800 hover:bg-teal-600 border border-slate-700 text-teal-300 hover:text-white text-sm transition active:scale-95">
+                    <i class="fa-solid fa-qrcode"></i>
+                </button>
+
                 <!-- Back to Menu Button (Hidden on landing screen) -->
                 <button id="backToMenuBtn" type="button" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition active:scale-95">
                     <i class="fa-solid fa-chevron-left text-[10px]"></i> トップへ戻る
@@ -463,6 +469,35 @@
 
     </main>
 
+    <!-- Storage Share QR Modal -->
+    <div id="storageQrModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="storageQrModalTitle">
+        <div class="glass-card rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-700/80 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 id="storageQrModalTitle" class="text-sm font-bold text-teal-300 flex items-center gap-2">
+                    <i class="fa-solid fa-qrcode"></i> AirBridge 共有QRコード
+                </h2>
+                <button id="closeStorageQrBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition" aria-label="閉じる">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col items-center justify-center p-4 bg-slate-950/70 rounded-xl border border-slate-800">
+                <div id="storageQrCodeBox" class="p-3 bg-white rounded-xl shadow-md min-h-[204px] min-w-[204px] flex items-center justify-center"></div>
+                <p class="text-[11px] text-slate-400 mt-3 text-center">カメラで読み取って AirBridge を開けます</p>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex items-center gap-2">
+                <input id="storageShareUrlText" type="text" readonly
+                    value="https://hinatabokko-jp.github.io/hinatabokko-app2/AirBridge.html"
+                    class="flex-1 min-w-0 bg-transparent text-[11px] font-mono text-slate-300 outline-none truncate">
+                <button id="copyStorageUrlBtn" type="button"
+                    class="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-teal-600 text-slate-200 hover:text-white text-[11px] font-medium border border-slate-700 transition flex items-center gap-1">
+                    <i class="fa-regular fa-copy"></i> コピー
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Container -->
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
 
@@ -483,6 +518,7 @@
         };
 
         const ADMIN_UID = "rGcXVFYgflbzBIYk6A4MFtKhQ0C3";
+        const STORAGE_SHARE_URL = "https://hinatabokko-jp.github.io/hinatabokko-app2/AirBridge.html";
 
         const EXPIRATION_MS = 48 * 60 * 60 * 1000; // 48時間
         const MAX_RTDB_FILE_BYTES = 5 * 1024 * 1024; // 5MB（RTDB無料枠向け目安）
@@ -505,6 +541,11 @@
         const storageView = document.getElementById('storageView');
         const homeLogoBtn = document.getElementById('homeLogoBtn');
         const backToMenuBtn = document.getElementById('backToMenuBtn');
+        const storageQrBtn = document.getElementById('storageQrBtn');
+        const storageQrModal = document.getElementById('storageQrModal');
+        const closeStorageQrBtn = document.getElementById('closeStorageQrBtn');
+        const storageQrCodeBox = document.getElementById('storageQrCodeBox');
+        const copyStorageUrlBtn = document.getElementById('copyStorageUrlBtn');
         const selectConnectBtn = document.getElementById('selectConnectBtn');
         const selectStorageBtn = document.getElementById('selectStorageBtn');
         const statusBadge = document.getElementById('statusBadge');
@@ -516,6 +557,8 @@
             storageView.classList.add('hidden');
             backToMenuBtn.classList.add('hidden');
             backToMenuBtn.classList.remove('flex');
+            storageQrBtn.classList.add('hidden');
+            storageQrBtn.classList.remove('flex');
             statusBadge.classList.add('hidden');
             statusBadge.classList.remove('flex');
 
@@ -533,12 +576,35 @@
                 }
             } else if (view === 'storage') {
                 storageView.classList.remove('hidden');
+                storageQrBtn.classList.remove('hidden');
+                storageQrBtn.classList.add('flex');
                 backToMenuBtn.classList.remove('hidden');
                 backToMenuBtn.classList.add('flex');
                 if (isAdminUser(currentUser)) {
                     loadIssuedHistory();
                 }
             }
+        }
+
+        function openStorageQrModal() {
+            storageQrCodeBox.innerHTML = "";
+            if (typeof window.QRCode === 'undefined') {
+                storageQrCodeBox.innerHTML = `<span class="text-xs text-rose-500">QR生成失敗</span>`;
+            } else {
+                new QRCode(storageQrCodeBox, {
+                    text: STORAGE_SHARE_URL,
+                    width: 180,
+                    height: 180,
+                    colorDark: "#0f172a",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+            storageQrModal.classList.remove('hidden');
+        }
+
+        function closeStorageQrModal() {
+            storageQrModal.classList.add('hidden');
         }
 
         function isAdminUser(user) {
@@ -934,6 +1000,17 @@
             return new Blob([bytes], { type: mimeType || 'application/octet-stream' });
         }
 
+        function triggerBlobDownload(blob, fileName) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+
         async function handleUploadWithSixDigitCode() {
             if (!firebaseReady || !rtdb) {
                 showToast("Firebaseが初期化されていません。", "error");
@@ -1063,7 +1140,7 @@
                         </div>
                         <button id="downloadCloudFileBtn" type="button"
                             class="w-full sm:w-auto shrink-0 px-4 py-2.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 shadow">
-                            <i class="fa-solid fa-download"></i> 取得リストに追加
+                            <i class="fa-solid fa-download"></i> ダウンロード
                         </button>
                     </div>
                 `;
@@ -1072,7 +1149,8 @@
                     try {
                         const blob = base64ChunksToBlob(data.chunks, data.fileType);
                         addStorageReceivedFile(data.fileName, blob, data.fileSize, `6桁:${code}`);
-                        showToast(`ファイルを取得しました: ${data.fileName}`, "success");
+                        triggerBlobDownload(blob, data.fileName);
+                        showToast(`リストに追加してダウンロードしました: ${data.fileName}`, "success");
                     } catch (dlErr) {
                         console.error("Decode error:", dlErr);
                         showToast("復元に失敗しました: " + dlErr.message, "error");
@@ -1351,15 +1429,16 @@
             transferPercentage.textContent = `${Math.min(percent, 100).toFixed(0)}%`;
         }
 
-        function createReceivedItemEl(name, blob, size, sourceLabel) {
+        function createReceivedItemEl(name, blob, size, sourceLabel, options = {}) {
             const fileUrl = URL.createObjectURL(blob);
             const isImage = blob.type && blob.type.startsWith('image/');
+            const showDelete = Boolean(options.onDelete);
 
             const item = document.createElement('div');
-            item.className = 'flex items-center justify-between p-3 bg-slate-950/80 border border-slate-800 rounded-xl hover:border-slate-700 transition shadow-md';
+            item.className = 'flex items-center justify-between gap-2 p-3 bg-slate-950/80 border border-slate-800 rounded-xl hover:border-slate-700 transition shadow-md';
 
             item.innerHTML = `
-                <div class="flex items-center gap-3 overflow-hidden mr-2">
+                <div class="flex items-center gap-3 overflow-hidden mr-1">
                     <div class="w-11 h-11 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center shrink-0 text-teal-400 overflow-hidden">
                         ${isImage ? `<img src="${fileUrl}" class="w-full h-full object-cover">` : '<i class="fa-solid fa-file-lines text-lg"></i>'}
                     </div>
@@ -1368,10 +1447,27 @@
                         <p class="text-[10px] text-slate-500 font-mono mt-0.5">${formatBytes(size)} ・ ${escapeHtml(sourceLabel)}</p>
                     </div>
                 </div>
-                <a href="${fileUrl}" download="${escapeHtml(name)}" class="shrink-0 px-3.5 py-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-md active:scale-95">
-                    <i class="fa-solid fa-download"></i> 保存
-                </a>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a href="${fileUrl}" download="${escapeHtml(name)}" class="px-3 py-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-md active:scale-95">
+                        <i class="fa-solid fa-download"></i> 保存
+                    </a>
+                    ${showDelete ? `
+                        <button type="button" class="delete-received-btn px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-lg text-xs transition active:scale-95 flex items-center gap-1" title="一覧から削除">
+                            <i class="fa-regular fa-trash-can"></i> 削除
+                        </button>
+                    ` : ''}
+                </div>
             `;
+
+            if (showDelete) {
+                const delBtn = item.querySelector('.delete-received-btn');
+                delBtn.addEventListener('click', () => {
+                    URL.revokeObjectURL(fileUrl);
+                    item.remove();
+                    options.onDelete();
+                });
+            }
+
             return item;
         }
 
@@ -1386,7 +1482,19 @@
             storageEmptyReceivedState.classList.add('hidden');
             storageReceivedCount++;
             storageReceivedCountBadge.textContent = `${storageReceivedCount} 件`;
-            storageReceivedFilesList.prepend(createReceivedItemEl(name, blob, size, sourceLabel));
+
+            const itemEl = createReceivedItemEl(name, blob, size, sourceLabel, {
+                onDelete: () => {
+                    storageReceivedCount = Math.max(0, storageReceivedCount - 1);
+                    storageReceivedCountBadge.textContent = `${storageReceivedCount} 件`;
+                    if (storageReceivedCount === 0) {
+                        storageEmptyReceivedState.classList.remove('hidden');
+                    }
+                    showToast(`一覧から削除しました: ${name}`, 'info');
+                }
+            });
+
+            storageReceivedFilesList.prepend(itemEl);
         }
 
         function copyTextToClipboard(text, successMsg) {
@@ -1415,6 +1523,16 @@
             selectStorageBtn.addEventListener('click', () => switchView('storage'));
             backToMenuBtn.addEventListener('click', () => switchView('landing'));
             homeLogoBtn.addEventListener('click', () => switchView('landing'));
+
+            // Storage QR Modal
+            storageQrBtn.addEventListener('click', openStorageQrModal);
+            closeStorageQrBtn.addEventListener('click', closeStorageQrModal);
+            storageQrModal.addEventListener('click', (e) => {
+                if (e.target === storageQrModal) closeStorageQrModal();
+            });
+            copyStorageUrlBtn.addEventListener('click', () => {
+                copyTextToClipboard(STORAGE_SHARE_URL, 'AirBridgeのURLをコピーしました！');
+            });
 
             // P2P Events
             copyIdBtn.addEventListener('click', () => {
