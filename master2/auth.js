@@ -114,6 +114,3 @@ adminAuth.onAuthStateChanged(async (user) => {
     adminScreen.hidden = true;
   }
 });
-
-
-<FollowUp label="Console の Sources で実際の auth.js の末尾はどうなっていますか？" query="auth.js を上書き保存してスーパーリロードしたあともエラーが出る場合、Console の Sources に表示される auth.js の末尾や他のエラー内容を教えてください。"/>
