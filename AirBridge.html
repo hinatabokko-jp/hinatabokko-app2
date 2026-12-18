@@ -7,8 +7,42 @@
 
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS CDN -->
-    <script src="https://unpkg.com/peerjs@1.5.2/peerjs.min.js"></script>
+    <!-- PeerJS Loader with Multi-CDN Fallback -->
+    <script>
+        (function () {
+            const PEERJS_URLS = [
+                "https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js",
+                "https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js",
+                "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"
+            ];
+
+            function loadScript(src) {
+                return new Promise((resolve) => {
+                    const script = document.createElement("script");
+                    script.src = src;
+                    script.async = true;
+                    script.onload = () => resolve(typeof window.Peer !== "undefined");
+                    script.onerror = () => resolve(false);
+                    document.head.appendChild(script);
+                });
+            }
+
+            window.loadPeerJSWithFallback = async function () {
+                if (typeof window.Peer !== "undefined") {
+                    return true;
+                }
+                for (const url of PEERJS_URLS) {
+                    const ok = await loadScript(url);
+                    if (ok && typeof window.Peer !== "undefined") {
+                        return true;
+                    }
+                }
+                return typeof window.Peer !== "undefined";
+            };
+
+            window.__peerReadyPromise = window.loadPeerJSWithFallback();
+        })();
+    </script>
     <!-- QRCode.js CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- Font Awesome Icons -->
@@ -1053,10 +1087,35 @@
         }
 
         // ==========================================
-        // 4. WebRTC P2P Logic
+        // 4. WebRTC P2P Logic (CDN Fallback Guarded)
         // ==========================================
-        function initPeer() {
+        async function initPeer(forceReloadScript = false) {
             updateStatus('connecting', 'サーバーに接続中...');
+            myPeerIdEl.textContent = '接続中...';
+
+            if (forceReloadScript && typeof window.loadPeerJSWithFallback === 'function') {
+                window.__peerReadyPromise = window.loadPeerJSWithFallback();
+            }
+
+            if (window.__peerReadyPromise) {
+                await window.__peerReadyPromise;
+            }
+
+            if (typeof window.Peer === 'undefined') {
+                peerInitialized = false;
+                myPeerIdEl.textContent = '読み込み失敗';
+                qrcodeEl.innerHTML = `<span class="text-xs text-rose-500 text-center px-2">PeerJSを読み込めませんでした</span>`;
+                updateStatus('disconnected', 'PeerJS読み込み失敗');
+                showToast('PeerJSの読み込みに失敗しました。通信制限や拡張機能を確認して「再接続」を押してください。', 'error');
+                return;
+            }
+
+            if (peer) {
+                try {
+                    peer.destroy();
+                } catch (_) {}
+                peer = null;
+            }
 
             const shortId = 'drop-' + Math.random().toString(36).substring(2, 8);
 
@@ -1089,7 +1148,7 @@
                     showToast('指定されたIDが見つかりません。IDを確認してください。', 'error');
                 } else if (err.type === 'unavailable-id') {
                     showToast('IDが重複しました。再接続します。', 'error');
-                    initPeer();
+                    initPeer(false);
                 } else {
                     showToast('接続エラーが発生しました: ' + err.type, 'error');
                 }
@@ -1124,6 +1183,10 @@
 
         function generateQRCode(peerId) {
             qrcodeEl.innerHTML = "";
+            if (typeof window.QRCode === 'undefined') {
+                qrcodeEl.innerHTML = `<span class="text-xs text-rose-500">QR生成失敗</span>`;
+                return;
+            }
             const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
             const connectUrl = `${cleanUrl}?peer=${peerId}`;
 
@@ -1148,6 +1211,10 @@
         }
 
         function connectToPeer(targetId) {
+            if (!peer || typeof window.Peer === 'undefined') {
+                showToast('P2P接続の準備ができていません。「再接続」をお試しください。', 'error');
+                return;
+            }
             if (!targetId) {
                 showToast('接続先のPeer IDを入力してください', 'error');
                 return;
@@ -1358,8 +1425,8 @@
             });
 
             refreshIdBtn.addEventListener('click', () => {
-                if (peer) peer.destroy();
-                initPeer();
+                peerInitialized = true;
+                initPeer(true);
             });
 
             connectBtn.addEventListener('click', () => {
