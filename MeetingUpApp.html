@@ -28,6 +28,14 @@
             background: linear-gradient(90deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
         }
 
+        .line-brand-bg {
+            background-color: #06C755;
+        }
+
+        .line-brand-bg:hover {
+            background-color: #05b34c;
+        }
+
         /* Hide scrollbars for smooth app feel */
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -58,14 +66,14 @@
         </div>
         <div id="headerUserNav" class="flex items-center space-x-2">
             <!-- ホーム画面専用: 現在地取得ボタン -->
-            <button id="btnMyLocationModal" class="p-2 text-slate-300 hover:text-emerald-300 transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 w-9 h-9" title="自分の現在地座標">
-                <i class="fa-solid fa-location-dot text-sm"></i>
+            <button id="btnMyLocationModal" class="px-2.5 h-9 text-slate-300 hover:text-emerald-300 transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-bold shrink-0" title="自分の現在地座標">
+                現在地
             </button>
             <!-- ホーム画面専用: 共有ボタン -->
-            <button id="btnShareAppModal" class="px-2.5 h-9 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-bold" title="このアプリを共有">
+            <button id="btnShareAppModal" class="px-2.5 h-9 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-bold shrink-0" title="このアプリを共有">
                 共有
             </button>
-            <button id="btnSettingsModal" class="p-2 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 h-9 w-9" title="設定・ユーザー情報">
+            <button id="btnSettingsModal" class="p-2 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 h-9 w-9 shrink-0" title="設定・ユーザー情報">
                 <span class="text-base">⚙️</span>
             </button>
             <button id="btnUserMenu" class="hidden bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 px-3 py-1.5 rounded-lg text-sm font-bold transition items-center space-x-1 cursor-pointer">
@@ -226,10 +234,16 @@
                     <p id="shareAppUrlText" class="text-xs text-slate-400 font-mono break-all text-center px-2 select-all">
                         https://hinatabokko-jp.github.io/hinatabokko-app2/MeetingUpApp.html
                     </p>
-                    <button type="button" id="btnCopyAppUrl" class="w-full brand-gradient-bg hover:opacity-95 text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
-                        <i class="fa-solid fa-copy"></i>
-                        <span>URLをコピーする</span>
-                    </button>
+                    <div class="w-full space-y-2.5">
+                        <button type="button" id="btnCopyAppUrl" class="w-full brand-gradient-bg hover:opacity-95 text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-copy"></i>
+                            <span>URLをコピーする</span>
+                        </button>
+                        <button type="button" id="btnLaunchLineApp" class="w-full line-brand-bg text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-brands fa-line text-base"></i>
+                            <span>LINEを起動する</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>
@@ -732,6 +746,7 @@
             document.getElementById("btnShareAppModal").addEventListener("click", () => showModal("shareAppModal"));
             document.getElementById("btnCloseShareApp").addEventListener("click", () => hideModal("shareAppModal"));
             document.getElementById("btnCopyAppUrl").addEventListener("click", copyAppUrlToClipboard);
+            document.getElementById("btnLaunchLineApp").addEventListener("click", openLineAppForShare);
 
             // Room creation UI
             document.getElementById("btnToggleCreateRoom").addEventListener("click", () => {
@@ -905,6 +920,12 @@
             }).catch(() => {
                 showToast("コピーに失敗しました");
             });
+        }
+
+        function openLineAppForShare() {
+            const shareText = `MEETING UPで待ち合わせしましょう！\n${APP_SHARE_URL}`;
+            const lineUrl = `https://line.me/R/msg/text/?${encodeURIComponent(shareText)}`;
+            window.open(lineUrl, "_blank", "noopener,noreferrer");
         }
 
         function applyPastedCoords(rawText, latInputId, lngInputId) {
