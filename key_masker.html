@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#11131b">
+<title>KEY MASKER</title>
+<style>
+:root{color-scheme:dark;--bg:#10121a;--panel:#191d29;--line:#30384a;--text:#eef1f8;--muted:#9ba5b8;--accent:#9c8cff;--accent2:#65d6c4}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#282344 0,transparent 42%),var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px 16px}
+main{max-width:760px;margin:0 auto}
+header{margin:8px 0 26px}
+.eyebrow{font-size:11px;letter-spacing:.22em;color:var(--accent2);font-weight:700}
+h1{font-size:clamp(28px,6vw,42px);letter-spacing:.06em;margin:4px 0}
+.sub{color:var(--muted);margin:0}
+.card{background:linear-gradient(145deg,rgba(30,35,50,.97),rgba(23,26,38,.97));border:1px solid var(--line);border-radius:20px;padding:22px;margin:16px 0;box-shadow:0 16px 45px #0003}
+label{display:block;font-weight:650;margin:0 0 8px}
+textarea{width:100%;min-height:112px;resize:vertical;background:#0e1119;border:1px solid #394258;border-radius:12px;color:var(--text);padding:14px;font:14px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;outline:none}
+textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #9c8cff22}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button{border:1px solid var(--line);border-radius:11px;padding:11px 16px;background:#252b3b;color:var(--text);font-weight:650;cursor:pointer}
+button:hover{filter:brightness(1.15)}
+button.primary{background:linear-gradient(110deg,#8171e9,#a28cff);border:0;color:#11121a}
+button:disabled{opacity:.4;cursor:not-allowed}
+.output{margin-top:16px}
+.output textarea{min-height:90px}
+.hint{font-size:13px;color:var(--muted);margin:10px 0 0}
+.status{min-height:24px;color:var(--accent2);font-size:13px;margin-top:8px}
+.warning{border-left:3px solid #e6b75d;padding:9px 12px;background:#e6b75d12;color:#e9d6ad;border-radius:5px;font-size:13px}
+footer{color:var(--muted);font-size:12px;text-align:center;margin:24px 0}
+@media(max-width:480px){body{padding:20px 12px}.card{padding:17px}.actions button{flex:1}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">PRIVATE • LOCAL TOOL</div>
+  <h1>KEY MASKER</h1>
+  <p class="sub">Base64 Encoder / Decoder</p>
+</header>
+
+<section class="card">
+  <label for="plain">変換したい文字列・APIキー</label>
+  <textarea id="plain" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="ここに文字列を貼り付け"></textarea>
+  <div class="actions">
+    <button class="primary" id="encode">Base64に変換</button>
+    <button id="clearInput">入力をクリア</button>
+  </div>
+  <div class="output">
+    <label for="encoded">変換結果</label>
+    <textarea id="encoded" spellcheck="false" autocomplete="off" placeholder="変換結果がここに表示されます"></textarea>
+    <div class="actions">
+      <button class="primary" id="copy">結果をコピー</button>
+      <button id="decode">元の文字列に戻す</button>
+      <button id="clearAll">すべてクリア</button>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="warning"><strong>セキュリティについて</strong><br>
+  Base64は暗号化ではありません。変換後の文字列から元のAPIキーを簡単に復元できます。キーを隠したり、安全に保管したりする機能ではありません。</div>
+  <p class="hint">このツールはブラウザ内だけで変換します。入力内容をサーバーへ送信したり、保存したりする処理はありません。ページを閉じる前に、必要な結果をコピーしてください。</p>
+</section>
+<footer>KEY MASKER · Runs locally in your browser</footer>
+</main>
+<script>
+const plain = document.getElementById('plain');
+const encoded = document.getElementById('encoded');
+const status = document.getElementById('status');
+function say(message){ status.textContent = message; }
+function toBase64Utf8(value){
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for(let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  return btoa(binary);
+}
+function fromBase64Utf8(value){
+  const binary = atob(value.replace(/\s+/g,''));
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+}
+document.getElementById('encode').addEventListener('click',()=>{
+  if(!plain.value){say('先に文字列を入力してください。');return;}
+  try{encoded.value=toBase64Utf8(plain.value);say('変換しました。');}
+  catch(e){say('変換できませんでした。入力内容を確認してください。');}
+});
+document.getElementById('decode').addEventListener('click',()=>{
+  if(!encoded.value.trim()){say('変換結果を入力してください。');return;}
+  try{plain.value=fromBase64Utf8(encoded.value);say('元の文字列に戻しました。');}
+  catch(e){say('Base64形式ではないか、UTF-8として読み取れません。');}
+});
+document.getElementById('copy').addEventListener('click',async()=>{
+  if(!encoded.value){say('コピーする結果がありません。');return;}
+  try{await navigator.clipboard.writeText(encoded.value);say('コピーしました。');}
+  catch(e){encoded.focus();encoded.select();say('自動コピーできません。選択した文字列を手動でコピーしてください。');}
+});
+document.getElementById('clearInput').addEventListener('click',()=>{plain.value='';say('入力欄をクリアしました。');plain.focus();});
+document.getElementById('clearAll').addEventListener('click',()=>{plain.value='';encoded.value='';say('すべてクリアしました。');});
+plain.addEventListener('input',()=>say(''));
+encoded.addEventListener('input',()=>say(''));
+</script>
+</body>
+</html>
