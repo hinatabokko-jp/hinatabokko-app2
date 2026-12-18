@@ -45,25 +45,28 @@ loginBtn.addEventListener("click", async () => {
   loginBtn.disabled = true;
   loginStatus.textContent = "Google認証ウィンドウを開いています...";
 
-try {
-      await adminAuth.signInWithPopup(googleProvider);
-    } catch (error) {
-      console.error("Login Error:", error);
-      if (error.code === "auth/popup-closed-by-user") {
-        showError("ログイン画面が閉じられました。もう一度お試しください。");
-      } else if (error.code === "auth/unauthorized-domain") {
-        showError("このURLはFirebaseの「承認済みドメイン」に登録されていません。");
-      } else {
-        showError(`ログインに失敗しました (${error.code})`);
-      }
-      loginStatus.textContent = "待機中";
-      loginBtn.disabled = false;
+  try {
+    await adminAuth.signInWithPopup(googleProvider);
+  } catch (error) {
+    console.error("Login Error:", error);
+    if (error.code === "auth/popup-closed-by-user") {
+      showError("ログイン画面が閉じられました。もう一度お試しください。");
+    } else if (error.code === "auth/unauthorized-domain") {
+      showError("このURLはFirebaseの「承認済みドメイン」に登録されていません。");
+    } else {
+      showError(`ログインに失敗しました (${error.code})`);
     }
-  });
+    loginStatus.textContent = "待機中";
+    loginBtn.disabled = false;
+  }
+});
 
 // ログアウトボタン押下
 if (logoutBtn) {
   logoutBtn.addEventListener("click", async () => {
+    if (window.MasterAdminFrame) {
+      window.MasterAdminFrame.close();
+    }
     if (window.MasterDbViewer) {
       window.MasterDbViewer.resetOnLogout();
     }
@@ -78,6 +81,9 @@ adminAuth.onAuthStateChanged(async (user) => {
       ALLOWED_EMAILS.length === 0 || ALLOWED_EMAILS.includes(user.email);
 
     if (!isAllowed) {
+      if (window.MasterAdminFrame) {
+        window.MasterAdminFrame.close();
+      }
       await adminAuth.signOut();
       showError(`このアカウント（${user.email}）にはアクセス権限がありません。`);
       loginStatus.textContent = "アクセス拒否";
@@ -99,9 +105,15 @@ adminAuth.onAuthStateChanged(async (user) => {
     }
   } else {
     // 未ログイン状態
+    if (window.MasterAdminFrame) {
+      window.MasterAdminFrame.close();
+    }
     loginStatus.textContent = "ログインしてください";
     loginBtn.disabled = false;
     loginScreen.hidden = false;
     adminScreen.hidden = true;
   }
 });
+```[cite: 3]
+
+<FollowUp label="projects-config.js と db-viewer.js も確認して調整しましょうか？" query="projects-config.js と db-viewer.js の中身も確認して、admin_*.html を iframe 表示する仕様に合わせて調整が必要か教えてください。"/>
