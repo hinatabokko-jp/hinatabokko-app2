@@ -16,11 +16,10 @@
     <!-- Inter Font -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 
-    <!-- Firebase Compat SDK (Auth + Realtime Database + Storage) -->
+    <!-- Firebase Compat SDK (Auth + Realtime Database Only) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 
     <script>
         tailwind.config = {
@@ -100,7 +99,7 @@
                 </div>
                 <div>
                     <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-teal-300 bg-clip-text text-transparent">AirBridge</h1>
-                    <p class="text-[11px] text-slate-400 font-medium">P2P Direct & 6-Digit 24h Drop</p>
+                    <p class="text-[11px] text-slate-400 font-medium">P2P Direct & 6-Digit 24h RTDB Drop</p>
                 </div>
             </div>
 
@@ -170,18 +169,18 @@
             <!-- Troubleshooting Info Guide -->
             <div class="glass-card rounded-2xl p-4 text-xs text-slate-400 space-y-2">
                 <p class="font-semibold text-slate-300 flex items-center gap-1.5">
-                    <i class="fa-solid fa-circle-question text-teal-400"></i> 接続・お預かりのポイント
+                    <i class="fa-solid fa-circle-question text-teal-400"></i> 6桁お預かり（RTDB無料枠）の目安
                 </p>
                 <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-400 leading-relaxed">
-                    <li>6桁番号の <strong>受け取りはログイン不要</strong> で誰でも使えます。</li>
-                    <li>6桁番号の <strong>アップロード（預ける）は管理者Googleログイン限定</strong> です。</li>
-                    <li>預けたファイルは <strong>24時間後に自動消滅</strong> します。</li>
+                    <li>対象ファイルは <strong>5MB以下</strong>（JSON・PDF・軽量画像など）を推奨します。</li>
+                    <li>預けたデータは <strong>24時間後に自動消滅</strong> します。</li>
+                    <li>アップロードは管理者Googleログイン限定、受け取りはログイン不要です。</li>
                 </ul>
             </div>
 
         </section>
 
-        <!-- Right Panel: File Transfer, 6-Digit Code & Feed (7 columns) -->
+        <!-- Right Panel: 6-Digit Code, File Transfer & Feed (7 columns) -->
         <section class="md:col-span-7 space-y-5">
 
             <!-- Active Connection Banner -->
@@ -200,14 +199,14 @@
                 </div>
             </div>
 
-            <!-- 6-Digit Code Drop & Pickup Card (24h Auto-Expire) -->
+            <!-- 6-Digit Code Drop & Pickup Card (Realtime Database Only, 24h Auto-Expire) -->
             <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl space-y-4">
                 <div class="flex items-center justify-between flex-wrap gap-2">
                     <h2 class="text-xs font-bold text-teal-400 uppercase tracking-wider flex items-center gap-2">
                         <i class="fa-solid fa-hashtag"></i> 6桁番号でお預かり・受け取り
                     </h2>
                     <span class="text-[10px] bg-teal-500/10 text-teal-300 border border-teal-500/30 px-2.5 py-0.5 rounded-full font-medium">
-                        <i class="fa-regular fa-clock mr-1"></i>24時間で自動消滅
+                        <i class="fa-regular fa-clock mr-1"></i>24時間で自動消滅・5MB以下推奨
                     </span>
                 </div>
 
@@ -265,10 +264,10 @@
                         </button>
                     </div>
 
-                    <!-- Cloud Upload Progress -->
+                    <!-- RTDB Upload Progress -->
                     <div id="cloudUploadProgressWrap" class="hidden space-y-1.5 pt-1">
                         <div class="flex justify-between text-[11px] font-mono text-slate-400">
-                            <span id="cloudUploadStatusText">アップロード中...</span>
+                            <span id="cloudUploadStatusText">データベースへ保存中...</span>
                             <span id="cloudUploadPercent">0%</span>
                         </div>
                         <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
@@ -350,52 +349,42 @@
     <!-- Application Script Logic -->
     <script>
         // ==========================================
-        // 1. Firebase 設定（ご自身の値に書き換えてください）
+        // 1. Firebase 設定 & 管理者UID
         // ==========================================
-        const FIREBASE_CONFIG = {
-          apiKey: "AIzaSyD8ptaNampfLNPNeLwShKIIxVWeuA5OpK4",
-  authDomain: "airbridge-5cadd.firebaseapp.com",
-  databaseURL: "https://airbridge-5cadd-default-rtdb.firebaseio.com",
-  projectId: "airbridge-5cadd",
-  storageBucket: "airbridge-5cadd.firebasestorage.app",
-  messagingSenderId: "904249001541",
-  appId: "1:904249001541:web:353ba4860e049165ab452c",
-  measurementId: "G-QS61WXLKCC"
-};
-        // アップロードを許可するご自身のFirebase UID
-        // （Firebase Console -> Authentication -> Users で確認できます）
+        const firebaseConfig = {
+            apiKey: "AIzaSyD8ptaNampfLNPNeLwShKIIxVWeuA5OpK4",
+            authDomain: "airbridge-5cadd.firebaseapp.com",
+            databaseURL: "https://airbridge-5cadd-default-rtdb.firebaseio.com",
+            projectId: "airbridge-5cadd",
+            storageBucket: "airbridge-5cadd.firebasestorage.app",
+            messagingSenderId: "904249001541",
+            appId: "1:904249001541:web:353ba4860e049165ab452c",
+            measurementId: "G-QS61WXLKCC"
+        };
+
         const ADMIN_UID = "rGcXVFYgflbzBIYk6A4MFtKhQ0C3";
 
         const EXPIRATION_MS = 24 * 60 * 60 * 1000; // 24時間
+        const MAX_RTDB_FILE_BYTES = 5 * 1024 * 1024; // 5MB（RTDB無料枠向け目安）
+        const RTDB_CHUNK_CHARS = 32000; // Base64チャンク分割サイズ（約32KB/要素）
         const RTDB_PATH = "airbridge_codes";
-        const STORAGE_FOLDER = "airbridge_drops";
 
         let auth = null;
         let rtdb = null;
-        let storage = null;
         let currentUser = null;
         let firebaseReady = false;
 
         function isAdminUser(user) {
-            if (!user) return false;
-            if (!ADMIN_UID || ADMIN_UID === "YOUR_ADMIN_UID") return false;
-            return user.uid === ADMIN_UID;
+            return Boolean(user && user.uid === ADMIN_UID);
         }
 
         function initFirebase() {
-            const hasPlaceholder = !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("YOUR_");
-            if (hasPlaceholder) {
-                console.warn("Firebase config is using placeholders. 6-digit code drop is disabled until configured.");
-                updateAuthUI(null);
-                return;
-            }
             try {
                 if (!firebase.apps.length) {
-                    firebase.initializeApp(FIREBASE_CONFIG);
+                    firebase.initializeApp(firebaseConfig);
                 }
                 auth = firebase.auth();
                 rtdb = firebase.database();
-                storage = firebase.storage();
                 firebaseReady = true;
 
                 auth.onAuthStateChanged((user) => {
@@ -417,7 +406,7 @@
             const logoutBtn = document.getElementById('googleLogoutBtn');
 
             if (!firebaseReady) {
-                badge.textContent = "Firebase未設定";
+                badge.textContent = "Firebase未初期化";
                 badge.className = "text-[10px] text-amber-400";
                 loginBtn.classList.add('hidden');
                 logoutBtn.classList.add('hidden');
@@ -444,7 +433,7 @@
 
         async function signInWithGoogleForUpload() {
             if (!firebaseReady || !auth) {
-                showToast("先に FIREBASE_CONFIG を設定してください。", "error");
+                showToast("Firebaseが初期化されていません。", "error");
                 return null;
             }
             const provider = new firebase.auth.GoogleAuthProvider();
@@ -452,7 +441,7 @@
                 const result = await auth.signInWithPopup(provider);
                 const user = result.user;
                 if (!isAdminUser(user)) {
-                    showToast("このGoogleアカウントはアップロード許可UIDと一致しません。", "error");
+                    showToast("アップロード許可UIDと一致しません。", "error");
                 } else {
                     showToast("管理者としてログインしました！", "success");
                 }
@@ -562,7 +551,7 @@
         }
 
         // ==========================================
-        // 3. 6桁番号お預かり・受け取り & 24時間自動消滅 (Realtime Database + Storage)
+        // 3. 6桁番号お預かり・受け取り & 24時間自動消滅 (Realtime Database Only)
         // ==========================================
         function generateSixDigitCode() {
             return String(Math.floor(100000 + Math.random() * 900000));
@@ -573,39 +562,30 @@
             return Date.now() >= Number(entryData.expiresAt);
         }
 
-        async function deleteExpiredEntry(code, entryData) {
-            if (!isAdminUser(currentUser)) return;
+        async function deleteExpiredEntry(code) {
+            if (!isAdminUser(currentUser) || !rtdb) return;
             try {
-                if (entryData && entryData.storagePath && storage) {
-                    await storage.ref(entryData.storagePath).delete().catch(() => {});
-                }
-                if (rtdb) {
-                    await rtdb.ref(`${RTDB_PATH}/${code}`).remove().catch(() => {});
-                }
+                await rtdb.ref(`${RTDB_PATH}/${code}`).remove().catch(() => {});
             } catch (err) {
                 console.warn("Expired cleanup error for code:", code, err);
             }
         }
 
-        // 管理者ログイン時に期限切れ（24時間経過）データを掃除
         async function cleanupExpiredCodes() {
             if (!firebaseReady || !rtdb || !isAdminUser(currentUser)) return;
-            const now = Date.now();
             try {
-                const snap = await rtdb.ref(RTDB_PATH)
-                    .orderByChild("expiresAt")
-                    .endAt(now)
-                    .limitToFirst(20)
-                    .once('value');
-
+                const snap = await rtdb.ref(RTDB_PATH).once('value');
                 if (!snap.exists()) return;
                 const promises = [];
                 snap.forEach((childSnap) => {
-                    promises.push(deleteExpiredEntry(childSnap.key, childSnap.val()));
+                    const val = childSnap.val();
+                    if (isExpired(val)) {
+                        promises.push(deleteExpiredEntry(childSnap.key));
+                    }
                 });
                 await Promise.all(promises);
             } catch (err) {
-                console.info("Cleanup skipped or index needed:", err);
+                console.info("Cleanup skipped:", err);
             }
         }
 
@@ -620,22 +600,61 @@
 
                 const existing = snap.val();
                 if (isExpired(existing)) {
-                    await deleteExpiredEntry(code, existing);
+                    await deleteExpiredEntry(code);
                     return code;
                 }
             }
             throw new Error("6桁番号の空きが見つかりませんでした。時間をおいて再試行してください。");
         }
 
+        function fileToBase64Chunks(file, onProgress) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onprogress = (e) => {
+                    if (e.lengthComputable && typeof onProgress === 'function') {
+                        onProgress((e.loaded / e.total) * 50);
+                    }
+                };
+                reader.onload = () => {
+                    const resultStr = String(reader.result || "");
+                    const commaIndex = resultStr.indexOf(",");
+                    const base64Body = commaIndex >= 0 ? resultStr.slice(commaIndex + 1) : resultStr;
+                    const chunks = [];
+                    for (let i = 0; i < base64Body.length; i += RTDB_CHUNK_CHARS) {
+                        chunks.push(base64Body.slice(i, i + RTDB_CHUNK_CHARS));
+                    }
+                    resolve(chunks);
+                };
+                reader.onerror = () => reject(new Error("ファイルの読み込みに失敗しました。"));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function base64ChunksToBlob(chunks, mimeType) {
+            const base64String = Array.isArray(chunks) ? chunks.join("") : String(chunks || "");
+            const binaryString = atob(base64String);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return new Blob([bytes], { type: mimeType || 'application/octet-stream' });
+        }
+
         async function handleUploadWithSixDigitCode() {
-            if (!firebaseReady || !rtdb || !storage) {
-                showToast("Firebase設定（FIREBASE_CONFIG）を設定すると6桁番号機能が使えます。", "error");
+            if (!firebaseReady || !rtdb) {
+                showToast("Firebaseが初期化されていません。", "error");
                 return;
             }
 
             const file = cloudFileInput.files[0];
             if (!file) {
                 showToast("預けるファイルを選択してください。", "error");
+                return;
+            }
+
+            if (file.size > MAX_RTDB_FILE_BYTES) {
+                showToast(`RTDBお預かりは5MB以下を推奨しています（選択: ${formatBytes(file.size)}）。大きなファイルはP2P送信をお試しください。`, "error");
                 return;
             }
 
@@ -647,57 +666,43 @@
             }
 
             if (!isAdminUser(user)) {
-                showToast("アップロードできるのは管理者アカウント（ADMIN_UID）のみです。", "error");
+                showToast("アップロード許可UIDと一致しません。", "error");
                 return;
             }
 
             uploadCodeBtn.disabled = true;
             cloudUploadProgressWrap.classList.remove('hidden');
-            cloudUploadStatusText.textContent = "6桁番号を発行中...";
-            cloudUploadPercent.textContent = "0%";
-            cloudUploadBar.style.width = "0%";
+            cloudUploadStatusText.textContent = "ファイルを変換中...";
+            cloudUploadPercent.textContent = "10%";
+            cloudUploadBar.style.width = "10%";
 
             try {
+                const chunks = await fileToBase64Chunks(file, (pct) => {
+                    cloudUploadBar.style.width = `${pct.toFixed(0)}%`;
+                    cloudUploadPercent.textContent = `${pct.toFixed(0)}%`;
+                });
+
+                cloudUploadStatusText.textContent = "6桁番号を発行・保存中...";
+                cloudUploadBar.style.width = "65%";
+                cloudUploadPercent.textContent = "65%";
+
                 const code = await reserveUniqueSixDigitCode();
                 const now = Date.now();
                 const expiresAt = now + EXPIRATION_MS;
-                const safeFileName = `${now}_${file.name.replace(/[^\w.\-ぁ-んァ-ヶ一-龠]/g, '_')}`;
-                const storagePath = `${STORAGE_FOLDER}/${code}/${safeFileName}`;
-
-                const uploadTask = storage.ref(storagePath).put(file, {
-                    contentType: file.type || 'application/octet-stream'
-                });
-
-                cloudUploadStatusText.textContent = `アップロード中 (${file.name})...`;
-
-                await new Promise((resolve, reject) => {
-                    uploadTask.on(
-                        'state_changed',
-                        (snapshot) => {
-                            const pct = snapshot.totalBytes > 0
-                                ? (snapshot.bytesTransferred / snapshot.totalBytes) * 100
-                                : 0;
-                            cloudUploadBar.style.width = `${pct.toFixed(1)}%`;
-                            cloudUploadPercent.textContent = `${pct.toFixed(0)}%`;
-                        },
-                        (error) => reject(error),
-                        () => resolve()
-                    );
-                });
-
-                const downloadUrl = await uploadTask.snapshot.ref.getDownloadURL();
 
                 await rtdb.ref(`${RTDB_PATH}/${code}`).set({
                     code,
                     fileName: file.name,
                     fileSize: file.size,
                     fileType: file.type || 'application/octet-stream',
-                    storagePath,
-                    downloadUrl,
+                    chunks,
                     createdAt: now,
                     expiresAt,
                     ownerUid: user.uid
                 });
+
+                cloudUploadBar.style.width = "100%";
+                cloudUploadPercent.textContent = "100%";
 
                 const expDate = new Date(expiresAt);
                 const expFormatted = `${expDate.getMonth() + 1}/${expDate.getDate()} ${String(expDate.getHours()).padStart(2, '0')}:${String(expDate.getMinutes()).padStart(2, '0')}`;
@@ -710,7 +715,7 @@
                 showToast(`6桁番号「${code}」を発行しました（24時間有効）`, "success");
                 cloudFileInput.value = "";
             } catch (err) {
-                console.error("Cloud upload error:", err);
+                console.error("RTDB upload error:", err);
                 showToast("お預かりに失敗しました: " + (err.message || err), "error");
                 cloudUploadStatusText.textContent = "エラーが発生しました";
             } finally {
@@ -724,7 +729,7 @@
         // 受け取り側はログイン不要で誰でも6桁番号から確認・取得可能
         async function handlePickupBySixDigitCode() {
             if (!firebaseReady || !rtdb) {
-                showToast("Firebase設定（FIREBASE_CONFIG）を設定すると6桁番号機能が使えます。", "error");
+                showToast("Firebaseが初期化されていません。", "error");
                 return;
             }
 
@@ -747,7 +752,7 @@
 
                 const data = snap.val();
                 if (isExpired(data)) {
-                    await deleteExpiredEntry(code, data);
+                    await deleteExpiredEntry(code);
                     pickupResultArea.innerHTML = `<p class="text-xs text-amber-300">この6桁番号は有効期限（24時間）を過ぎたため消滅しました。</p>`;
                     return;
                 }
@@ -769,17 +774,14 @@
                     </div>
                 `;
 
-                document.getElementById('downloadCloudFileBtn').addEventListener('click', async () => {
+                document.getElementById('downloadCloudFileBtn').addEventListener('click', () => {
                     try {
-                        showToast("ファイルを読み込み中...", "info");
-                        const response = await fetch(data.downloadUrl);
-                        if (!response.ok) throw new Error("ダウンロード取得に失敗しました");
-                        const blob = await response.blob();
+                        const blob = base64ChunksToBlob(data.chunks, data.fileType);
                         addReceivedFile(data.fileName, blob, data.fileSize, `6桁:${code}`);
                         showToast(`ファイルを取得しました: ${data.fileName}`, "success");
                     } catch (dlErr) {
-                        console.error("Download error:", dlErr);
-                        showToast("取得に失敗しました: " + dlErr.message, "error");
+                        console.error("Decode error:", dlErr);
+                        showToast("復元に失敗しました: " + dlErr.message, "error");
                     }
                 });
             } catch (err) {
