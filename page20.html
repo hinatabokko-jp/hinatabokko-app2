@@ -16,10 +16,10 @@
     <!-- Inter Font -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 
-    <!-- Firebase Compat SDK (Auth + Firestore + Storage) -->
+    <!-- Firebase Compat SDK (Auth + Realtime Database + Storage) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 
     <script>
@@ -353,26 +353,25 @@
         // 1. Firebase 設定（ご自身の値に書き換えてください）
         // ==========================================
         const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyD8ptaNampfLNPNeLwShKIIxVWeuA5OpK4",
-  authDomain: "airbridge-5cadd.firebaseapp.com",
-  databaseURL: "https://airbridge-5cadd-default-rtdb.firebaseio.com",
-  projectId: "airbridge-5cadd",
-  storageBucket: "airbridge-5cadd.firebasestorage.app",
-  messagingSenderId: "904249001541",
-  appId: "1:904249001541:web:353ba4860e049165ab452c",
-  measurementId: "G-QS61WXLKCC"
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
         };
 
         // アップロードを許可するご自身のFirebase UID
         // （Firebase Console -> Authentication -> Users で確認できます）
-        const ADMIN_UID = "rGcXVFYgflbzBIYk6A4MFtKhQ0C3";
+        const ADMIN_UID = "YOUR_ADMIN_UID";
 
         const EXPIRATION_MS = 24 * 60 * 60 * 1000; // 24時間
-        const FIRESTORE_COLLECTION = "airbridge_codes";
+        const RTDB_PATH = "airbridge_codes";
         const STORAGE_FOLDER = "airbridge_drops";
 
         let auth = null;
-        let db = null;
+        let rtdb = null;
         let storage = null;
         let currentUser = null;
         let firebaseReady = false;
@@ -386,7 +385,7 @@
         function initFirebase() {
             const hasPlaceholder = !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("YOUR_");
             if (hasPlaceholder) {
-                console.warn("Firebase config is using placeholders. 6-digit code cloud drop is disabled until configured.");
+                console.warn("Firebase config is using placeholders. 6-digit code drop is disabled until configured.");
                 updateAuthUI(null);
                 return;
             }
@@ -395,7 +394,7 @@
                     firebase.initializeApp(FIREBASE_CONFIG);
                 }
                 auth = firebase.auth();
-                db = firebase.firestore();
+                rtdb = firebase.database();
                 storage = firebase.storage();
                 firebaseReady = true;
 
@@ -431,12 +430,12 @@
                 loginBtn.classList.remove('hidden');
                 logoutBtn.classList.add('hidden');
             } else if (isAdminUser(user)) {
-                badge.textContent = `管理者ログイン中`;
+                badge.textContent = "管理者ログイン中";
                 badge.className = "text-[10px] text-emerald-400 font-semibold";
                 loginBtn.classList.add('hidden');
                 logoutBtn.classList.remove('hidden');
             } else {
-                badge.textContent = `権限なし (UID不一致)`;
+                badge.textContent = "権限なし (UID不一致)";
                 badge.className = "text-[10px] text-rose-400 font-semibold";
                 loginBtn.classList.add('hidden');
                 logoutBtn.classList.remove('hidden');
@@ -563,28 +562,25 @@
         }
 
         // ==========================================
-        // 3. 6桁番号お預かり・受け取り & 24時間自動消滅
+        // 3. 6桁番号お預かり・受け取り & 24時間自動消滅 (Realtime Database + Storage)
         // ==========================================
         function generateSixDigitCode() {
             return String(Math.floor(100000 + Math.random() * 900000));
         }
 
-        function isExpired(docData) {
-            if (!docData || !docData.expiresAt) return true;
-            const expMs = typeof docData.expiresAt === 'number'
-                ? docData.expiresAt
-                : (docData.expiresAt.toMillis ? docData.expiresAt.toMillis() : Number(docData.expiresAt));
-            return Date.now() >= expMs;
+        function isExpired(entryData) {
+            if (!entryData || !entryData.expiresAt) return true;
+            return Date.now() >= Number(entryData.expiresAt);
         }
 
-        async function deleteExpiredEntry(code, docData) {
+        async function deleteExpiredEntry(code, entryData) {
             if (!isAdminUser(currentUser)) return;
             try {
-                if (docData && docData.storagePath && storage) {
-                    await storage.ref(docData.storagePath).delete().catch(() => {});
+                if (entryData && entryData.storagePath && storage) {
+                    await storage.ref(entryData.storagePath).delete().catch(() => {});
                 }
-                if (db) {
-                    await db.collection(FIRESTORE_COLLECTION).doc(code).delete().catch(() => {});
+                if (rtdb) {
+                    await rtdb.ref(`${RTDB_PATH}/${code}`).remove().catch(() => {});
                 }
             } catch (err) {
                 console.warn("Expired cleanup error for code:", code, err);
@@ -593,34 +589,36 @@
 
         // 管理者ログイン時に期限切れ（24時間経過）データを掃除
         async function cleanupExpiredCodes() {
-            if (!firebaseReady || !db || !isAdminUser(currentUser)) return;
+            if (!firebaseReady || !rtdb || !isAdminUser(currentUser)) return;
             const now = Date.now();
             try {
-                const snapshot = await db.collection(FIRESTORE_COLLECTION)
-                    .where("expiresAt", "<=", now)
-                    .limit(20)
-                    .get();
+                const snap = await rtdb.ref(RTDB_PATH)
+                    .orderByChild("expiresAt")
+                    .endAt(now)
+                    .limitToFirst(20)
+                    .once('value');
 
-                for (const doc of snapshot.docs) {
-                    await deleteExpiredEntry(doc.id, doc.data());
-                }
+                if (!snap.exists()) return;
+                const promises = [];
+                snap.forEach((childSnap) => {
+                    promises.push(deleteExpiredEntry(childSnap.key, childSnap.val()));
+                });
+                await Promise.all(promises);
             } catch (err) {
-                // Firestoreルールで allow list: if false にしている場合はここで止まります（問題ありません）
-                console.info("Cleanup skipped (list disabled by rules).");
+                console.info("Cleanup skipped or index needed:", err);
             }
         }
 
         async function reserveUniqueSixDigitCode() {
             for (let attempt = 0; attempt < 10; attempt++) {
                 const code = generateSixDigitCode();
-                const docRef = db.collection(FIRESTORE_COLLECTION).doc(code);
-                const snap = await docRef.get();
+                const snap = await rtdb.ref(`${RTDB_PATH}/${code}`).once('value');
 
-                if (!snap.exists) {
+                if (!snap.exists()) {
                     return code;
                 }
 
-                const existing = snap.data();
+                const existing = snap.val();
                 if (isExpired(existing)) {
                     await deleteExpiredEntry(code, existing);
                     return code;
@@ -630,7 +628,7 @@
         }
 
         async function handleUploadWithSixDigitCode() {
-            if (!firebaseReady || !db || !storage) {
+            if (!firebaseReady || !rtdb || !storage) {
                 showToast("Firebase設定（FIREBASE_CONFIG）を設定すると6桁番号機能が使えます。", "error");
                 return;
             }
@@ -689,7 +687,7 @@
 
                 const downloadUrl = await uploadTask.snapshot.ref.getDownloadURL();
 
-                await db.collection(FIRESTORE_COLLECTION).doc(code).set({
+                await rtdb.ref(`${RTDB_PATH}/${code}`).set({
                     code,
                     fileName: file.name,
                     fileSize: file.size,
@@ -725,7 +723,7 @@
 
         // 受け取り側はログイン不要で誰でも6桁番号から確認・取得可能
         async function handlePickupBySixDigitCode() {
-            if (!firebaseReady || !db) {
+            if (!firebaseReady || !rtdb) {
                 showToast("Firebase設定（FIREBASE_CONFIG）を設定すると6桁番号機能が使えます。", "error");
                 return;
             }
@@ -740,15 +738,14 @@
             pickupResultArea.innerHTML = `<p class="text-xs text-slate-400">番号「${escapeHtml(code)}」を確認中...</p>`;
 
             try {
-                const docRef = db.collection(FIRESTORE_COLLECTION).doc(code);
-                const snap = await docRef.get();
+                const snap = await rtdb.ref(`${RTDB_PATH}/${code}`).once('value');
 
-                if (!snap.exists) {
+                if (!snap.exists()) {
                     pickupResultArea.innerHTML = `<p class="text-xs text-rose-300">該当するファイルが見つかりません（番号違い、または24時間経過で消滅済み）。</p>`;
                     return;
                 }
 
-                const data = snap.data();
+                const data = snap.val();
                 if (isExpired(data)) {
                     await deleteExpiredEntry(code, data);
                     pickupResultArea.innerHTML = `<p class="text-xs text-amber-300">この6桁番号は有効期限（24時間）を過ぎたため消滅しました。</p>`;
