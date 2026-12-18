@@ -90,6 +90,3 @@ window.TARGET_PROJECTS = [
     }
   }
 ];
-```[cite: 4]
-
-<FollowUp label="db-viewer.js も確認して iframe 表示や不要処理の整理をしますか？" query="db-viewer.js の中身も確認して、不要な処理の削除や iframe 表示に合わせた調整が必要か教えてください。"/>
