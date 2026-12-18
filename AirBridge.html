@@ -388,7 +388,7 @@
                     <div class="flex items-center gap-2">
                         <span id="authStatusBadge" class="text-[10px] text-slate-400">未ログイン（管理者用）</span>
                         <button id="googleLoginBtn" type="button"
-                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 font-medium transition flex items-center gap-1.5">
+                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 font-medium transition flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
                             <i class="fa-brands fa-google text-teal-400"></i> ログイン
                         </button>
                         <button id="googleLogoutBtn" type="button"
@@ -404,7 +404,7 @@
                         file:text-xs file:font-semibold file:bg-slate-800 file:text-teal-300
                         hover:file:bg-slate-700 cursor-pointer">
                     <button id="uploadCodeBtn" type="button"
-                        class="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 active:scale-95 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-md">
+                        class="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 active:scale-95 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
                         <i class="fa-solid fa-cloud-arrow-up"></i> 預けて発行
                     </button>
                 </div>
@@ -540,6 +540,7 @@
         let rtdb = null;
         let currentUser = null;
         let firebaseReady = false;
+        let googleSignInPromise = null;
 
         // ==========================================
         // View Navigation State
@@ -791,21 +792,43 @@
                 showToast("Firebaseが初期化されていません。", "error");
                 return null;
             }
-            const provider = new firebase.auth.GoogleAuthProvider();
-            try {
-                const result = await auth.signInWithPopup(provider);
-                const user = result.user;
-                if (!isAdminUser(user)) {
-                    showToast("アップロード許可UIDと一致しません。", "error");
-                } else {
-                    showToast("管理者としてログインしました！", "success");
-                }
-                return user;
-            } catch (err) {
-                console.error("Google sign-in error:", err);
-                showToast("Googleログインに失敗しました: " + (err.message || err.code), "error");
-                return null;
+
+            // すでにポップアップ認証が進行中なら、その完了を待つ
+            if (googleSignInPromise) {
+                return googleSignInPromise;
             }
+
+            const provider = new firebase.auth.GoogleAuthProvider();
+            googleLoginBtn.disabled = true;
+
+            googleSignInPromise = (async () => {
+                try {
+                    const result = await auth.signInWithPopup(provider);
+                    const user = result.user;
+                    if (!isAdminUser(user)) {
+                        showToast("アップロード許可UIDと一致しません。", "error");
+                    } else {
+                        showToast("管理者としてログインしました！", "success");
+                    }
+                    return user;
+                } catch (err) {
+                    if (err && err.code === "auth/cancelled-popup-request") {
+                        return currentUser || null;
+                    }
+                    if (err && err.code === "auth/popup-closed-by-user") {
+                        showToast("ログインがキャンセルされました。", "info");
+                        return null;
+                    }
+                    console.error("Google sign-in error:", err);
+                    showToast("Googleログインに失敗しました: " + (err.message || err.code), "error");
+                    return null;
+                } finally {
+                    googleSignInPromise = null;
+                    googleLoginBtn.disabled = false;
+                }
+            })();
+
+            return googleSignInPromise;
         }
 
         async function signOutGoogle() {
@@ -1023,6 +1046,8 @@
         }
 
         async function handleUploadWithSixDigitCode() {
+            if (uploadCodeBtn.disabled || googleSignInPromise) return;
+
             if (!firebaseReady || !rtdb) {
                 showToast("Firebaseが初期化されていません。", "error");
                 return;
@@ -1039,25 +1064,26 @@
                 return;
             }
 
-            // アップロード時だけGoogle認証を要求
-            let user = currentUser;
-            if (!user) {
-                user = await signInWithGoogleForUpload();
-                if (!user) return;
-            }
-
-            if (!isAdminUser(user)) {
-                showToast("アップロード許可UIDと一致しません。", "error");
-                return;
-            }
-
             uploadCodeBtn.disabled = true;
-            cloudUploadProgressWrap.classList.remove('hidden');
-            cloudUploadStatusText.textContent = "ファイルを変換中...";
-            cloudUploadPercent.textContent = "10%";
-            cloudUploadBar.style.width = "10%";
 
             try {
+                // アップロード時だけGoogle認証を要求
+                let user = currentUser;
+                if (!user) {
+                    user = await signInWithGoogleForUpload();
+                    if (!user) return;
+                }
+
+                if (!isAdminUser(user)) {
+                    showToast("アップロード許可UIDと一致しません。", "error");
+                    return;
+                }
+
+                cloudUploadProgressWrap.classList.remove('hidden');
+                cloudUploadStatusText.textContent = "ファイルを変換中...";
+                cloudUploadPercent.textContent = "10%";
+                cloudUploadBar.style.width = "10%";
+
                 const chunks = await fileToBase64Chunks(file, (pct) => {
                     cloudUploadBar.style.width = `${pct.toFixed(0)}%`;
                     cloudUploadPercent.textContent = `${pct.toFixed(0)}%`;
