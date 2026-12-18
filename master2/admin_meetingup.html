@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MEETING UP - 管理者画面</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        html, body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            touch-action: manipulation;
+            margin: 0;
+            padding: 0;
+        }
+
+        .brand-gradient-text {
+            background: linear-gradient(90deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-gradient-bg {
+            background: linear-gradient(90deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen w-full flex flex-col items-center justify-center p-3 sm:p-6 overflow-x-hidden">
+
+    <!-- 管理者認証画面（bodyに直接表示） -->
+    <section id="adminPassSection" class="glass-panel w-full max-w-sm p-5 sm:p-6 rounded-2xl space-y-4 border border-slate-700 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center space-x-2">
+                <div class="w-8 h-8 rounded-full brand-gradient-bg flex items-center justify-center font-bold text-white shadow-lg shrink-0">
+                    <i class="fa-solid fa-lock text-xs"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-slate-100 text-base leading-tight">管理者認証</h1>
+                    <p class="text-[11px] brand-gradient-text font-extrabold tracking-wide">MEETING UP</p>
+                </div>
+            </div>
+        </div>
+        <div class="space-y-3">
+            <div>
+                <label class="block text-sm text-slate-400 mb-1.5">あいことばを入力してください</label>
+                <input type="password" id="inputAdminPasscode" placeholder="あいことば" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500">
+            </div>
+            <button id="btnSubmitAdminPass" class="w-full bg-amber-600 hover:bg-amber-500 py-2.5 text-sm font-bold rounded-xl text-white shadow transition active:scale-[0.99]">
+                認証して入室
+            </button>
+        </div>
+    </section>
+
+    <!-- 管理者ダッシュボード（bodyに直接表示・有効幅に応じて自動調整） -->
+    <section id="adminDashboardSection" class="hidden glass-panel w-full max-w-5xl p-4 sm:p-6 rounded-2xl space-y-5 border border-slate-700 shadow-2xl">
+        <!-- Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div class="flex items-center space-x-2.5">
+                <div class="w-8 h-8 rounded-full brand-gradient-bg flex items-center justify-center font-bold text-white shadow-lg shrink-0">
+                    <i class="fa-solid fa-user-shield text-xs"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-slate-100 text-lg leading-tight">管理者ダッシュボード</h1>
+                    <p class="text-[11px] brand-gradient-text font-bold tracking-wide">MEETING UP</p>
+                </div>
+            </div>
+            <button id="btnLogoutAdmin" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>ロック（認証画面へ戻る）</span>
+            </button>
+        </div>
+
+        <!-- Security & Access Restriction Toggle -->
+        <div class="glass-panel p-3.5 sm:p-4 rounded-xl border border-slate-800 flex justify-between items-center gap-3 bg-slate-900/60">
+            <div>
+                <span class="font-bold text-sm text-slate-200 block">未認識端末のアクセス制限</span>
+                <span class="text-xs text-slate-400">登録履歴のない新規端末からの接続を制限</span>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" id="toggleAccessRestriction" class="sr-only peer">
+                <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+            </label>
+        </div>
+
+        <!-- Responsive Grid (幅が広い時は横並び、狭い時は縦並び) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            <!-- User Management -->
+            <div class="space-y-2.5 bg-slate-900/40 p-3.5 rounded-xl border border-slate-800/80 flex flex-col">
+                <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center space-x-1.5">
+                    <i class="fa-solid fa-users text-purple-400"></i>
+                    <span>登録ユーザー管理</span>
+                </h2>
+                <div id="adminUserList" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar pr-0.5 flex-1"></div>
+            </div>
+
+            <!-- Active Rooms Management -->
+            <div class="space-y-2.5 bg-slate-900/40 p-3.5 rounded-xl border border-slate-800/80 flex flex-col">
+                <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center space-x-1.5">
+                    <i class="fa-solid fa-door-open text-emerald-400"></i>
+                    <span>ルーム管理</span>
+                </h2>
+                <div id="adminRoomList" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar pr-0.5 flex-1"></div>
+            </div>
+
+            <!-- Chat Messages Management -->
+            <div class="space-y-2.5 bg-slate-900/40 p-3.5 rounded-xl border border-slate-800/80 flex flex-col md:col-span-2 lg:col-span-1">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center space-x-1.5 shrink-0">
+                        <i class="fa-solid fa-comments text-amber-400"></i>
+                        <span>メッセージ管理</span>
+                    </h2>
+                    <select id="adminMessageRoomSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500 max-w-[160px] truncate">
+                        <option value="">ルームを選択</option>
+                    </select>
+                </div>
+                <div id="adminMessageList" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar pr-0.5 flex-1"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Floating Alert / Toast Box -->
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 bg-slate-800 text-slate-100 border border-purple-500 px-4 py-2.5 rounded-full shadow-2xl text-sm font-semibold flex items-center space-x-2 whitespace-nowrap">
+        <span id="toastMessage"></span>
+    </div>
+
+    <!-- Firebase SDKs & Admin Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getDatabase, ref, set, onValue, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD7zMaJys6IGRN1gV0cPEQveVO6Oq7hNlM",
+            authDomain: "meetingupapp-99624.firebaseapp.com",
+            databaseURL: "https://meetingupapp-99624-default-rtdb.firebaseio.com",
+            projectId: "meetingupapp-99624",
+            storageBucket: "meetingupapp-99624.firebasestorage.app",
+            messagingSenderId: "675238703207",
+            appId: "1:675238703207:web:64a2d64c1e33340e47e4c2",
+            measurementId: "G-7Q2KK5ZDB1"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        const STATE = {
+            rooms: {},
+            users: [],
+            selectedRoomId: "",
+            accessRestricted: false,
+            isAuthenticated: false,
+            chatUnsubscribe: null
+        };
+
+        document.addEventListener("DOMContentLoaded", () => {
+            initApp();
+            setupIframeAutoResize();
+        });
+
+        function initApp() {
+            signInAnonymously(auth).then(() => {
+                subscribeData();
+            }).catch(err => {
+                console.error("Firebase Auth Error:", err);
+                subscribeData();
+            });
+            bindEvents();
+        }
+
+        function subscribeData() {
+            onValue(ref(db, "rooms"), (snapshot) => {
+                STATE.rooms = snapshot.val() || {};
+                updateRoomSelectOptions();
+                if (STATE.isAuthenticated) {
+                    renderAdminUsers();
+                    renderAdminRooms();
+                }
+                notifyParentResize();
+            });
+
+            onValue(ref(db, "users"), (snapshot) => {
+                const data = snapshot.val();
+                STATE.users = data ? Object.keys(data).map(key => ({ uid: key, ...data[key] })) : [];
+                if (STATE.isAuthenticated) {
+                    renderAdminUsers();
+                }
+                notifyParentResize();
+            });
+
+            onValue(ref(db, "system/accessRestricted"), (snapshot) => {
+                STATE.accessRestricted = snapshot.val() || false;
+                const toggle = document.getElementById("toggleAccessRestriction");
+                if (toggle) toggle.checked = STATE.accessRestricted;
+            });
+        }
+
+        function bindEvents() {
+            const passInput = document.getElementById("inputAdminPasscode");
+            const submitBtn = document.getElementById("btnSubmitAdminPass");
+
+            submitBtn.addEventListener("click", handleAuthSubmit);
+            passInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") handleAuthSubmit();
+            });
+
+            document.getElementById("btnLogoutAdmin").addEventListener("click", () => {
+                STATE.isAuthenticated = false;
+                passInput.value = "";
+                document.getElementById("adminDashboardSection").classList.add("hidden");
+                document.getElementById("adminPassSection").classList.remove("hidden");
+                document.body.classList.add("justify-center");
+                notifyParentResize();
+            });
+
+            document.getElementById("toggleAccessRestriction").addEventListener("change", (e) => {
+                const restricted = e.target.checked;
+                set(ref(db, "system/accessRestricted"), restricted).then(() => {
+                    showToast(restricted ? "未認識端末からのアクセスを制限しました" : "アクセス制限を解除しました");
+                });
+            });
+
+            document.getElementById("adminMessageRoomSelect").addEventListener("change", (e) => {
+                subscribeRoomMessages(e.target.value);
+            });
+        }
+
+        function handleAuthSubmit() {
+            const pass = document.getElementById("inputAdminPasscode").value.trim();
+            if (pass === "0813") {
+                STATE.isAuthenticated = true;
+                document.getElementById("adminPassSection").classList.add("hidden");
+                document.getElementById("adminDashboardSection").classList.remove("hidden");
+                document.body.classList.remove("justify-center");
+                renderAdminUsers();
+                renderAdminRooms();
+                renderAdminMessages({});
+                if (STATE.selectedRoomId) {
+                    subscribeRoomMessages(STATE.selectedRoomId);
+                }
+                notifyParentResize();
+            } else {
+                showToast("あいことばが違います");
+            }
+        }
+
+        function updateRoomSelectOptions() {
+            const select = document.getElementById("adminMessageRoomSelect");
+            if (!select) return;
+            const prevValue = STATE.selectedRoomId || select.value;
+            const entries = Object.entries(STATE.rooms || {});
+
+            select.innerHTML = '<option value="">ルームを選択</option>';
+            entries.forEach(([roomId, room]) => {
+                const opt = document.createElement("option");
+                opt.value = roomId;
+                opt.textContent = `${room.name || "名称未設定"} (${roomId})`;
+                select.appendChild(opt);
+            });
+
+            if (prevValue && STATE.rooms[prevValue]) {
+                select.value = prevValue;
+            } else {
+                STATE.selectedRoomId = "";
+                select.value = "";
+            }
+        }
+
+        function subscribeRoomMessages(roomId) {
+            if (STATE.chatUnsubscribe) {
+                STATE.chatUnsubscribe();
+                STATE.chatUnsubscribe = null;
+            }
+            STATE.selectedRoomId = roomId;
+            if (!roomId) {
+                renderAdminMessages({});
+                return;
+            }
+            STATE.chatUnsubscribe = onValue(ref(db, `rooms/${roomId}/messages`), (snapshot) => {
+                renderAdminMessages(snapshot.val() || {});
+                notifyParentResize();
+            });
+        }
+
+        function renderAdminUsers() {
+            const userContainer = document.getElementById("adminUserList");
+            if (!userContainer) return;
+            userContainer.innerHTML = "";
+
+            if (STATE.users.length === 0) {
+                userContainer.innerHTML = '<div class="text-slate-500 text-sm text-center py-4">登録ユーザーはいません</div>';
+                return;
+            }
+
+            STATE.users.forEach(u => {
+                const joinedRoomIds = Object.keys(STATE.rooms || {}).filter(rId =>
+                    STATE.rooms[rId].members && STATE.rooms[rId].members[u.uid]
+                );
+                const isJoined = joinedRoomIds.length > 0;
+
+                const row = document.createElement("div");
+                row.className = "flex justify-between items-center gap-2 glass-panel p-2.5 rounded-lg text-sm border border-slate-800";
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="flex items-center space-x-1.5 flex-wrap">
+                            <span class="font-bold text-slate-200 truncate">${escapeHtml(u.nickname || "名称未設定")}</span>
+                            ${isJoined ? `<span class="bg-purple-500/20 text-purple-300 text-xs px-1.5 py-0.5 rounded font-semibold shrink-0">入室中 (${joinedRoomIds.length})</span>` : ''}
+                        </div>
+                        <span class="text-xs text-slate-500 block font-mono truncate">UID: ${escapeHtml(u.uid)}</span>
+                    </div>
+                    <div class="flex items-center space-x-1.5 shrink-0">
+                        ${isJoined ? `<button class="btn-kick-user bg-amber-600 text-white text-xs px-2 py-1 rounded font-bold hover:bg-amber-700 transition">退室</button>` : ''}
+                        <button class="btn-delete-user bg-rose-600 text-white text-xs px-2 py-1 rounded font-bold hover:bg-rose-700 transition">削除</button>
+                    </div>
+                `;
+
+                if (isJoined) {
+                    row.querySelector(".btn-kick-user").addEventListener("click", () => {
+                        if (confirm(`ユーザー「${u.nickname}」を入室中の全ルームから強制退室させますか？`)) {
+                            const tasks = [];
+                            joinedRoomIds.forEach(rId => {
+                                tasks.push(remove(ref(db, `rooms/${rId}/members/${u.uid}`)));
+                                tasks.push(remove(ref(db, `rooms/${rId}/locations/${u.uid}`)));
+                            });
+                            Promise.all(tasks).then(() => {
+                                showToast(`「${u.nickname}」を退室させました`);
+                            });
+                        }
+                    });
+                }
+
+                row.querySelector(".btn-delete-user").addEventListener("click", () => {
+                    if (confirm(`ユーザー「${u.nickname}」のデータを削除しますか？`)) {
+                        const tasks = [remove(ref(db, `users/${u.uid}`))];
+                        Object.keys(STATE.rooms || {}).forEach(rId => {
+                            tasks.push(remove(ref(db, `rooms/${rId}/members/${u.uid}`)));
+                            tasks.push(remove(ref(db, `rooms/${rId}/locations/${u.uid}`)));
+                        });
+                        Promise.all(tasks).then(() => {
+                            showToast("ユーザーデータを削除しました");
+                        });
+                    }
+                });
+
+                userContainer.appendChild(row);
+            });
+        }
+
+        function renderAdminRooms() {
+            const roomContainer = document.getElementById("adminRoomList");
+            if (!roomContainer) return;
+            roomContainer.innerHTML = "";
+
+            const entries = Object.entries(STATE.rooms || {});
+            if (entries.length === 0) {
+                roomContainer.innerHTML = '<div class="text-slate-500 text-sm text-center py-4">ルームはありません</div>';
+                return;
+            }
+
+            entries.forEach(([roomId, room]) => {
+                const memberCount = room.members ? Object.keys(room.members).length : 0;
+                const row = document.createElement("div");
+                row.className = "flex justify-between items-center gap-2 glass-panel p-2.5 rounded-lg text-sm border border-slate-800";
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <span class="font-bold text-slate-200 block truncate">${escapeHtml(room.name || "名称未設定")}</span>
+                        <span class="text-xs text-slate-400 block font-mono">ID: ${escapeHtml(roomId)} (${memberCount}/2名)</span>
+                    </div>
+                    <button class="bg-rose-600 text-white text-xs px-2.5 py-1 rounded font-bold shadow hover:bg-rose-700 shrink-0">削除</button>
+                `;
+                row.querySelector("button").addEventListener("click", () => {
+                    if (confirm(`ルーム「${room.name}」（ID: ${roomId}）を削除しますか？`)) {
+                        remove(ref(db, `rooms/${roomId}`)).then(() => {
+                            showToast("ルームを削除しました");
+                        });
+                    }
+                });
+                roomContainer.appendChild(row);
+            });
+        }
+
+        function renderAdminMessages(messages) {
+            const msgContainer = document.getElementById("adminMessageList");
+            if (!msgContainer) return;
+            msgContainer.innerHTML = "";
+
+            if (!STATE.selectedRoomId) {
+                msgContainer.innerHTML = '<div class="text-slate-500 text-sm text-center py-4">上のドロップダウンからルームを選択してください</div>';
+                return;
+            }
+
+            const entries = Object.entries(messages || {});
+            if (entries.length === 0) {
+                msgContainer.innerHTML = '<div class="text-slate-500 text-sm text-center py-4">メッセージ履歴はありません</div>';
+                return;
+            }
+
+            entries.forEach(([key, msg]) => {
+                const row = document.createElement("div");
+                row.className = "flex justify-between items-center gap-2 glass-panel p-2.5 rounded-lg text-sm border border-slate-800";
+                row.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center space-x-2">
+                            <span class="font-bold text-purple-300 truncate">${escapeHtml(msg.sender || "不明")}</span>
+                            <span class="text-xs text-slate-500 shrink-0">${escapeHtml(msg.time || "")}</span>
+                        </div>
+                        <div class="text-slate-200 truncate mt-0.5">${escapeHtml(msg.text || "")}</div>
+                    </div>
+                    <button class="btn-delete-msg bg-rose-600 text-white text-xs px-2.5 py-1 rounded font-bold hover:bg-rose-700 transition shrink-0">削除</button>
+                `;
+                row.querySelector(".btn-delete-msg").addEventListener("click", () => {
+                    if (confirm("このメッセージを削除しますか？")) {
+                        remove(ref(db, `rooms/${STATE.selectedRoomId}/messages/${key}`)).then(() => {
+                            showToast("メッセージを削除しました");
+                        });
+                    }
+                });
+                msgContainer.appendChild(row);
+            });
+        }
+
+        // iframe内のコンテンツサイズ変化を親ウィンドウ(master.html)へ通知する機能
+        function setupIframeAutoResize() {
+            const ro = new ResizeObserver(() => {
+                notifyParentResize();
+            });
+            ro.observe(document.body);
+            window.addEventListener("resize", notifyParentResize);
+        }
+
+        function notifyParentResize() {
+            if (window.parent && window.parent !== window) {
+                const height = document.documentElement.scrollHeight;
+                window.parent.postMessage({
+                    type: "IFRAME_RESIZE",
+                    source: "admin_meetingup",
+                    height: height
+                }, "*");
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            document.getElementById("toastMessage").innerText = message;
+            toast.classList.remove("hidden");
+            setTimeout(() => {
+                toast.classList.add("hidden");
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
