@@ -9,6 +9,47 @@
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <style>
+    .admin-iframe-wrapper {
+      margin-top: 16px;
+      width: 100%;
+      min-height: 640px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .admin-iframe-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .admin-iframe-target {
+      opacity: 0.85;
+      word-break: break-all;
+    }
+    .admin-iframe-close {
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+    #admin-iframe {
+      display: block;
+      width: 100%;
+      height: 72vh;
+      min-height: 560px;
+      border: 0;
+      background: transparent;
+    }
+  </style>
 </head>
 <body>
 
@@ -51,215 +92,21 @@
       <div class="glass-card admin-card">
         <div id="project-tabs" class="project-tabs"></div>
 
-        <!-- 画面内専用コントロール表示スペース（インラインフレーム領域） -->
-        <div id="inline-project-workspaces" class="inline-workspaces">
-
-          <!-- MEMO 専用管理スペース -->
-          <section id="memoInlinePanel" class="memo-adm-inline-box inline-workspace-panel" hidden>
-            <div class="memo-adm-header">
-              <h3 class="memo-adm-title">
-                <i class="fa-solid fa-sliders memo-adm-icon"></i>管理画面（MEMO）
-              </h3>
-              <button id="memoBtnCloseAdmin" class="memo-adm-close-btn" type="button" title="閉じる">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
-            </div>
-
-            <div id="memoConnectionStatus" class="memo-adm-conn">
-              MEMO データベースに接続中...
-            </div>
-
-            <!-- あいことばの変更 -->
-            <div class="memo-adm-card memo-adm-row-between">
-              <div>
-                <div class="memo-adm-label">あいことばの変更</div>
-                <div class="memo-adm-sub">入室用のあいことばを新しく設定します</div>
-              </div>
-              <div class="memo-adm-pass-group">
-                <input
-                  type="text"
-                  id="memoNewPasscodeInput"
-                  class="memo-adm-input"
-                  placeholder="新しいあいことば"
-                />
-                <button type="button" id="memoUpdatePasscodeBtn" class="memo-adm-btn memo-adm-btn-primary">
-                  変更
-                </button>
-              </div>
-            </div>
-
-            <!-- 新規ロック（ルームロック） -->
-            <div class="memo-adm-card memo-adm-row-between">
-              <div>
-                <div class="memo-adm-label">新規ロック（ルームロック）</div>
-                <div class="memo-adm-sub">未登録ユーザーの新規入室を拒否します</div>
-              </div>
-              <label class="memo-adm-switch">
-                <input type="checkbox" id="memoRoomLockToggle">
-                <span class="memo-adm-slider"></span>
-              </label>
-            </div>
-
-            <!-- ユーザー一覧・アクセス管理 -->
-            <div class="memo-adm-section">
-              <div class="memo-adm-section-title">ユーザー一覧・アクセス管理</div>
-              <div id="memoAdminUsersList" class="memo-adm-list"></div>
-            </div>
-          </section>
-
-          <!-- MeetingUp 専用管理スペース（インライン表示） -->
-          <section id="muInlinePanel" class="mu-inline-box inline-workspace-panel" hidden>
-            <div class="mu-modal-header">
-              <h3 class="mu-modal-title">
-                <i class="fa-solid fa-user-shield mu-icon-amber"></i>管理者ダッシュボード（MeetingUp）
-              </h3>
-              <button id="muBtnCloseAdmin" class="mu-close-btn" type="button" title="閉じる">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
-            </div>
-
-            <div id="muConnectionStatus" class="mu-conn-badge">
-              MeetingUpApp データベースに接続中...
-            </div>
-
-            <div class="mu-card mu-toggle-row">
-              <div>
-                <span class="mu-label-main">未認識端末のアクセス制限</span>
-                <span class="mu-label-sub">登録履歴のない新規端末からの接続を制限</span>
-              </div>
-              <label class="mu-switch">
-                <input type="checkbox" id="muToggleAccessRestriction">
-                <span class="mu-slider"></span>
-              </label>
-            </div>
-
-            <div class="mu-section">
-              <h4 class="mu-section-title">登録ユーザー管理</h4>
-              <div id="muAdminUserList" class="mu-scroll-list"></div>
-            </div>
-
-            <div class="mu-section mu-section-divider">
-              <h4 class="mu-section-title">ルーム管理</h4>
-              <div id="muAdminRoomList" class="mu-scroll-list mu-scroll-sm"></div>
-            </div>
-
-            <div class="mu-section mu-section-divider">
-              <h4 class="mu-section-title">メッセージ管理</h4>
-              <div id="muAdminMessageList" class="mu-scroll-list"></div>
-            </div>
-          </section>
-
-          <!-- FamilyChat 専用管理スペース（インライン表示） -->
-          <section id="familyChatInlinePanel" class="memo-adm-inline-box inline-workspace-panel" hidden>
-            <div class="memo-adm-header">
-              <h3 class="memo-adm-title">
-                <i class="fa-solid fa-comments memo-adm-icon"></i>管理画面（FamilyChat）
-              </h3>
-              <button id="fcBtnCloseAdmin" class="memo-adm-close-btn" type="button" title="閉じる">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
-            </div>
-
-            <div id="fcConnectionStatus" class="memo-adm-conn">
-              FamilyChat データベースに接続中...
-            </div>
-
-            <!-- 新規入室の制限（ルームロック） -->
-            <div class="memo-adm-card memo-adm-row-between">
-              <div>
-                <div class="memo-adm-label">新規入室の制限（ルームロック）</div>
-                <div class="memo-adm-sub">有効にすると、既存登録済みの端末以外からの新規入室を拒否します</div>
-              </div>
-              <label class="memo-adm-switch">
-                <input type="checkbox" id="fcRoomLockToggle">
-                <span class="memo-adm-slider"></span>
-              </label>
-            </div>
-
-            <!-- あいことばの変更 -->
-            <div class="memo-adm-card memo-adm-row-between">
-              <div>
-                <div class="memo-adm-label">あいことばの変更</div>
-                <div class="memo-adm-sub">チャット入室に必要なあいことばを変更します</div>
-              </div>
-              <div class="memo-adm-pass-group">
-                <input
-                  type="text"
-                  id="fcNewPasscodeInput"
-                  class="memo-adm-input"
-                  placeholder="新しいあいことばを入力"
-                />
-                <button type="button" id="fcUpdatePasscodeBtn" class="memo-adm-btn memo-adm-btn-primary">
-                  変更する
-                </button>
-              </div>
-            </div>
-
-            <!-- アクセスユーザー管理 -->
-            <div class="memo-adm-section">
-              <div class="memo-adm-section-title">
-                アクセスユーザー管理 <span id="fcUserCountBadge">0名</span>
-              </div>
-              <div id="fcAdminUserList" class="memo-adm-list"></div>
-            </div>
-          </section>
-
-          <!-- FamilyChat2 専用管理スペース（インライン表示） -->
-          <section id="familyChat2InlinePanel" class="memo-adm-inline-box inline-workspace-panel" hidden>
-            <div class="memo-adm-header">
-              <h3 class="memo-adm-title">
-                <i class="fa-solid fa-comments memo-adm-icon"></i>管理画面（FamilyChat2）
-              </h3>
-              <button id="fc2BtnCloseAdmin" class="memo-adm-close-btn" type="button" title="閉じる">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
-            </div>
-
-            <div id="fc2ConnectionStatus" class="memo-adm-conn">
-              FamilyChat2 データベースに接続中...
-            </div>
-
-            <!-- 新規入室の制限（ルームロック） -->
-            <div class="memo-adm-card memo-adm-row-between">
-              <div>
-                <div class="memo-adm-label">新規入室の制限（ルームロック）</div>
-                <div class="memo-adm-sub">有効にすると、既存登録済みの端末以外からの新規入室を拒否します</div>
-              </div>
-              <label class="memo-adm-switch">
-                <input type="checkbox" id="fc2RoomLockToggle">
-                <span class="memo-adm-slider"></span>
-              </label>
-            </div>
-
-            <!-- あいことばの変更 -->
-            <div class="memo-adm-card memo-adm-row-between">
-              <div>
-                <div class="memo-adm-label">あいことばの変更</div>
-                <div class="memo-adm-sub">チャット入室に必要なあいことばを変更します</div>
-              </div>
-              <div class="memo-adm-pass-group">
-                <input
-                  type="text"
-                  id="fc2NewPasscodeInput"
-                  class="memo-adm-input"
-                  placeholder="新しいあいことばを入力"
-                />
-                <button type="button" id="fc2UpdatePasscodeBtn" class="memo-adm-btn memo-adm-btn-primary">
-                  変更する
-                </button>
-              </div>
-            </div>
-
-            <!-- アクセスユーザー管理 -->
-            <div class="memo-adm-section">
-              <div class="memo-adm-section-title">
-                アクセスユーザー管理 <span id="fc2UserCountBadge">0名</span>
-              </div>
-              <div id="fc2AdminUserList" class="memo-adm-list"></div>
-            </div>
-          </section>
-
-        </div>
+        <!-- 各アプリ管理画面を表示するインラインフレーム領域 -->
+        <section id="admin-frame-container" class="admin-iframe-wrapper" hidden>
+          <div class="admin-iframe-toolbar">
+            <span id="admin-iframe-target" class="admin-iframe-target"></span>
+            <button id="close-admin-iframe-btn" class="admin-iframe-close" type="button" title="閉じる">
+              <i class="fa-solid fa-xmark"></i> 閉じる
+            </button>
+          </div>
+          <iframe
+            id="admin-iframe"
+            title="アプリ別管理画面"
+            loading="lazy"
+            referrerpolicy="same-origin"
+          ></iframe>
+        </section>
 
         <p class="uid-info">ログイン中UID: <code id="user-uid"></code></p>
       </div>
@@ -330,9 +177,95 @@
   <script src="auth.js"></script>
   <script src="projects-config.js"></script>
   <script src="db-viewer.js"></script>
-  <script src="meetingup-admin.js"></script>
-  <script src="memo-admin.js"></script>
-  <script src="familychat-admin.js"></script>
-  <script src="familychat2-admin.js"></script>
+
+  <!-- 選択されたアプリの admin_<アプリ名>.html を iframe に表示 -->
+  <script>
+    (function () {
+      const KNOWN_APPS = [
+        "airmessage",
+        "familychat2",
+        "familychat",
+        "memo",
+        "meetingup"
+      ];
+
+      const tabsEl = document.getElementById("project-tabs");
+      const containerEl = document.getElementById("admin-frame-container");
+      const iframeEl = document.getElementById("admin-iframe");
+      const targetEl = document.getElementById("admin-iframe-target");
+      const closeBtnEl = document.getElementById("close-admin-iframe-btn");
+      const badgeEl = document.getElementById("active-project-badge");
+
+      function resolveAppSlug(el) {
+        if (!el) return null;
+        const explicit =
+          el.dataset.app ||
+          el.dataset.project ||
+          el.dataset.target ||
+          el.getAttribute("data-app");
+
+        const rawCandidates = [
+          explicit,
+          el.value,
+          el.textContent
+        ]
+          .filter(Boolean)
+          .map((s) => s.toLowerCase().replace(/\s+/g, "").replace(/^admin_|\.html$/g, ""));
+
+        for (const candidate of rawCandidates) {
+          if (KNOWN_APPS.includes(candidate)) {
+            return candidate;
+          }
+          const matched = KNOWN_APPS.find((app) => candidate.includes(app));
+          if (matched) return matched;
+        }
+        return null;
+      }
+
+      function openAdminFrame(appSlug) {
+        if (!appSlug || !iframeEl || !containerEl) return;
+        const fileName = `admin_${appSlug}.html`;
+        if (iframeEl.getAttribute("src") !== fileName) {
+          iframeEl.setAttribute("src", fileName);
+        }
+        if (targetEl) {
+          targetEl.textContent = fileName;
+        }
+        if (badgeEl) {
+          badgeEl.textContent = appSlug;
+        }
+        containerEl.hidden = false;
+      }
+
+      function closeAdminFrame() {
+        if (!containerEl || !iframeEl) return;
+        containerEl.hidden = true;
+        iframeEl.removeAttribute("src");
+        if (targetEl) {
+          targetEl.textContent = "";
+        }
+      }
+
+      if (tabsEl) {
+        tabsEl.addEventListener("click", (event) => {
+          const btn = event.target.closest("button, [role='tab'], a");
+          if (!btn || !tabsEl.contains(btn)) return;
+          const appSlug = resolveAppSlug(btn);
+          if (appSlug) {
+            openAdminFrame(appSlug);
+          }
+        });
+      }
+
+      if (closeBtnEl) {
+        closeBtnEl.addEventListener("click", closeAdminFrame);
+      }
+
+      window.MasterAdminFrame = {
+        open: openAdminFrame,
+        close: closeAdminFrame
+      };
+    })();
+  </script>
 </body>
 </html>
