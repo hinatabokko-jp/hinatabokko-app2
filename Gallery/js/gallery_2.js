@@ -157,6 +157,7 @@ function hasItemChanged(remoteItem, localItem) {
     if ((remoteItem.timestamp || 0) !== (localItem.timestamp || 0)) return true;
     if ((remoteItem.name || '') !== (localItem.name || '')) return true;
     if ((remoteItem.caption || '') !== (localItem.caption || '')) return true;
+    if ((remoteItem.category || '') !== (localItem.category || '')) return true;
     if ((remoteItem.src || '') !== (localItem.src || '')) return true;
 
     const remoteImages = Array.isArray(remoteItem.images) ? remoteItem.images : null;
@@ -296,7 +297,7 @@ window.syncGalleryWithDevice = async function(showFeedback = false) {
 };
 
 /* =========================================================
- * 保存状況確認モーダル制御
+ * 保存状況確認モーダル制御（サマリー＆警告のみ更新。一覧は Gallery.html 側で描画）
  * ========================================================= */
 function formatBytes(bytes) {
     if (!bytes || bytes <= 0) return '0 KB';
@@ -330,9 +331,8 @@ function refreshStorageStatusModalIfOpen() {
 
 async function renderStorageStatusDetails() {
     const summaryEl = document.getElementById('storage-status-summary');
-    const listEl = document.getElementById('storage-status-list');
     const warnEl = document.getElementById('storage-status-warning');
-    if (!summaryEl || !listEl) return;
+    if (!summaryEl) return;
 
     let offlineItems = [];
     try {
@@ -380,29 +380,6 @@ async function renderStorageStatusDetails() {
             warnEl.classList.add('hidden');
         }
     }
-
-    if (offlineItems.length === 0) {
-        listEl.innerHTML = `<div class="text-center text-xs text-gray-400 py-6">端末に保存された画像はありません</div>`;
-        return;
-    }
-
-    listEl.innerHTML = offlineItems.map(item => {
-        const slides = normalizeSlides(item);
-        const isSaved = item._savedToDevice !== false;
-        const sizeLabel = formatBytes(item._byteSize || estimateItemBytes(item));
-        const countLabel = slides.length > 1 ? ` (${slides.length}枚)` : '';
-        return `
-            <div class="flex items-center justify-between gap-2 bg-darkBg/70 border border-gray-800/80 rounded-xl px-3 py-2 text-xs">
-                <div class="min-w-0 flex-1">
-                    <div class="font-medium text-gray-200 truncate">${escapeHtml((item.name || '無題') + countLabel)}</div>
-                    <div class="text-[10px] text-gray-400">容量: ${sizeLabel}</div>
-                </div>
-                <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${isSaved ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
-                    ${isSaved ? '保存済み' : '未保存'}
-                </span>
-            </div>
-        `;
-    }).join('');
 }
 
 function isWideLandscapeView() {
