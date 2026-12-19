@@ -2,7 +2,7 @@
 <html lang="ja" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>AirBridge - P2P転送 & 6桁番号お預かり</title>
 
     <!-- Tailwind CSS CDN -->
@@ -84,19 +84,48 @@
     </script>
 
     <link rel="stylesheet" href="./styles.css">
+    <style>
+        /* 有効縦幅ベースのランディングレイアウト（スマホで3ボタンを確実に収める） */
+        #landingView {
+            height: var(--landing-h, calc(100dvh - 70px));
+            min-height: 0;
+            padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+        }
+        .landing-choice-btn {
+            min-height: 0;
+        }
+        /* 極端に縦幅が短い端末（横向きスマホ・分割画面）向け微調整 */
+        @media (max-height: 620px) and (max-width: 639px) {
+            #landingHero {
+                gap: 0.25rem;
+            }
+            #landingHeroIcon {
+                width: 2.25rem;
+                height: 2.25rem;
+                font-size: 1.125rem;
+            }
+            #landingHeroTitle {
+                font-size: 1.5rem;
+                line-height: 1.15;
+            }
+            .landing-choice-desc {
+                display: none;
+            }
+        }
+    </style>
 </head>
-<body class="min-h-screen flex flex-col font-sans selection:bg-teal-500 selection:text-white">
+<body class="min-h-[100dvh] flex flex-col font-sans selection:bg-teal-500 selection:text-white overflow-x-hidden">
 
     <!-- Header -->
-    <header class="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+    <header id="appHeader" class="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur sticky top-0 z-40 shrink-0" style="padding-top: env(safe-area-inset-top, 0px);">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3">
             <button id="homeLogoBtn" type="button" class="flex items-center gap-3 text-left group cursor-pointer focus:outline-none">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-500 to-blue-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-teal-500/20 group-hover:scale-105 transition">
-                    <i class="fa-solid fa-bolt-lightning text-lg"></i>
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-teal-500 to-blue-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-teal-500/20 group-hover:scale-105 transition">
+                    <i class="fa-solid fa-bolt-lightning text-base sm:text-lg"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-teal-300 bg-clip-text text-transparent">AirBridge</h1>
-                    <p id="headerSubtitle" class="text-[11px] text-slate-400 font-medium">P2P Direct, QR Direct & 6-Digit 48h RTDB</p>
+                    <h1 class="font-bold text-base sm:text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-teal-300 bg-clip-text text-transparent">AirBridge</h1>
+                    <p id="headerSubtitle" class="text-[10px] sm:text-[11px] text-slate-400 font-medium">P2P Direct, QR Direct & 6-Digit 48h RTDB</p>
                 </div>
             </button>
 
@@ -124,62 +153,59 @@
     <!-- ========================================== -->
     <!-- Landing View: タイトルと3つのボタン -->
     <!-- ========================================== -->
-    <main id="landingView" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
-        <div class="max-w-4xl w-full text-center space-y-8">
-            <div class="space-y-3">
-                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-teal-500 to-blue-600 flex items-center justify-center text-white text-3xl shadow-2xl shadow-teal-500/25">
+    <main id="landingView" class="flex-1 flex flex-col items-center justify-center px-4 py-3 sm:p-6 overflow-hidden">
+        <div class="max-w-4xl w-full h-full sm:h-auto max-h-full text-center flex flex-col justify-between sm:justify-center gap-3 sm:gap-8">
+            <div id="landingHero" class="space-y-1.5 sm:space-y-3 shrink-0">
+                <div id="landingHeroIcon" class="w-11 h-11 sm:w-16 sm:h-16 mx-auto rounded-2xl bg-gradient-to-tr from-teal-500 to-blue-600 flex items-center justify-center text-white text-xl sm:text-3xl shadow-2xl shadow-teal-500/25">
                     <i class="fa-solid fa-bolt-lightning"></i>
                 </div>
-                <h2 class="text-4xl sm:text-5xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-100 to-teal-300 bg-clip-text text-transparent">
+                <h2 id="landingHeroTitle" class="text-2xl sm:text-5xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-100 to-teal-300 bg-clip-text text-transparent">
                     AirBridge
                 </h2>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div class="grid grid-cols-1 grid-rows-3 sm:grid-rows-1 sm:grid-cols-3 gap-2.5 sm:gap-5 flex-1 sm:flex-initial min-h-0">
                 <!-- ボタン1: 接続 -->
                 <button id="selectConnectBtn" type="button"
-                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-teal-400/60 shadow-2xl group">
-                    <div class="w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-400 group-hover:bg-teal-500/20 flex items-center justify-center text-2xl transition">
+                    class="landing-choice-btn glass-card glass-card-hover rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 text-left sm:text-center flex flex-row sm:flex-col items-center justify-start sm:justify-center gap-3.5 sm:gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-teal-400/60 shadow-2xl group">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-2xl bg-teal-500/10 text-teal-400 group-hover:bg-teal-500/20 flex items-center justify-center text-xl sm:text-2xl transition">
                         <i class="fa-solid fa-link"></i>
                     </div>
-                    <div class="space-y-1.5">
-                        <div class="text-3xl font-bold text-white tracking-wide">接続</div>
-                        <div class="text-xs text-slate-300 leading-relaxed">
-                            リアルタイムで接続して<br>
-                            データを送受信します<br>
-                            大き目のデータも送れます
+                    <div class="space-y-0.5 sm:space-y-1.5 min-w-0">
+                        <div class="text-2xl sm:text-3xl font-bold text-white tracking-wide leading-tight">接続</div>
+                        <div class="landing-choice-desc text-[11px] sm:text-xs text-slate-300 leading-snug sm:leading-relaxed">
+                            リアルタイムで接続してデータを送受信<br class="hidden sm:inline">
+                            （大き目のデータも対応）
                         </div>
                     </div>
                 </button>
 
                 <!-- ボタン2: 保管 -->
                 <button id="selectStorageBtn" type="button"
-                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-blue-400/60 shadow-2xl group">
-                    <div class="w-14 h-14 rounded-2xl bg-blue-500/10 text-blue-400 group-hover:bg-blue-500/20 flex items-center justify-center text-2xl transition">
+                    class="landing-choice-btn glass-card glass-card-hover rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 text-left sm:text-center flex flex-row sm:flex-col items-center justify-start sm:justify-center gap-3.5 sm:gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-blue-400/60 shadow-2xl group">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-2xl bg-blue-500/10 text-blue-400 group-hover:bg-blue-500/20 flex items-center justify-center text-xl sm:text-2xl transition">
                         <i class="fa-solid fa-box-archive"></i>
                     </div>
-                    <div class="space-y-1.5">
-                        <div class="text-3xl font-bold text-white tracking-wide">保管</div>
-                        <div class="text-xs text-slate-300 leading-relaxed">
-                            データを保管したり<br>
-                            それを受け取ったりします<br>
-                            5MB以下のファイルに対応
+                    <div class="space-y-0.5 sm:space-y-1.5 min-w-0">
+                        <div class="text-2xl sm:text-3xl font-bold text-white tracking-wide leading-tight">保管</div>
+                        <div class="landing-choice-desc text-[11px] sm:text-xs text-slate-300 leading-snug sm:leading-relaxed">
+                            6桁番号で保管・受け取り<br class="hidden sm:inline">
+                            （48時間・5MB以下対応）
                         </div>
                     </div>
                 </button>
 
                 <!-- ボタン3: QR -->
                 <button id="selectQrBtn" type="button"
-                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-emerald-400/60 shadow-2xl group">
-                    <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-500/20 flex items-center justify-center text-2xl transition">
+                    class="landing-choice-btn glass-card glass-card-hover rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 text-left sm:text-center flex flex-row sm:flex-col items-center justify-start sm:justify-center gap-3.5 sm:gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-emerald-400/60 shadow-2xl group">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-2xl bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-500/20 flex items-center justify-center text-xl sm:text-2xl transition">
                         <i class="fa-solid fa-qrcode"></i>
                     </div>
-                    <div class="space-y-1.5">
-                        <div class="text-3xl font-bold text-white tracking-wide">QR</div>
-                        <div class="text-xs text-slate-300 leading-relaxed">
-                            送りたいファイルを決めたら<br>
-                            相手にQRコードを読み込んでもらうと<br>
-                            ファイルを渡せます
+                    <div class="space-y-0.5 sm:space-y-1.5 min-w-0">
+                        <div class="text-2xl sm:text-3xl font-bold text-white tracking-wide leading-tight">QR</div>
+                        <div class="landing-choice-desc text-[11px] sm:text-xs text-slate-300 leading-snug sm:leading-relaxed">
+                            QRコードを読み取ってその場P2P送信<br class="hidden sm:inline">
+                            （DB保存なし）
                         </div>
                     </div>
                 </button>
@@ -589,6 +615,46 @@
     <!-- Toast Container -->
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
 
+    <script>
+        // 有効縦幅（アドレスバー伸縮・ヘッダー高さ・セーフエリアを考慮）を #landingView に反映
+        (function () {
+            const landingView = document.getElementById('landingView');
+            const headerEl = document.getElementById('appHeader');
+            if (!landingView) return;
+
+            let rafId = null;
+
+            function updateLandingHeight() {
+                rafId = null;
+                const vvHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+                const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 0;
+                const effectiveHeight = Math.max(240, Math.round(vvHeight - headerHeight));
+                landingView.style.setProperty('--landing-h', `${effectiveHeight}px`);
+            }
+
+            function scheduleUpdate() {
+                if (rafId !== null) return;
+                rafId = requestAnimationFrame(updateLandingHeight);
+            }
+
+            updateLandingHeight();
+            window.addEventListener('resize', scheduleUpdate, { passive: true });
+            window.addEventListener('orientationchange', () => {
+                scheduleUpdate();
+                setTimeout(updateLandingHeight, 250);
+            }, { passive: true });
+
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', scheduleUpdate, { passive: true });
+                window.visualViewport.addEventListener('scroll', scheduleUpdate, { passive: true });
+            }
+
+            if (typeof ResizeObserver !== 'undefined' && headerEl) {
+                const observer = new ResizeObserver(scheduleUpdate);
+                observer.observe(headerEl);
+            }
+        })();
+    </script>
     <script src="./app.js"></script>
 </body>
 </html>
