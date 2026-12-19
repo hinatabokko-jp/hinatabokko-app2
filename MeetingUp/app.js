@@ -348,6 +348,7 @@ function shareMyLocationToLine() {
 ${rawCoords}
 ${mapUrl}`;
     const lineUrl = `https://line.me/R/msg/text/?${encodeURIComponent(shareText)}`;
+    hideModal("myLocationModal");
     window.open(lineUrl, "_blank", "noopener,noreferrer");
 }
 
