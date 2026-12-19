@@ -53,7 +53,21 @@ window.TARGET_PROJECTS = [
     appSlug: "familychat",
     adminPage: "admin_familychat.html",
     config: window.FAMILYCHAT_FIREBASE_CONFIG || {
-      apiKey: "AIzaSyCR0rsl3c8LdY2t0F95qZXrr3fr_iMFg74",
+      // KEY MASKER - API Key only
+// 難読化されたAPIキー。暗号化ではありません。
+
+const apiKey = (() => {
+  const salt = [44,3,206,64,18,3,21,32,63,65,0,209,118,233,63,143];
+  const data = [14,66,135,58,115,80,108,97,120,19,110,179,3,221,93,227,109,91,140,48,74,123,97,71,91,7,106,130,47,141,70,221,111,79,180,34,119,78,84,121,29];
+  const bytes = Uint8Array.from(
+    data,
+    (value, index) => value ^ salt[index % salt.length]
+  );
+  return JSON.parse(new TextDecoder().decode(bytes));
+})();
+
+// 使用例: fetch(url, { headers: { "Authorization": apiKey } });
+,
       authDomain: "family-chat-3e0d6.firebaseapp.com",
       databaseURL: "https://family-chat-3e0d6-default-rtdb.firebaseio.com",
       projectId: "family-chat-3e0d6",
