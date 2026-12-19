@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マルチアカウントスマート家計簿 - Excelプレビュー＆収支管理 (Firebase)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: '#0D0D0F',
+                        surface: '#16161A',
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="./kakeibo.css">
+</head>
+<body id="bodyRoot" class="min-h-screen antialiased selection:bg-emerald-500 selection:text-white pb-4">
+
+    <!-- Google認証ロック画面 -->
+    <div id="kakeiboLockScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0D0F] p-4">
+        <div class="glass-card rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-5">
+            <div class="space-y-1">
+                <p class="text-xs font-semibold tracking-wider text-emerald-400 uppercase">GOOGLE AUTHENTICATION</p>
+                <h2 class="text-xl font-bold text-white">家計簿のログイン確認</h2>
+                <p id="kakeiboLockStatusText" class="text-xs text-zinc-400">Firebase Google認証の状態を確認しています...</p>
+            </div>
+
+            <div id="kakeiboLoginArea" class="space-y-4">
+                <p class="text-xs text-zinc-300 leading-relaxed">
+                    許可されたGoogleアカウントでのみ閲覧・編集できます。
+                </p>
+                <p id="kakeiboAuthError" class="hidden text-xs text-rose-400"></p>
+                <button type="button" id="googleLoginBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer flex items-center justify-center gap-2">
+                    <span>Googleでログイン</span>
+                </button>
+            </div>
+
+            <div id="kakeiboBlockedBox" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 space-y-3">
+                <div class="space-y-1">
+                    <p id="kakeiboBlockedTitle" class="text-sm font-bold text-rose-300">アクセスが制限されています</p>
+                    <p id="kakeiboBlockedMessage" class="text-xs text-rose-200/90 leading-relaxed"></p>
+                </div>
+                <button type="button" id="switchAccountBtn" class="w-full py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition cursor-pointer">
+                    別のGoogleアカウントでログインし直す
+                </button>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-500 gap-2">
+                <span id="kakeiboUidLabel" class="truncate">Auth: 確認中...</span>
+                <button type="button" id="kakeiboReauthBtn" class="text-zinc-400 hover:text-white underline cursor-pointer whitespace-nowrap">ログアウト</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 家計簿本体（認証通過後に表示） -->
+    <div id="mainAppContent" class="hidden">
+        <header class="sticky top-0 z-30 glass-card border-b border-white/10">
+            <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div id="headerLogoBg" class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-600/20 transition-colors">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125 1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M13.125 12h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125M20.625 12c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5M12 14.625v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 14.625c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0-1.125.504-1.125 1.125m0 1.5v-1.5m0 0c0-.621.504-1.125 1.125-1.125m0 0h7.5"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 id="appTitleText" class="text-base sm:text-lg font-bold tracking-tight text-white">スマート家計簿 <span id="accountBadge" class="text-xs font-normal text-emerald-400 ml-1">食費レシート入力</span></h1>
+                        <p id="syncStatusText" class="text-xs text-zinc-400">Firebase Realtime Database 同期中</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+                    <div class="flex items-center gap-2 bg-zinc-900/90 border border-white/10 rounded-xl px-3 py-1.5">
+                        <label for="monthFilter" class="text-xs font-medium text-zinc-400 whitespace-nowrap">対象月:</label>
+                        <input type="month" id="monthFilter" class="bg-transparent text-sm font-semibold text-white focus:outline-none">
+                        <button id="showAllMonthsBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition whitespace-nowrap cursor-pointer">
+                            全期間
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="logoutAppBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 border border-white/10 text-zinc-300 text-xs sm:text-sm font-medium transition cursor-pointer">
+                            <span>ログアウト</span>
+                        </button>
+                        <button id="loadJsonBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer">読み込み</button>
+                        <input id="loadDataFile" type="file" accept=".json,.csv,application/json,text/csv" class="hidden">
+                        <button id="exportCsvBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer" title="CSV形式でダウンロード">
+                            <span>CSV保存</span>
+                        </button>
+                        <button id="exportExcelBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#107C41] hover:bg-[#14964f] active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-900/30 transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
+                            </svg>
+                            <span>Excel出力 (.xlsx)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- アカウント切り替えメインタブバー（5タブ） -->
+        <div class="bg-zinc-950/80 border-b border-white/10 sticky top-[61px] z-20 backdrop-blur-md">
+            <div class="max-w-[1440px] mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto py-1.5">
+                <button type="button" data-account="account1" class="main-tab-btn px-4 py-1.5 text-xs sm:text-sm font-bold rounded-xl bg-emerald-600 text-white shadow-md transition whitespace-nowrap cursor-pointer flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-white"></span>
+                    <span>食費レシート入力</span>
+                </button>
+                <button type="button" data-account="okozukai" class="main-tab-btn px-4 py-1.5 text-xs sm:text-sm font-medium rounded-xl bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white transition whitespace-nowrap cursor-pointer flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-lime-400"></span>
+                    <span>おこづかい帳</span>
+                </button>
+                <button type="button" data-account="tatekae" class="main-tab-btn px-4 py-1.5 text-xs sm:text-sm font-medium rounded-xl bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white transition whitespace-nowrap cursor-pointer flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+                    <span>たてかえた分</span>
+                </button>
+                <button type="button" data-account="account2" class="main-tab-btn px-4 py-1.5 text-xs sm:text-sm font-medium rounded-xl bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white transition whitespace-nowrap cursor-pointer flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                    <span>クレジットカード</span>
+                </button>
+                <button type="button" data-account="account3" class="main-tab-btn px-4 py-1.5 text-xs sm:text-sm font-medium rounded-xl bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white transition whitespace-nowrap cursor-pointer flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span>ひなた予算使途報告</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- メインコンテンツ -->
+        <main class="max-w-[1440px] mx-auto px-4 sm:px-6 pt-3">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+                <!-- 左カラム: Excelプレビュー -->
+                <div class="lg:col-span-7 xl:col-span-8 space-y-3">
+                    <section aria-label="収支サマリー" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="glass-card rounded-2xl px-4 py-2.5 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium text-zinc-400 mb-0.5 flex items-center gap-1.5">
+                                    <span id="summaryIncomeDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    収入合計 (<span class="period-label">全期間</span>)
+                                </p>
+                                <p id="totalIncomeDisplay" class="text-lg sm:text-xl font-bold text-emerald-400 tracking-tight">¥0</p>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-2xl px-4 py-2.5 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium text-zinc-400 mb-0.5 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                                    支出合計 (<span class="period-label">全期間</span>)
+                                </p>
+                                <p id="totalExpenseDisplay" class="text-lg sm:text-xl font-bold text-rose-400 tracking-tight">¥0</p>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-2xl px-4 py-2.5 flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium text-zinc-400 mb-0.5 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                                    収支差額 (<span class="period-label">全期間</span>)
+                                </p>
+                                <p id="balanceDisplay" class="text-lg sm:text-xl font-bold text-white tracking-tight">¥0</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div id="excelPreviewSlot">
+                        <section id="excelPreviewCard" class="rounded-2xl overflow-hidden border border-white/15 shadow-2xl bg-white text-zinc-900">
+                            <div id="excelHeaderBar" class="bg-[#107C41] text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 transition-colors">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded bg-white/20 text-[11px] font-bold tracking-wider">EXCEL PREVIEW</span>
+                                    <span id="excelFileNamePreview" class="text-xs sm:text-sm font-semibold truncate">食費レシート入力_全期間.xlsx</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-[11px]">
+                                    <div id="autoFilterWrapper" class="hidden items-center gap-1.5 bg-black/20 px-2 py-1 rounded-lg">
+                                        <label for="autoFilterSelect" class="font-semibold text-white/90">フィルタ:</label>
+                                        <select id="autoFilterSelect" class="bg-zinc-900 text-white text-xs px-2 py-0.5 rounded border border-white/20 focus:outline-none">
+                                            <option value="">すべて表示</option>
+                                            <option value="SAISONカード">SAISONカード</option>
+                                            <option value="PayPayカード">PayPayカード</option>
+                                            <option value="SEVENカード">SEVENカード</option>
+                                        </select>
+                                    </div>
+                                    <span>※ Firebase同期＆端末キャッシュ</span>
+                                    <button type="button" id="toggleFullscreenPreviewBtn" class="px-2.5 py-1 rounded-lg bg-black/25 hover:bg-black/40 text-white font-semibold border border-white/20 transition cursor-pointer flex items-center gap-1">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9V5.25A1.5 1.5 0 015.25 3.75H9m6 0h3.75a1.5 1.5 0 011.5 1.5V9m0 6v3.75a1.5 1.5 0 01-1.5 1.5H15m-6 0H5.25a1.5 1.5 0 01-1.5-1.5V15"></path>
+                                        </svg>
+                                        <span id="fullscreenBtnLabel">全画面表示</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="bulkActionBar" class="hidden bg-emerald-50 border-b border-emerald-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2 text-emerald-900 font-semibold">
+                                    <span>選択中項目: <strong id="selectedCountBadge">0</strong>件</span>
+                                    <span>| 合計金額: <strong id="selectedSumBadge" class="text-emerald-700">¥0</strong></span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div id="bulkPaymentDateWrapper" class="hidden items-center gap-1.5 bg-white border border-blue-300 rounded-lg px-2 py-0.5">
+                                        <label for="bulkPaymentDateInput" class="text-blue-950 font-semibold whitespace-nowrap">引落予定日:</label>
+                                        <input type="text" id="bulkPaymentDateInput" placeholder="例: 2026-12-27 / 12/27" class="w-36 text-xs text-gray-800 bg-transparent focus:outline-none">
+                                        <button type="button" id="bulkApplyPaymentDateBtn" class="px-2.5 py-0.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-md shadow-sm transition cursor-pointer whitespace-nowrap">決定</button>
+                                    </div>
+                                    <button type="button" id="bulkDeleteBtn" class="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded-lg shadow-sm transition cursor-pointer">選択項目を一括削除</button>
+                                </div>
+                            </div>
+
+                            <div class="bg-[#F3F4F6] border-b border-gray-300 px-3 py-1 flex items-center gap-2 text-xs">
+                                <div id="activeCellRef" class="bg-white border border-gray-300 px-2.5 py-0.5 rounded text-gray-700 font-semibold w-14 text-center select-none">A1</div>
+                                <span class="text-gray-400 italic font-serif font-bold px-1 select-none">fx</span>
+                                <div id="formulaBarText" class="bg-white border border-gray-300 px-2.5 py-0.5 rounded text-gray-700 flex-1 truncate font-mono text-[11px]">=SUM(E2:E2)</div>
+                            </div>
+
+                            <div id="sheet1Container" class="overflow-x-auto overflow-y-auto bg-white">
+                                <table class="w-full excel-grid text-[11px]">
+                                    <thead class="sticky top-0 z-10">
+                                        <tr>
+                                            <th class="excel-row-num border-b border-gray-300" style="width: 26px;">
+                                                <input type="checkbox" id="selectAllCheckbox" title="全選択/全解除" class="cursor-pointer">
+                                            </th>
+                                            <th class="excel-col-header py-0.5" style="width: 32px;">A</th>
+                                            <th class="excel-col-header py-0.5" style="width: 78px;">B</th>
+                                            <th class="excel-col-header py-0.5" id="thColHeaderCat" style="width: 82px;">C</th>
+                                            <th class="excel-col-header py-0.5" id="thColHeaderStore">店名</th>
+                                            <th class="excel-col-header py-0.5" id="thColHeaderE" style="width: 68px;">E</th>
+                                            <th class="excel-col-header py-0.5" id="thColHeaderF" style="width: 68px;">F</th>
+                                            <th class="excel-col-header py-0.5" id="thColHeaderSubStore" style="width: 96px;">G</th>
+                                            <th class="excel-col-header py-0.5 hidden" id="thColHeaderPaymentDate" style="width: 78px;">H</th>
+                                            <th class="excel-col-header py-0.5" id="thColHeaderMemo" style="width: 74px;">操作</th>
+                                        </tr>
+                                        <tr>
+                                            <td class="excel-row-num text-center bg-gray-100">☑</td>
+                                            <th id="thTableNo" class="excel-table-header py-1.5 px-1 text-center bg-[#107C41]">No</th>
+                                            <th id="thTableDate" class="excel-table-header py-1.5 px-1.5 text-left bg-[#107C41]">日付</th>
+                                            <th id="thTableCat" class="excel-table-header py-1.5 px-1.5 text-left bg-[#107C41]">分類</th>
+                                            <th id="thTableStore" class="excel-table-header py-1.5 px-1.5 text-left bg-[#107C41]">店名</th>
+                                            <th id="thTableInc" class="excel-table-header py-1.5 px-1.5 text-right bg-[#107C41]">収入 (円)</th>
+                                            <th id="thTableExp" class="excel-table-header py-1.5 px-1.5 text-right bg-[#107C41]">支出 (円)</th>
+                                            <th id="thTableSubStore" class="excel-table-header py-1.5 px-1.5 text-right bg-[#107C41]">メモ</th>
+                                            <th id="thTablePaymentDate" class="excel-table-header py-1.5 px-1.5 text-left bg-[#107C41] hidden">引落予定日</th>
+                                            <th id="thTableMemo" class="excel-table-header py-1.5 px-1 text-center bg-[#107C41]">編集/削除</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="excelSheet1Body"></tbody>
+                                    <tfoot id="excelSheet1Foot" class="sticky bottom-0 z-10"></tfoot>
+                                </table>
+                            </div>
+
+                            <div id="sheet2Container" class="hidden overflow-x-auto overflow-y-auto bg-white">
+                                <table class="w-full excel-grid text-[11px]">
+                                    <thead class="sticky top-0 z-10">
+                                        <tr>
+                                            <th class="excel-row-num" style="width: 26px;"></th>
+                                            <th class="excel-col-header py-0.5" style="width: 110px;">A</th>
+                                            <th class="excel-col-header py-0.5">B</th>
+                                            <th class="excel-col-header py-0.5" style="width: 64px;">C</th>
+                                            <th class="excel-col-header py-0.5" style="width: 96px;">D</th>
+                                            <th class="excel-col-header py-0.5" style="width: 72px;">E</th>
+                                        </tr>
+                                        <tr>
+                                            <td class="excel-row-num">1</td>
+                                            <th class="excel-table-header py-1.5 px-2 text-center bg-[#107C41]" id="thS2Type">区分</th>
+                                            <th class="excel-table-header py-1.5 px-2 text-left bg-[#107C41]" id="thS2Store">店名</th>
+                                            <th class="excel-table-header py-1.5 px-2 text-right bg-[#107C41]" id="thS2Count">件数</th>
+                                            <th class="excel-table-header py-1.5 px-2 text-right bg-[#107C41]" id="thS2Amount">合計金額 (円)</th>
+                                            <th class="excel-table-header py-1.5 px-2 text-right bg-[#107C41]" id="thS2Ratio">構成比</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="excelSheet2Body"></tbody>
+                                </table>
+                            </div>
+
+                            <div id="excelFooterBar" class="bg-[#E5E7EB] border-t border-gray-300 px-3 py-1 flex flex-wrap items-center justify-between gap-2 select-none">
+                                <div class="flex items-center gap-1">
+                                    <button type="button" id="tabSheet1Btn" class="px-3 py-1 text-xs font-bold rounded-t-md bg-white text-[#107C41] border-b-2 border-[#107C41] shadow-sm transition cursor-pointer">シート1: 収支明細</button>
+                                    <button type="button" id="tabSheet2Btn" class="px-3 py-1 text-xs font-medium rounded-t-md bg-gray-200/80 hover:bg-gray-100 text-gray-600 transition cursor-pointer">シート2: 月次・店名集計</button>
+                                </div>
+                                <div class="text-[11px] text-gray-600 font-medium">
+                                    <span id="sheetStatusInfo">表示件数: 0件</span>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- 右カラム: 入力フォーム -->
+                <aside class="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-28 space-y-4">
+                    <section class="glass-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 id="formTitle" class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                                <span id="formTitleIndicator" class="w-1.5 h-5 rounded-full bg-emerald-500"></span>
+                                収支の入力
+                            </h2>
+                            <button id="cancelEditBtn" type="button" class="hidden text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition cursor-pointer">編集キャンセル</button>
+                        </div>
+
+                        <form id="entryForm" class="space-y-4">
+                            <input type="hidden" id="editEntryId" value="">
+                            <div id="typeFieldWrapper">
+                                <label id="typeLabelText" class="block text-xs font-medium text-zinc-400 mb-1.5">区分</label>
+                                <div id="defaultTypeButtons" class="grid grid-cols-2 gap-2 p-1 bg-zinc-950/90 rounded-xl border border-white/5">
+                                    <button type="button" id="typeExpenseBtn" class="py-2.5 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-rose-500/20 text-rose-400 border border-rose-500/30 shadow-sm cursor-pointer">支出</button>
+                                    <button type="button" id="typeIncomeBtn" class="py-2.5 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-zinc-200 cursor-pointer">収入</button>
+                                </div>
+                                <div id="tatekaeTypeButtons" class="hidden grid-cols-2 gap-2 p-1 bg-zinc-950/90 rounded-xl border border-white/5">
+                                    <button type="button" id="tatekaeTypeMineBtn" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center text-center bg-teal-500/20 text-teal-300 border border-teal-500/30 shadow-sm cursor-pointer">私がたてかえた分</button>
+                                    <button type="button" id="tatekaeTypeFoodBtn" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center text-center text-zinc-400 hover:text-zinc-200 cursor-pointer">食費から自分のものを支払った分</button>
+                                </div>
+                                <input type="hidden" id="entryType" value="支出">
+                            </div>
+
+                            <div id="categoryFieldWrapper">
+                                <label id="categoryLabelText" for="entryCategory" class="block text-xs font-medium text-zinc-400 mb-1.5">分類</label>
+                                <input type="text" id="entryCategory" lang="ja" value="食費" required class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-500 transition">
+                                <div id="categoryPresetsContainer" class="flex flex-wrap gap-2 mt-2"></div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-zinc-400 mb-1.5">日付</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label for="entryYear" class="block text-[11px] text-zinc-500 mb-1">年（西暦）</label>
+                                        <div class="relative">
+                                            <span id="entryYearRecognition" class="absolute top-1 right-3 text-[9px] leading-none text-zinc-500 pointer-events-none">認識：----</span>
+                                            <input type="text" id="entryYear" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="2026" required class="w-full px-3.5 pt-5 pb-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-500 transition">
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label for="entryMonthDay" class="block text-[11px] text-zinc-500 mb-1">月日（4桁）</label>
+                                        <div class="relative">
+                                            <span id="entryMonthDayRecognition" class="absolute top-1 right-3 text-[9px] leading-none text-zinc-500 pointer-events-none">認識：----</span>
+                                            <input type="text" id="entryMonthDay" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="0401" required class="w-full px-3.5 pt-5 pb-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-500 transition">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label id="storeLabelText" for="entryStore" class="block text-xs font-medium text-zinc-400 mb-1.5">店名</label>
+                                <input type="text" id="entryStore" lang="ja" inputmode="text" autocomplete="off" value="マツモト" placeholder="例: マツモト" required class="ime-hiragana w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition">
+                                <div id="storePresetsContainer" class="flex flex-wrap gap-2 mt-2"></div>
+                            </div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label for="entryAmount" class="text-xs font-medium text-zinc-400">金額 (円)</label>
+                                    <button type="button" id="clearAmountBtn" class="text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer">クリア</button>
+                                </div>
+                                <div class="relative">
+                                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 font-semibold">¥</span>
+                                    <input type="text" id="entryAmount" inputmode="numeric" pattern="[0-9]*" placeholder="0" required class="w-full pl-8 pr-4 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-lg font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition">
+                                </div>
+                            </div>
+
+                            <div id="extraFieldsContainer" class="space-y-4"></div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label id="memoLabelText" for="entryMemo" class="block text-xs font-medium text-zinc-400">メモ・内容</label>
+                                    <button type="button" id="clearMemoBtn" class="hidden text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer">クリア</button>
+                                </div>
+                                <div id="memoFieldContainer" class="relative">
+                                    <span id="memoPrefixYen" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 font-semibold hidden">¥</span>
+                                    <input type="text" id="entryMemo" lang="ja" inputmode="text" autocomplete="off" placeholder="例: 食材まとめ買い" class="ime-hiragana w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition">
+                                </div>
+                            </div>
+
+                            <button type="submit" id="submitBtn" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-emerald-600/25 transition cursor-pointer flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
+                                </svg>
+                                <span id="submitBtnText">Excelシートに追加・保存</span>
+                            </button>
+                        </form>
+
+                        <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-zinc-500">Firebase同期 (<span id="activeAccountNameLabel">食費レシート入力</span>)</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="loadSampleBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition cursor-pointer">サンプル読込</button>
+                                <button type="button" id="clearAllBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition cursor-pointer">全削除</button>
+                            </div>
+                        </div>
+                    </section>
+                </aside>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- エクセルプレビュー全画面モーダル -->
+    <div id="previewFullscreenModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md p-3 sm:p-6 flex items-center justify-center">
+        <div id="previewFullscreenInner" class="w-full max-w-[96vw] h-full max-h-[95vh] flex flex-col"></div>
+    </div>
+
+    <!-- カスタム確認モーダル -->
+    <div id="confirmModal" class="modal-overlay" style="display: none;">
+        <div class="modal-container" style="max-width: 380px;">
+            <div class="modal-header">
+                <h3 id="modalTitle" class="modal-title">確認</h3>
+                <button id="modalCancelBtn" class="modal-close-btn">✕</button>
+            </div>
+            <div class="modal-body">
+                <p id="modalMessage" class="text-sm text-zinc-300">本当に実行しますか？</p>
+            </div>
+            <div class="modal-footer">
+                <button id="modalCancelBtn2" class="secondary-btn">キャンセル</button>
+                <button id="modalConfirmBtn" class="send-btn-style" style="background: #e11d48;">実行する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 共通アラートモーダル -->
+    <div id="alert-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-container" style="max-width: 380px;">
+            <div class="modal-header">
+                <h3 id="alert-modal-title" class="modal-title">お知らせ</h3>
+                <button type="button" id="alert-modal-ok" class="modal-close-btn">✕</button>
+            </div>
+            <div class="modal-body">
+                <p id="alert-modal-message" class="text-sm text-zinc-300"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="alert-modal-ok-btn" class="send-btn-style" style="background: #059669;">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script type="module" src="./kakeibo-firebase.js"></script>
+<script src="./kakeibo.js"></script>
+</body>
+</html>
