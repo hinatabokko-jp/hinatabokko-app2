@@ -1,798 +1,4 @@
-<!DOCTYPE html>
-<html lang="ja" class="dark h-full">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Gallery</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        darkBg: '#0b0f17',
-                        cardBg: '#161b26',
-                        accent: '#6366f1'
-                    },
-                    aspectRatio: {
-                        '9/16': '9 / 16',
-                        '3/4': '3 / 4'
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- FontAwesome icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Fonts Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- PDF.js Library -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script>
-        if (typeof pdfjsLib !== 'undefined') {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
-    </script>
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #0b0f17;
-            color: #f3f4f6;
-            -webkit-tap-highlight-color: transparent;
-        }
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-        /* Google認証ロック画面およびモーダルのスタイル */
-        #lock-screen {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: #0D0D0F;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-            padding: 24px;
-            overflow-y: auto;
-        }
-        .login-card {
-            width: 100%;
-            max-width: 420px;
-            background-color: #1C1C20;
-            border-radius: 24px;
-            padding: 32px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            position: relative;
-        }
-        .login-icon-wrapper {
-            width: 80px;
-            height: 80px;
-            border-radius: 24px;
-            background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
-            padding: 2px;
-            box-shadow: 0 10px 20px rgba(168, 85, 247, 0.2);
-            margin-bottom: 24px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .login-icon-inner {
-            width: 100%;
-            height: 100%;
-            background-color: #1C1C20;
-            border-radius: 22px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .login-title {
-            font-size: 1.75rem;
-            font-weight: 700;
-            color: #ffffff;
-            margin-bottom: 8px;
-        }
-        .login-subtitle {
-            font-size: 0.95rem;
-            color: #A1A1AA;
-            text-align: center;
-            margin-bottom: 28px;
-        }
-        .login-form {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-        .input-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            width: 100%;
-        }
-        .input-label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: #A1A1AA;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            padding-left: 4px;
-        }
-        #google-login-btn {
-            width: 100%;
-            padding: 15px 20px;
-            border-radius: 16px;
-            background-color: #ffffff;
-            color: #111827;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            font-weight: 700;
-            font-size: 0.98rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-            transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
-        }
-        #google-login-btn:hover:not(:disabled) {
-            background-color: #f3f4f6;
-        }
-        #google-login-btn:active:not(:disabled) {
-            transform: scale(0.98);
-        }
-        #google-login-btn:disabled {
-            opacity: 0.65;
-            cursor: not-allowed;
-        }
-        #auth-error {
-            color: #f43f5e;
-            font-size: 0.85rem;
-            display: none;
-            font-weight: 500;
-            text-align: center;
-            margin-top: 4px;
-        }
-        .login-footer {
-            width: 100%;
-            margin-top: 28px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-            font-size: 0.75rem;
-            color: rgba(161, 161, 170, 0.6);
-        }
-        .admin-link {
-            background: none;
-            border: none;
-            color: #A1A1AA;
-            font-size: 0.8rem;
-            cursor: pointer;
-            text-decoration: underline;
-        }
-        .admin-link:hover {
-            color: #ffffff;
-        }
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background-color: rgba(0, 0, 0, 0.75);
-            backdrop-filter: blur(6px);
-            z-index: 10000;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 16px;
-            opacity: 0;
-            visibility: hidden;
-            transition: opacity 0.3s ease, visibility 0.3s ease;
-        }
-        .modal-overlay.active {
-            opacity: 1;
-            visibility: visible;
-        }
-        .modal-container {
-            background-color: #131b2e;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 20px;
-            width: 100%;
-            max-width: 600px;
-            max-height: 90vh;
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
-            overflow: hidden;
-        }
-        .modal-header {
-            padding: 16px 20px;
-            background-color: #1a233a;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .modal-title {
-            font-size: 1.1rem;
-            font-weight: 700;
-            background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        .modal-close-btn {
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            color: #94a3b8;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            font-size: 1rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .modal-body {
-            padding: 20px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-        .modal-footer {
-            padding: 14px 20px;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            background-color: #131b2e;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .secondary-btn {
-            background-color: rgba(255, 255, 255, 0.05);
-            color: #f1f5f9;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            padding: 9px 16px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .send-btn-style {
-            background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
-            color: #fff;
-            border: none;
-            border-radius: 14px;
-            padding: 0 20px;
-            height: 42px;
-            font-weight: 700;
-            font-size: 0.95rem;
-            cursor: pointer;
-        }
-        .admin-user-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            margin-bottom: 8px;
-        }
-        .admin-setting-card {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 16px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .toggle-switch-label {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            cursor: pointer;
-        }
-        .toggle-switch-input {
-            position: absolute;
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-        .toggle-switch-slider {
-            width: 40px;
-            height: 22px;
-            background: #292930;
-            border-radius: 999px;
-            position: relative;
-            transition: background-color 0.2s;
-        }
-        .toggle-switch-slider::after {
-            content: '';
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            background: #ffffff;
-            border-radius: 50%;
-            height: 18px;
-            width: 18px;
-            transition: transform 0.2s;
-        }
-        .toggle-switch-input:checked + .toggle-switch-slider {
-            background: #9333ea;
-        }
-        .toggle-switch-input:checked + .toggle-switch-slider::after {
-            transform: translateX(18px);
-        }
-        .section-title {
-            font-size: 0.85rem;
-            font-weight: 700;
-            color: #94a3b8;
-            margin-bottom: 8px;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-        }
-        /* モーダル画像変形用のスタイル（有効表示エリア内で縦横比を維持して全体表示） */
-        #modal-viewport {
-            box-sizing: border-box;
-            width: 100%;
-            height: 100%;
-            padding: 58px 48px 80px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .modal-pair-slot {
-            width: 100%;
-            height: 100%;
-            min-width: 0;
-            min-height: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        #modal-img,
-        .modal-dual-img {
-            max-width: 100%;
-            max-height: 100%;
-            width: auto;
-            height: auto;
-            object-fit: contain;
-            transform-origin: center center;
-            transition: transform 0.05s linear;
-            will-change: transform;
-            touch-action: none;
-        }
-        /* 横長画面（PC・横向きタブレット等）での全幅拡張＆2枚横並び拡大表示 */
-        @media (min-width: 768px), (orientation: landscape) and (min-width: 640px) {
-            .gallery-shell {
-                max-width: 100% !important;
-            }
-            #fullmodal.is-multi-pair #modal-viewport {
-                display: flex;
-                flex-direction: row;
-                gap: 16px;
-                padding: 58px 56px 80px;
-                align-items: center;
-                justify-content: center;
-            }
-            #fullmodal.is-multi-pair .modal-pair-slot {
-                flex: 1 1 0%;
-                width: 50%;
-                height: 100%;
-                min-width: 0;
-                min-height: 0;
-            }
-            #fullmodal.is-multi-pair .modal-pair-slot.is-hidden-slot {
-                display: none;
-            }
-            #fullmodal.is-multi-pair #modal-img,
-            #fullmodal.is-multi-pair .modal-pair-second {
-                max-width: 100%;
-                max-height: 100%;
-                width: auto;
-                height: auto;
-                object-fit: contain;
-            }
-        }
-    </style>
-</head>
-<body class="h-full flex flex-col justify-between overflow-hidden select-none">
-
-    <!-- Google認証ロック画面 -->
-    <div id="lock-screen">
-      <div class="login-card">
-        <div class="login-icon-wrapper">
-          <div class="login-icon-inner">
-            <svg style="width: 36px; height: 36px;" fill="none" stroke="url(#icon-gradient)" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="icon-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#a855f7" />
-                  <stop offset="50%" stop-color="#ec4899" />
-                  <stop offset="100%" stop-color="#3b82f6" />
-                </linearGradient>
-              </defs>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
-            </svg>
-          </div>
-        </div>
-
-        <h1 class="login-title">Gallery</h1>
-        <p class="login-subtitle">Googleアカウントでサインインして入室</p>
-
-        <div class="login-form">
-          <button id="google-login-btn" type="button">
-            <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
-              <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
-              <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
-              <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
-              <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
-            </svg>
-            <span id="google-login-label">Googleでログイン</span>
-          </button>
-          <div id="auth-error">Google認証に失敗しました</div>
-        </div>
-
-        <div class="login-footer">
-          <span>Google Auth Protected Storage</span>
-          <button id="open-admin-login-modal" class="admin-link" type="button">管理画面へ</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- アプリ本体（認証後に表示） -->
-    <div id="app-content" class="h-full flex flex-col justify-between" style="display: none;">
-        <!-- ヘッダー -->
-        <header class="gallery-shell sticky top-0 z-30 bg-darkBg/80 backdrop-blur-md border-b border-gray-800/80 px-4 py-3 flex justify-between items-center max-w-md mx-auto w-full">
-            <div class="flex items-center gap-2 min-w-0">
-                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-pink-500 via-purple-500 to-indigo-500 flex items-center justify-center text-white text-xs font-bold shadow-lg shadow-indigo-500/30 shrink-0">
-                    <i class="fa-solid font-bold fa-camera"></i>
-                </div>
-                <h1 class="text-xl font-bold bg-gradient-to-r from-gray-100 to-gray-400 bg-clip-text text-transparent tracking-tight">Gallery</h1>
-                <span id="current-user-badge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-gray-300 bg-gray-800/90 border border-gray-700/70 px-2.5 py-0.5 rounded-full truncate max-w-[160px]"></span>
-            </div>
-            
-            <div class="flex items-center gap-2 shrink-0">
-                <!-- 端末保存状況確認ボタン -->
-                <button type="button" id="btn-open-storage-status" class="bg-gray-800 hover:bg-gray-700 text-indigo-300 px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 transition" title="端末の保存状況を確認">
-                    <i class="fa-solid fa-database text-[11px]"></i>
-                    <span>保存状況</span>
-                </button>
-                <!-- アップロードボタン (ヘッダーアクション) -->
-                <label for="image-upload-input" class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-indigo-600/30 active:scale-95">
-                    <i class="fa-solid fa-plus text-xs"></i>
-                    <span>投稿する</span>
-                </label>
-                <input type="file" id="image-upload-input" accept="image/*,application/pdf" multiple class="hidden">
-                <!-- ログアウトボタン -->
-                <button id="changeUserBtn" type="button" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1.5 rounded-full text-xs transition" title="Googleログアウト">
-                    <i class="fa-solid fa-right-from-bracket"></i>
-                </button>
-            </div>
-        </header>
-
-        <!-- メインフィードエリア -->
-        <main id="feed-container" class="gallery-shell flex-1 overflow-y-auto no-scrollbar scroll-smooth w-full max-w-md mx-auto py-4 px-2 sm:px-4 space-y-6">
-            <!-- JSで動的にフィードカードが生成されます -->
-        </main>
-
-        <!-- 空状態（画像がない場合） -->
-        <div id="empty-state" class="gallery-shell hidden flex-1 flex flex-col items-center justify-center text-center p-6 text-gray-400 max-w-md mx-auto">
-            <div class="w-20 h-20 bg-gray-800/60 rounded-full flex items-center justify-center mb-4 border border-gray-700/50">
-                <i class="fa-regular fa-images text-3xl text-gray-500"></i>
-            </div>
-            <h3 class="text-lg font-semibold text-gray-200 mb-1">投稿された画像がありません</h3>
-            <p class="text-xs text-gray-400 mb-5 max-w-xs">右上または下のボタンから縦長画像やPDFファイルをアップロードしてタイムラインを作成しましょう。</p>
-            <label for="empty-upload-input" class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-indigo-500/25 active:scale-95 flex items-center gap-2">
-                <i class="fa-solid fa-cloud-arrow-up"></i>
-                画像・PDFをアップロード
-            </label>
-            <input type="file" id="empty-upload-input" accept="image/*,application/pdf" multiple class="hidden">
-        </div>
-
-        <!-- フッター/ナビゲーション -->
-        <footer class="gallery-shell sticky bottom-0 z-30 bg-darkBg/90 backdrop-blur-md border-t border-gray-800/80 max-w-md mx-auto w-full px-6 py-2.5 flex justify-around items-center text-gray-400">
-            <!-- 左下：カメラのアイコンを用いたスタイリッシュな無音撮影ボタン -->
-            <button id="btn-open-camera-modal" type="button" class="p-2 text-indigo-400 hover:text-white transition flex flex-col items-center gap-0.5 active:scale-95" title="アプリ内カメラで撮影">
-                <i class="fa-solid fa-camera-retro text-lg"></i>
-                <span class="text-[10px]">カメラ</span>
-            </button>
-            <label for="footer-upload-input" class="cursor-pointer p-2 hover:text-white transition flex flex-col items-center gap-0.5">
-                <i class="fa-solid fa-square-plus text-xl text-indigo-500"></i>
-                <span class="text-[10px]">追加</span>
-            </label>
-            <input type="file" id="footer-upload-input" accept="image/*,application/pdf" multiple class="hidden">
-            <!-- 右下：マイクアイコンの録音ボタン（REC） -->
-            <button id="btn-open-record-modal" type="button" class="p-2 text-indigo-400 hover:text-white transition flex flex-col items-center gap-0.5 active:scale-95" title="音声を録音して投稿">
-                <i class="fa-solid fa-microphone text-lg"></i>
-                <span class="text-[10px]">REC</span>
-            </button>
-        </footer>
-    </div>
-
-    <!-- 端末保存状況確認モーダル -->
-    <div id="storage-status-modal" class="fixed inset-0 z-50 bg-black/85 hidden flex-col items-center justify-center p-4 backdrop-blur-md">
-        <div class="relative w-full max-w-md bg-cardBg border border-gray-800 rounded-2xl overflow-hidden flex flex-col shadow-2xl max-h-[85vh]">
-            <div class="px-4 py-3 bg-darkBg/90 border-b border-gray-800 flex justify-between items-center">
-                <span class="text-sm font-bold text-gray-200 flex items-center gap-2">
-                    <i class="fa-solid fa-database text-indigo-400"></i> 端末の保存状況
-                </span>
-                <button id="close-storage-status-modal" class="w-8 h-8 rounded-full bg-gray-800 text-gray-400 hover:text-white flex items-center justify-center transition">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <div class="p-4 border-b border-gray-800/70 bg-darkBg/40">
-                <div id="storage-status-summary"></div>
-                <div id="storage-status-warning" class="hidden mt-2 text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2"></div>
-            </div>
-
-            <div id="storage-status-list" class="p-4 overflow-y-auto no-scrollbar space-y-2 flex-1"></div>
-
-            <div class="p-4 bg-darkBg/90 border-t border-gray-800 flex justify-between items-center gap-2.5">
-                <button type="button" id="resync-storage-btn" class="bg-indigo-600 hover:bg-indigo-500 text-white py-2 px-3.5 rounded-xl text-xs font-semibold transition shadow-lg shadow-indigo-600/30 flex items-center gap-1.5">
-                    <i class="fa-solid fa-rotate"></i> 端末へ再同期
-                </button>
-                <button type="button" id="close-storage-status-footer-btn" class="bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 px-4 rounded-xl text-xs font-semibold transition">
-                    閉じる
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 複数画像並び替えモーダル -->
-    <div id="reorder-modal" class="fixed inset-0 z-50 bg-black/85 hidden flex-col items-center justify-center p-4 backdrop-blur-md">
-        <div class="relative w-full max-w-md bg-cardBg border border-gray-800 rounded-2xl overflow-hidden flex flex-col shadow-2xl max-h-[85vh]">
-            <div class="px-4 py-3 bg-darkBg/90 border-b border-gray-800 flex justify-between items-center">
-                <span class="text-sm font-bold text-gray-200 flex items-center gap-2">
-                    <i class="fa-solid fa-arrow-up-down text-indigo-400"></i> 画像の並び替え
-                </span>
-                <button id="close-reorder-modal" class="w-8 h-8 rounded-full bg-gray-800 text-gray-400 hover:text-white flex items-center justify-center transition">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <div class="px-4 py-2 bg-darkBg/50 border-b border-gray-800/60 text-[11px] text-gray-400 flex items-center justify-between">
-                <span id="reorder-post-title" class="truncate pr-2 text-gray-300 font-medium"></span>
-                <span class="shrink-0">← / → またはドラッグで移動</span>
-            </div>
-
-            <div id="reorder-list" class="p-4 overflow-y-auto no-scrollbar grid grid-cols-2 gap-3"></div>
-
-            <div class="p-4 bg-darkBg/90 border-t border-gray-800 flex justify-end items-center gap-2.5">
-                <button id="cancel-reorder-btn" class="bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 px-4 rounded-xl text-xs font-semibold transition">
-                    キャンセル
-                </button>
-                <button id="save-reorder-btn" class="bg-indigo-600 hover:bg-indigo-500 text-white py-2 px-4 rounded-xl text-xs font-semibold transition shadow-lg shadow-indigo-600/30 flex items-center gap-1.5">
-                    <i class="fa-solid fa-check"></i> 順番を保存
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- アプリ内音声録音モーダル -->
-    <div id="record-modal" class="fixed inset-0 z-50 bg-black/90 hidden flex-col items-center justify-center p-4 backdrop-blur-md">
-        <div class="relative w-full max-w-md bg-cardBg border border-gray-800 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
-            <div class="px-4 py-3 bg-darkBg/90 border-b border-gray-800 flex justify-between items-center">
-                <span class="text-sm font-bold text-gray-200 flex items-center gap-2">
-                    <i class="fa-solid fa-microphone text-indigo-400"></i> アプリ内音声録音
-                </span>
-                <button id="close-record-modal" class="w-8 h-8 rounded-full bg-gray-800 text-gray-400 hover:text-white flex items-center justify-center transition">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            
-            <div class="p-6 flex flex-col items-center justify-center gap-5">
-                <div class="text-center">
-                    <p id="recordingStatus" class="text-xs font-semibold text-gray-400 tracking-wider uppercase mb-1">待機中</p>
-                    <p id="recordingTime" class="text-4xl font-mono font-bold text-gray-100 tracking-widest">00:00</p>
-                </div>
-
-                <div class="flex items-center justify-center gap-6 my-1">
-                    <button id="startButton" class="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 disabled:opacity-30 disabled:pointer-events-none text-white shadow-lg shadow-rose-600/30 flex items-center justify-center transition active:scale-95" title="録音開始">
-                        <i class="fa-solid fa-microphone text-2xl"></i>
-                    </button>
-                    <button id="stopButton" disabled class="w-16 h-16 rounded-full bg-gray-700 hover:bg-gray-600 disabled:opacity-30 disabled:pointer-events-none text-white shadow-lg flex items-center justify-center transition active:scale-95" title="録音停止">
-                        <i class="fa-solid fa-stop text-xl"></i>
-                    </button>
-                </div>
-
-                <div id="audioPreviewWrapper" class="w-full hidden flex-col items-center gap-2 pt-2 border-t border-gray-800/80">
-                    <span class="text-[11px] text-gray-400">録音プレビュー</span>
-                    <audio id="audioPlayback" controls class="w-full h-10 rounded-lg"></audio>
-                </div>
-            </div>
-
-            <div class="p-4 bg-darkBg/90 border-t border-gray-800 flex justify-between items-center gap-3">
-                <button id="downloadButton" disabled class="flex-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-40 disabled:pointer-events-none text-gray-200 py-2.5 px-4 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5">
-                    <i class="fa-solid fa-download"></i> 端末に保存
-                </button>
-                <button id="postAudioButton" disabled class="flex-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:pointer-events-none text-white py-2.5 px-4 rounded-xl text-xs font-semibold transition shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-1.5">
-                    <i class="fa-solid fa-paper-plane"></i> 投稿する
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- アプリ内無音カメラモーダル -->
-    <div id="camera-modal" class="fixed inset-0 z-50 bg-black/90 hidden flex-col items-center justify-center p-4 backdrop-blur-md">
-        <div class="relative w-full max-w-md bg-cardBg border border-gray-800 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
-            <div class="px-4 py-3 bg-darkBg/90 border-b border-gray-800 flex justify-between items-center">
-                <span class="text-sm font-bold text-gray-200 flex items-center gap-2">
-                    <i class="fa-solid fa-camera text-indigo-400"></i> アプリ内カメラ撮影（無音）
-                </span>
-                <button id="close-camera-modal" class="w-8 h-8 rounded-full bg-gray-800 text-gray-400 hover:text-white flex items-center justify-center transition">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div class="relative w-full aspect-[3/4] bg-black flex items-center justify-center overflow-hidden">
-                <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
-                <canvas id="camera-canvas" class="hidden"></canvas>
-            </div>
-            <div class="p-4 bg-darkBg/90 border-t border-gray-800 flex justify-center items-center">
-                <button id="shutter-btn" class="w-16 h-16 rounded-full bg-white border-4 border-indigo-600 shadow-lg flex items-center justify-center active:scale-95 transition">
-                    <div class="w-12 h-12 rounded-full bg-indigo-600"></div>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- PDF変換中スピナーローディング overlay -->
-    <div id="loading-overlay" class="fixed inset-0 z-50 bg-black/80 hidden flex-col items-center justify-center backdrop-blur-sm">
-        <div class="bg-cardBg border border-gray-800 rounded-2xl p-6 max-w-xs w-full text-center shadow-2xl flex flex-col items-center">
-            <div class="w-12 h-12 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin mb-4"></div>
-            <h4 class="font-bold text-gray-100 text-sm mb-1" id="loading-title">PDFを画像に変換中...</h4>
-            <p class="text-xs text-gray-400" id="loading-desc">しばらくお待ちください。</p>
-        </div>
-    </div>
-
-    <!-- フルスクリーンスライド/モーダル -->
-    <div id="fullmodal" class="fixed inset-0 z-50 bg-black/95 hidden flex-col items-center justify-center p-2 backdrop-blur-sm opacity-0 transition-opacity duration-300">
-        <button id="close-modal-btn" class="absolute top-4 right-4 text-white/70 hover:text-white bg-gray-800/60 p-2.5 rounded-full w-10 h-10 flex items-center justify-center z-20 transition">
-            <i class="fa-solid fa-xmark text-xl"></i>
-        </button>
-
-        <div id="modal-counter" class="hidden absolute top-4 left-4 bg-gray-800/70 text-white text-xs font-semibold px-3 py-1.5 rounded-full backdrop-blur-md border border-white/10 z-20">
-            1 / 1
-        </div>
-
-        <button id="modal-prev-btn" class="hidden absolute left-3 top-1/2 -translate-y-1/2 text-white/80 hover:text-white bg-gray-800/60 hover:bg-gray-700/80 w-10 h-10 rounded-full items-center justify-center z-20 transition backdrop-blur-md border border-white/10" title="前の画像">
-            <i class="fa-solid fa-chevron-left text-sm"></i>
-        </button>
-        <button id="modal-next-btn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-white/80 hover:text-white bg-gray-800/60 hover:bg-gray-700/80 w-10 h-10 rounded-full items-center justify-center z-20 transition backdrop-blur-md border border-white/10" title="次の画像">
-            <i class="fa-solid fa-chevron-right text-sm"></i>
-        </button>
-
-        <div id="modal-viewport" class="relative w-full h-full flex items-center justify-center overflow-hidden touch-none">
-            <div id="modal-slot-first" class="modal-pair-slot">
-                <img id="modal-img" src="" alt="Full view" class="modal-dual-img rounded-lg shadow-2xl select-none">
-            </div>
-            <div id="modal-slot-second" class="modal-pair-slot is-hidden-slot hidden">
-                <img id="modal-img-second" src="" alt="Full view second" class="modal-dual-img modal-pair-second rounded-lg shadow-2xl select-none">
-            </div>
-        </div>
-
-        <div id="modal-dots" class="hidden absolute bottom-16 left-0 right-0 justify-center gap-1.5 px-4 z-20 pointer-events-none"></div>
-
-        <div class="absolute bottom-6 left-0 right-0 flex justify-center gap-4 px-4 z-20">
-            <button id="modal-download-btn" class="bg-gray-800/80 hover:bg-gray-700 text-white px-4 py-2 rounded-full text-xs font-medium backdrop-blur-md flex items-center gap-2 border border-gray-700/50">
-                <i class="fa-solid fa-download"></i> ダウンロード
-            </button>
-        </div>
-    </div>
-
-    <!-- 削除確認カスタムダイアログ -->
-    <div id="delete-modal" class="fixed inset-0 z-50 bg-black/70 hidden items-center justify-center p-4 backdrop-blur-sm">
-        <div class="bg-cardBg border border-gray-800 rounded-2xl p-5 max-w-xs w-full text-center shadow-2xl">
-            <div class="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-3">
-                <i class="fa-solid fa-trash-can text-xl"></i>
-            </div>
-            <h4 class="font-bold text-gray-100 text-base mb-1">投稿を削除しますか？</h4>
-            <p class="text-xs text-gray-400 mb-5">この操作は取り消せません。保存された画像データがストレージから永久に消去されます。</p>
-            <div class="flex gap-2.5">
-                <button id="cancel-delete-btn" class="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-xl text-xs font-semibold transition">キャンセル</button>
-                <button id="confirm-delete-btn" class="flex-1 bg-red-600 hover:bg-red-500 text-white py-2 rounded-xl text-xs font-semibold transition shadow-lg shadow-red-600/30">削除する</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 管理ID確認用モーダル -->
-    <div id="admin-login-modal" class="modal-overlay">
-      <div class="modal-container" style="max-width: 380px;">
-        <div class="modal-header">
-          <div class="modal-title">管理画面入室確認</div>
-          <button id="admin-login-close-x" class="modal-close-btn">✕</button>
-        </div>
-        <div class="modal-body" style="gap: 14px;">
-          <div class="input-group">
-            <label class="input-label">管理ID</label>
-            <input type="text" id="admin-id-input" placeholder="管理IDを入力" style="width: 100%; padding: 12px; background: #292930; color: #fff; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; outline: none;" />
-          </div>
-          <div class="input-group">
-            <label class="input-label">パスワード</label>
-            <input type="password" id="admin-pass-input" placeholder="パスワードを入力" style="width: 100%; padding: 12px; background: #292930; color: #fff; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; outline: none;" />
-          </div>
-          <div id="admin-login-error" style="color: #f43f5e; font-size: 0.85rem; display: none; text-align: center;">IDまたはパスワードが違います</div>
-        </div>
-        <div class="modal-footer">
-          <div></div>
-          <button id="admin-login-submit" class="send-btn-style">入室する</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 管理画面モーダル -->
-    <div id="admin-panel-modal" class="modal-overlay">
-      <div class="modal-container">
-        <div class="modal-header">
-          <div class="modal-title">管理画面</div>
-          <button id="admin-panel-close-x" class="modal-close-btn">✕</button>
-        </div>
-        <div class="modal-body" style="gap: 16px;">
-          <div class="admin-setting-card">
-            <div>
-              <div style="font-weight: 700; font-size: 0.95rem;">新規ロック（ルームロック）</div>
-              <div style="font-size: 0.75rem; color: #94a3b8;">未登録Googleアカウントの新規入室を拒否します</div>
-            </div>
-            <label class="toggle-switch-label">
-              <input type="checkbox" id="room-lock-toggle" class="toggle-switch-input">
-              <div class="toggle-switch-slider"></div>
-            </label>
-          </div>
-          <div class="section-title">ユーザー一覧・アクセス管理</div>
-          <div id="admin-users-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
-        </div>
-        <div class="modal-footer">
-          <div></div>
-          <button id="admin-panel-close-btn" class="secondary-btn">閉じる</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- モーダル汎用ポップアップ -->
-    <div id="alert-modal" class="modal-overlay">
-      <div class="modal-container" style="max-width: 360px;">
-        <div class="modal-header">
-          <div id="alert-modal-title" class="modal-title">お知らせ</div>
-        </div>
-        <div class="modal-body">
-          <p id="alert-modal-message" style="font-size: 0.95rem; line-height: 1.5;"></p>
-        </div>
-        <div class="modal-footer">
-          <div></div>
-          <button id="alert-modal-ok" class="send-btn-style" style="width: 100%;">OK</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- トースト通知 -->
-    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col items-center gap-2 w-full max-w-xs"></div>
-
-    <!-- 廃止された旧ボタン（全削除・ホーム等）へのnull参照エラーを防ぐ非表示互換要素 -->
-    <div class="hidden" aria-hidden="true">
-        <button id="btn-scroll-top"></button>
-        <button id="btn-reset-demo"></button>
-    </div>
-
-    <!-- Google認証コントローラ -->
-    <script type="module">
+<script type="module">
         import {
             GoogleAuthProvider,
             signInWithPopup,
@@ -800,14 +6,13 @@
             onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import {
-            doc,
-            setDoc,
-            getDoc,
-            deleteDoc,
-            collection,
-            getDocs
-        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-        import { auth, firestore, appId, showModal } from "./js/config.js";
+            ref,
+            get,
+            set,
+            update,
+            remove
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { auth, db, showModal } from "./js/config.js";
 
         const googleProvider = new GoogleAuthProvider();
         googleProvider.setCustomParameters({ prompt: "select_account" });
@@ -819,6 +24,9 @@
         const authError = document.getElementById("auth-error");
         const changeUserBtn = document.getElementById("changeUserBtn");
         const currentUserBadge = document.getElementById("current-user-badge");
+
+        const roomConfigRef = ref(db, "settings/roomConfig");
+        const usersRootRef = ref(db, "users");
 
         function showAuthError(message) {
             if (!authError) return;
@@ -849,15 +57,13 @@
         }
 
         async function verifyAndRegisterGoogleUser(user) {
-            const configSnap = await getDoc(
-                doc(firestore, "artifacts", appId, "public", "data", "settings", "roomConfig")
-            );
-            const roomConfig = configSnap.exists() ? configSnap.data() : {};
+            const configSnap = await get(roomConfigRef);
+            const roomConfig = configSnap.exists() ? (configSnap.val() || {}) : {};
             const isLocked = Boolean(roomConfig.roomLocked);
 
-            const userDocRef = doc(firestore, "artifacts", appId, "public", "data", "users", user.uid);
-            const existingSnap = await getDoc(userDocRef);
-            const existingData = existingSnap.exists() ? existingSnap.data() : null;
+            const userRef = ref(db, `users/${user.uid}`);
+            const existingSnap = await get(userRef);
+            const existingData = existingSnap.exists() ? (existingSnap.val() || {}) : null;
 
             if (existingData?.accessDenied) {
                 await signOut(auth);
@@ -875,20 +81,16 @@
                 return false;
             }
 
-            await setDoc(
-                userDocRef,
-                {
-                    userId: user.uid,
-                    email: user.email || "",
-                    displayName: user.displayName || "",
-                    photoURL: user.photoURL || "",
-                    provider: "google",
-                    userAgent: navigator.userAgent,
-                    lastLoginAt: new Date().toISOString(),
-                    accessDenied: existingData?.accessDenied ?? false
-                },
-                { merge: true }
-            );
+            await update(userRef, {
+                userId: user.uid,
+                email: user.email || "",
+                displayName: user.displayName || "",
+                photoURL: user.photoURL || "",
+                provider: "google",
+                userAgent: navigator.userAgent,
+                lastLoginAt: new Date().toISOString(),
+                accessDenied: existingData?.accessDenied ?? false
+            });
 
             return true;
         }
@@ -901,10 +103,11 @@
                 await signInWithPopup(auth, googleProvider);
             } catch (err) {
                 console.error("Google sign-in error:", err);
+                const code = err?.code || "unknown";
                 const message =
-                    err?.code === "auth/popup-closed-by-user"
+                    code === "auth/popup-closed-by-user"
                         ? "ログインがキャンセルされました。"
-                        : "Googleログインに失敗しました。設定をご確認ください。";
+                        : `Googleログインに失敗しました（${code}）`;
                 showAuthError(message);
             } finally {
                 if (googleLoginBtn) googleLoginBtn.disabled = false;
@@ -912,10 +115,7 @@
             }
         }
 
-        if (googleLoginBtn) {
-            googleLoginBtn.addEventListener("click", handleGoogleLogin);
-        }
-
+        if (googleLoginBtn) googleLoginBtn.addEventListener("click", handleGoogleLogin);
         if (changeUserBtn) {
             changeUserBtn.addEventListener("click", async () => {
                 try {
@@ -926,7 +126,7 @@
             });
         }
 
-        // 管理画面ロジック（既存互換）
+        // 管理画面ロジック（Realtime Database版）
         const openAdminModalBtn = document.getElementById("open-admin-login-modal");
         const adminLoginModal = document.getElementById("admin-login-modal");
         const adminLoginCloseX = document.getElementById("admin-login-close-x");
@@ -943,9 +143,7 @@
                 adminLoginModal.classList.add("active");
             });
         }
-        if (adminLoginCloseX) {
-            adminLoginCloseX.addEventListener("click", () => adminLoginModal.classList.remove("active"));
-        }
+        if (adminLoginCloseX) adminLoginCloseX.addEventListener("click", () => adminLoginModal.classList.remove("active"));
         if (adminLoginSubmit) {
             adminLoginSubmit.addEventListener("click", () => {
                 const idVal = document.getElementById("admin-id-input").value;
@@ -958,34 +156,22 @@
                 }
             });
         }
-        if (adminPanelCloseX) {
-            adminPanelCloseX.addEventListener("click", () => adminPanelModal.classList.remove("active"));
-        }
-        if (adminPanelCloseBtn) {
-            adminPanelCloseBtn.addEventListener("click", () => adminPanelModal.classList.remove("active"));
-        }
+        if (adminPanelCloseX) adminPanelCloseX.addEventListener("click", () => adminPanelModal.classList.remove("active"));
+        if (adminPanelCloseBtn) adminPanelCloseBtn.addEventListener("click", () => adminPanelModal.classList.remove("active"));
 
         window.toggleUserAccess = async function (userId, isDenied) {
-            await setDoc(
-                doc(firestore, "artifacts", appId, "public", "data", "users", userId),
-                { accessDenied: isDenied },
-                { merge: true }
-            );
+            await update(ref(db, `users/${userId}`), { accessDenied: isDenied });
         };
 
         window.promptDeleteUser = async function (userId) {
             if (confirm("ユーザーを削除しますか？")) {
-                await deleteDoc(doc(firestore, "artifacts", appId, "public", "data", "users", userId));
+                await remove(ref(db, `users/${userId}`));
                 openAdminPanel();
             }
         };
 
         window.toggleRoomLock = async function (isLocked) {
-            await setDoc(
-                doc(firestore, "artifacts", appId, "public", "data", "settings", "roomConfig"),
-                { roomLocked: isLocked },
-                { merge: true }
-            );
+            await update(roomConfigRef, { roomLocked: isLocked });
         };
 
         async function openAdminPanel() {
@@ -994,26 +180,23 @@
             usersListContainer.innerHTML = '<div style="color:#94a3b8; font-size:0.85rem; text-align:center; padding:10px;">読み込み中...</div>';
 
             try {
-                const configSnap = await getDoc(
-                    doc(firestore, "artifacts", appId, "public", "data", "settings", "roomConfig")
-                );
-                const roomLocked = configSnap.exists() ? Boolean(configSnap.data().roomLocked) : false;
+                const configSnap = await get(roomConfigRef);
+                const roomLocked = configSnap.exists() ? Boolean(configSnap.val()?.roomLocked) : false;
                 const roomLockToggle = document.getElementById("room-lock-toggle");
                 roomLockToggle.checked = roomLocked;
                 roomLockToggle.onchange = (e) => toggleRoomLock(e.target.checked);
 
-                const usersSnap = await getDocs(
-                    collection(firestore, "artifacts", appId, "public", "data", "users")
-                );
+                const usersSnap = await get(usersRootRef);
                 usersListContainer.innerHTML = "";
 
-                if (usersSnap.empty) {
+                if (!usersSnap.exists()) {
                     usersListContainer.innerHTML = '<div style="color:#94a3b8; font-size:0.85rem; text-align:center; padding:10px;">登録ユーザーはありません</div>';
                     return;
                 }
 
-                usersSnap.forEach((docSnap) => {
-                    const user = { id: docSnap.id, ...docSnap.data() };
+                const usersObj = usersSnap.val() || {};
+                Object.entries(usersObj).forEach(([uid, data]) => {
+                    const user = { id: uid, ...(data || {}) };
                     const row = document.createElement("div");
                     row.className = "admin-user-row";
                     row.innerHTML = `
@@ -1057,109 +240,7 @@
             } catch (err) {
                 console.error("Auth verification error:", err);
                 showLockScreen();
-                showAuthError("認証情報の確認に失敗しました。");
+                showAuthError(`認証情報の確認に失敗しました（${err?.code || err?.message || "DB error"}）`);
             }
         });
     </script>
-
-    <!-- モジュールJavaScriptファイルの読み込み -->
-    <script type="module" src="js/config.js"></script>
-    <script type="module" src="js/gallery_2.js"></script>
-    <script type="module" src="js/record.js"></script>
-
-    <!-- アプリ内無音カメラ & 自動投稿スクリプト -->
-    <script type="module">
-        import { db, auth } from "./js/config.js";
-        import { ref, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-
-        let cameraStream = null;
-        const btnOpenCam = document.getElementById('btn-open-camera-modal');
-        const camModal = document.getElementById('camera-modal');
-        const btnCloseCam = document.getElementById('close-camera-modal');
-        const videoEl = document.getElementById('camera-video');
-        const canvasEl = document.getElementById('camera-canvas');
-        const shutterBtn = document.getElementById('shutter-btn');
-
-        async function startCamera() {
-            try {
-                stopCamera();
-                cameraStream = await navigator.mediaDevices.getUserMedia({
-                    audio: false,
-                    video: { facingMode: { ideal: 'environment' } }
-                });
-                videoEl.srcObject = cameraStream;
-                await videoEl.play();
-            } catch (err) {
-                console.error('カメラ起動エラー:', err);
-                alert('カメラを起動できませんでした（権限や設定をご確認ください）。');
-            }
-        }
-
-        function stopCamera() {
-            if (cameraStream) {
-                cameraStream.getTracks().forEach(track => track.stop());
-                cameraStream = null;
-            }
-            if (videoEl) {
-                videoEl.srcObject = null;
-            }
-        }
-
-        if (btnOpenCam) {
-            btnOpenCam.addEventListener('click', () => {
-                camModal.classList.remove('hidden');
-                camModal.classList.add('flex');
-                startCamera();
-            });
-        }
-
-        if (btnCloseCam) {
-            btnCloseCam.addEventListener('click', () => {
-                stopCamera();
-                camModal.classList.add('hidden');
-                camModal.classList.remove('flex');
-            });
-        }
-
-        if (shutterBtn) {
-            shutterBtn.addEventListener('click', async () => {
-                if (!auth.currentUser) {
-                    alert('Googleログイン後に撮影・投稿してください。');
-                    return;
-                }
-                if (!videoEl.videoWidth) return;
-                canvasEl.width = videoEl.videoWidth;
-                canvasEl.height = videoEl.videoHeight;
-                const ctx = canvasEl.getContext('2d');
-                ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
-
-                const dataUrl = canvasEl.toDataURL('image/jpeg', 0.85);
-
-                stopCamera();
-                camModal.classList.add('hidden');
-                camModal.classList.remove('flex');
-
-                try {
-                    const now = new Date();
-                    const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-                    const newId = 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
-                    
-                    const newItem = {
-                        id: newId,
-                        src: dataUrl,
-                        images: [{ src: dataUrl, name: `カメラ撮影 - ${dateStr}` }],
-                        name: `カメラ撮影 - ${dateStr}`,
-                        timestamp: Date.now(),
-                        ownerUid: auth.currentUser.uid
-                    };
-
-                    await set(ref(db, 'gallery_images/' + newId), newItem);
-                } catch (err) {
-                    console.error('Firebase保存エラー:', err);
-                    alert('画像の保存に失敗しました。');
-                }
-            });
-        }
-    </script>
-</body>
-</html>
