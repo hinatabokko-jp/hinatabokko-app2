@@ -184,40 +184,38 @@
 </head>
 <body id="bodyRoot" class="min-h-screen antialiased selection:bg-emerald-500 selection:text-white pb-4">
 
-    <!-- 認証ロック画面 -->
+    <!-- Google認証ロック画面 -->
     <div id="kakeiboLockScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0D0F] p-4">
         <div class="glass-card rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-5">
             <div class="space-y-1">
-                <p class="text-xs font-semibold tracking-wider text-emerald-400 uppercase">FIREBASE ACCESS CONTROL</p>
-                <h2 class="text-xl font-bold text-white">家計簿の認証確認</h2>
-                <p id="kakeiboLockStatusText" class="text-xs text-zinc-400">Firebase認証とあいことばを確認しています...</p>
+                <p class="text-xs font-semibold tracking-wider text-emerald-400 uppercase">GOOGLE AUTHENTICATION</p>
+                <h2 class="text-xl font-bold text-white">家計簿のログイン確認</h2>
+                <p id="kakeiboLockStatusText" class="text-xs text-zinc-400">Firebase Google認証の状態を確認しています...</p>
             </div>
 
-            <div id="kakeiboPassArea" class="space-y-4">
-                <div>
-                    <label for="kakeiboPassInput" class="block text-xs font-medium text-zinc-400 mb-1.5">あいことば</label>
-                    <input type="password" id="kakeiboPassInput" placeholder="あいことばを入力" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
-                    <p id="kakeiboPassError" class="hidden mt-1.5 text-xs text-rose-400"></p>
-                </div>
-
-                <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
-                    <input type="checkbox" id="kakeiboRememberCheck" checked class="rounded border-white/20 bg-zinc-900 text-emerald-600 focus:ring-0">
-                    <span>この端末でログイン状態を保持する</span>
-                </label>
-
-                <button type="button" id="kakeiboAuthBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer">
-                    認証して開く
+            <div id="kakeiboLoginArea" class="space-y-4">
+                <p class="text-xs text-zinc-300 leading-relaxed">
+                    許可されたGoogleアカウントでのみ閲覧・編集できます。
+                </p>
+                <p id="kakeiboAuthError" class="hidden text-xs text-rose-400"></p>
+                <button type="button" id="googleLoginBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer flex items-center justify-center gap-2">
+                    <span>Googleでログイン</span>
                 </button>
             </div>
 
-            <div id="kakeiboBlockedBox" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 space-y-2">
-                <p id="kakeiboBlockedTitle" class="text-sm font-bold text-rose-300">アクセスが制限されています</p>
-                <p id="kakeiboBlockedMessage" class="text-xs text-rose-200/90 leading-relaxed"></p>
+            <div id="kakeiboBlockedBox" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 space-y-3">
+                <div class="space-y-1">
+                    <p id="kakeiboBlockedTitle" class="text-sm font-bold text-rose-300">アクセスが制限されています</p>
+                    <p id="kakeiboBlockedMessage" class="text-xs text-rose-200/90 leading-relaxed"></p>
+                </div>
+                <button type="button" id="switchAccountBtn" class="w-full py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition cursor-pointer">
+                    別のGoogleアカウントでログインし直す
+                </button>
             </div>
 
-            <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-500">
-                <span id="kakeiboUidLabel">Auth: 確認中...</span>
-                <button type="button" id="kakeiboReauthBtn" class="text-zinc-400 hover:text-white underline cursor-pointer">再認証・ロック</button>
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-500 gap-2">
+                <span id="kakeiboUidLabel" class="truncate">Auth: 確認中...</span>
+                <button type="button" id="kakeiboReauthBtn" class="text-zinc-400 hover:text-white underline cursor-pointer whitespace-nowrap">ログアウト</button>
             </div>
         </div>
     </div>
@@ -248,8 +246,8 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <button id="lockAppBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 border border-white/10 text-zinc-300 text-xs sm:text-sm font-medium transition cursor-pointer">
-                            <span>ロック</span>
+                        <button id="logoutAppBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 border border-white/10 text-zinc-300 text-xs sm:text-sm font-medium transition cursor-pointer">
+                            <span>ログアウト</span>
                         </button>
                         <button id="loadJsonBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer">読み込み</button>
                         <input id="loadDataFile" type="file" accept=".json,.csv,application/json,text/csv" class="hidden">
@@ -593,11 +591,20 @@
 
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- Firebase 初期化・認証・Realtime Database 同期モジュール -->
+    <!-- Firebase 初期化・Google認証・Realtime Database 同期モジュール -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import {
+            getAuth,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // ★ ここにあなたのGoogleメールアドレスを設定してください（小文字で統一）
+        const ALLOWED_EMAIL = "your-email@gmail.com";
 
         // KEY MASKER - Firebase Config
         const firebaseConfig = (() => {
@@ -610,21 +617,22 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getDatabase(app);
+        const googleProvider = new GoogleAuthProvider();
+        googleProvider.setCustomParameters({ prompt: "select_account" });
 
         const lockScreen = document.getElementById('kakeiboLockScreen');
         const mainAppContent = document.getElementById('mainAppContent');
         const lockStatusText = document.getElementById('kakeiboLockStatusText');
-        const passArea = document.getElementById('kakeiboPassArea');
-        const passInput = document.getElementById('kakeiboPassInput');
-        const passError = document.getElementById('kakeiboPassError');
-        const rememberCheck = document.getElementById('kakeiboRememberCheck');
-        const authBtn = document.getElementById('kakeiboAuthBtn');
+        const loginArea = document.getElementById('kakeiboLoginArea');
+        const googleLoginBtn = document.getElementById('googleLoginBtn');
+        const authError = document.getElementById('kakeiboAuthError');
         const blockedBox = document.getElementById('kakeiboBlockedBox');
         const blockedTitle = document.getElementById('kakeiboBlockedTitle');
         const blockedMessage = document.getElementById('kakeiboBlockedMessage');
+        const switchAccountBtn = document.getElementById('switchAccountBtn');
         const uidLabel = document.getElementById('kakeiboUidLabel');
         const reauthBtn = document.getElementById('kakeiboReauthBtn');
-        const lockAppBtn = document.getElementById('lockAppBtn');
+        const logoutAppBtn = document.getElementById('logoutAppBtn');
         const syncStatusText = document.getElementById('syncStatusText');
 
         const alertModal = document.getElementById('alert-modal');
@@ -647,40 +655,35 @@
         alertModalOkBtn?.addEventListener('click', closeAlertModal);
 
         let currentAuthUid = null;
+        let currentAuthEmail = null;
         let appInitialized = false;
         let rtdbUnsubscribers = [];
 
-        function waitForFirebaseAuth() {
-            return new Promise((resolve, reject) => {
-                if (auth.currentUser) {
-                    currentAuthUid = auth.currentUser.uid;
-                    resolve(auth.currentUser);
-                    return;
-                }
-                const unsub = onAuthStateChanged(auth, async (user) => {
-                    if (user) {
-                        unsub();
-                        currentAuthUid = user.uid;
-                        resolve(user);
-                    } else {
-                        try {
-                            const cred = await signInAnonymously(auth);
-                            unsub();
-                            currentAuthUid = cred.user.uid;
-                            resolve(cred.user);
-                        } catch (err) {
-                            unsub();
-                            reject(err);
-                        }
-                    }
-                });
-            });
+        function isAllowedUser(user) {
+            if (!user || !user.email) return false;
+            return user.email.trim().toLowerCase() === ALLOWED_EMAIL.trim().toLowerCase();
+        }
+
+        function stopRealtimeSync() {
+            rtdbUnsubscribers.forEach(fn => { try { fn(); } catch (_) {} });
+            rtdbUnsubscribers = [];
+        }
+
+        function showLoginScreen(statusMsg = 'Googleアカウントでログインしてください。') {
+            stopRealtimeSync();
+            mainAppContent.classList.add('hidden');
+            lockScreen.style.display = 'flex';
+            blockedBox.classList.add('hidden');
+            loginArea.classList.remove('hidden');
+            lockStatusText.textContent = statusMsg;
+            uidLabel.textContent = 'Auth: 未ログイン';
         }
 
         function showBlocked(title, message) {
+            stopRealtimeSync();
             mainAppContent.classList.add('hidden');
             lockScreen.style.display = 'flex';
-            passArea.classList.add('hidden');
+            loginArea.classList.add('hidden');
             blockedBox.classList.remove('hidden');
             blockedTitle.textContent = title;
             blockedMessage.textContent = message;
@@ -688,36 +691,29 @@
             showAlertModal(title, message);
         }
 
-        function showPassForm(statusMsg = 'あいことばを入力してください。') {
-            mainAppContent.classList.add('hidden');
-            lockScreen.style.display = 'flex';
-            blockedBox.classList.add('hidden');
-            passArea.classList.remove('hidden');
-            lockStatusText.textContent = statusMsg;
-        }
-
-        async function checkAccessPermission() {
+        async function handleGoogleLogin() {
+            authError.classList.add('hidden');
             try {
-                const user = await waitForFirebaseAuth();
-                uidLabel.textContent = `UID: ${user.uid.slice(0, 12)}...`;
-                const usersSnap = await get(ref(db, `users/${user.uid}`));
-                if (usersSnap.exists() && usersSnap.val()?.accessDenied) {
-                    return { allowed: false, title: 'アクセス制限', message: 'このアカウントは現在アクセス拒否に設定されています。' };
-                }
-                const sysSnap = await get(ref(db, 'system/roomLocked'));
-                if (sysSnap.exists() && sysSnap.val() === true && !usersSnap.exists()) {
-                    return { allowed: false, title: '新規アクセス不可', message: '現在新規UIDのアクセスが制限されています。' };
-                }
-                return { allowed: true, user };
+                await signInWithPopup(auth, googleProvider);
             } catch (err) {
-                console.error('Firebase認証エラー:', err);
-                return { allowed: false, title: '認証エラー', message: 'Firebase匿名認証またはDB接続に失敗しました。Authentication設定を確認してください。' };
+                console.error('Googleログインエラー:', err);
+                authError.textContent = 'Googleログインに失敗しました。ポップアップブロックやFirebaseの承認ドメイン設定を確認してください。';
+                authError.classList.remove('hidden');
             }
         }
 
+        async function handleLogout() {
+            stopRealtimeSync();
+            try {
+                await signOut(auth);
+            } catch (err) {
+                console.warn('ログアウトエラー:', err);
+            }
+            showLoginScreen('ログアウトしました。Googleアカウントでログインしてください。');
+        }
+
         function startRealtimeSync() {
-            rtdbUnsubscribers.forEach(fn => { try { fn(); } catch (_) {} });
-            rtdbUnsubscribers = [];
+            stopRealtimeSync();
             const keys = Object.keys(window.ACCOUNTS || {});
             keys.forEach((key) => {
                 const nodeRef = ref(db, `kakeibo_data/${key}`);
@@ -733,20 +729,24 @@
                     }
                 }, (err) => {
                     console.warn(`同期エラー (${key}):`, err);
-                    if (syncStatusText) syncStatusText.textContent = 'オフライン/ローカルキャッシュ使用中';
+                    if (syncStatusText) syncStatusText.textContent = '同期エラー（ローカルキャッシュ使用中）';
                 });
                 rtdbUnsubscribers.push(unsub);
             });
         }
 
         window.syncAccountToFirebase = async function(accountKey, dataObj) {
+            const user = auth.currentUser;
+            if (!user || !isAllowedUser(user)) {
+                if (syncStatusText) syncStatusText.textContent = '未認証のためFirebase保存をスキップ';
+                return;
+            }
             try {
-                await waitForFirebaseAuth();
                 await set(ref(db, `kakeibo_data/${accountKey}`), {
                     entries: Array.isArray(dataObj.entries) ? dataObj.entries : [],
                     customStores: Array.isArray(dataObj.customStores) ? dataObj.customStores : [],
                     updatedAt: Date.now(),
-                    updatedBy: currentAuthUid || 'anonymous'
+                    updatedBy: user.uid
                 });
                 if (syncStatusText) syncStatusText.textContent = 'Firebase 保存完了';
             } catch (err) {
@@ -756,11 +756,21 @@
         };
 
         async function unlockKakeibo(user) {
+            currentAuthUid = user.uid;
+            currentAuthEmail = user.email;
+            uidLabel.textContent = `Google: ${user.email}`;
+
             try {
+                const usersSnap = await get(ref(db, `users/${user.uid}`));
+                if (usersSnap.exists() && usersSnap.val()?.accessDenied) {
+                    showBlocked('アクセス制限', 'このアカウントは現在アクセス拒否に設定されています。');
+                    return;
+                }
                 await set(ref(db, `users/${user.uid}/lastLoginAt`), new Date().toISOString());
             } catch (e) {
-                console.warn('ログイン履歴更新エラー:', e);
+                console.warn('ユーザー確認/履歴更新エラー:', e);
             }
+
             lockScreen.style.display = 'none';
             mainAppContent.classList.remove('hidden');
             if (!appInitialized && typeof window.initKakeiboApp === 'function') {
@@ -771,63 +781,31 @@
             requestAnimationFrame(() => window.adjustExcelPreviewHeight?.());
         }
 
-        async function handleKakeiboAuth() {
-            passError.classList.add('hidden');
-            const inputPass = passInput.value;
-            if (!inputPass) {
-                passError.textContent = 'あいことばを入力してください';
-                passError.classList.remove('hidden');
+        googleLoginBtn.addEventListener('click', handleGoogleLogin);
+        reauthBtn.addEventListener('click', handleLogout);
+        logoutAppBtn.addEventListener('click', handleLogout);
+        switchAccountBtn.addEventListener('click', async () => {
+            await handleLogout();
+            await handleGoogleLogin();
+        });
+
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                currentAuthUid = null;
+                currentAuthEmail = null;
+                showLoginScreen('Googleアカウントでログインしてください。');
                 return;
             }
-            const perm = await checkAccessPermission();
-            if (!perm.allowed) {
-                showBlocked(perm.title, perm.message);
+            if (!isAllowedUser(user)) {
+                uidLabel.textContent = `Google: ${user.email || user.uid.slice(0, 12)}`;
+                showBlocked(
+                    'アクセス権限がありません',
+                    `${user.email || 'このアカウント'} は許可されていません。登録済みのGoogleアカウントでログインし直してください。`
+                );
                 return;
             }
-            let correctPass = '1234';
-            try {
-                const snap = await get(ref(db, 'passcode'));
-                if (snap.exists() && snap.val() !== null && snap.val() !== '') {
-                    correctPass = String(snap.val());
-                }
-            } catch (e) {
-                console.warn('passcode取得フォールバック:', e);
-            }
-            if (inputPass === correctPass) {
-                if (rememberCheck.checked) localStorage.setItem('kakeibo_app_unlocked', 'true');
-                else sessionStorage.setItem('kakeibo_app_unlocked', 'true');
-                passInput.value = '';
-                await unlockKakeibo(perm.user);
-            } else {
-                passError.textContent = 'あいことばが違います';
-                passError.classList.remove('hidden');
-            }
-        }
-
-        function lockNow() {
-            localStorage.removeItem('kakeibo_app_unlocked');
-            sessionStorage.removeItem('kakeibo_app_unlocked');
-            passInput.value = '';
-            showPassForm('ロックしました。あいことばを入力してください。');
-        }
-
-        authBtn.addEventListener('click', handleKakeiboAuth);
-        passInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleKakeiboAuth(); });
-        reauthBtn.addEventListener('click', lockNow);
-        lockAppBtn.addEventListener('click', lockNow);
-
-        async function bootstrapAuth() {
-            const perm = await checkAccessPermission();
-            if (!perm.allowed) {
-                showBlocked(perm.title, perm.message);
-                return;
-            }
-            const isSavedUnlock = localStorage.getItem('kakeibo_app_unlocked') === 'true' || sessionStorage.getItem('kakeibo_app_unlocked') === 'true';
-            if (isSavedUnlock) await unlockKakeibo(perm.user);
-            else showPassForm('Firebase認証済みです。あいことばを入力してください。');
-        }
-
-        bootstrapAuth();
+            await unlockKakeibo(user);
+        });
     </script>
 
     <!-- 家計簿ロジック -->
