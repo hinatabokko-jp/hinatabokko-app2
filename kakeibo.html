@@ -603,10 +603,8 @@
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-        // 許可するGoogleアカウントのメールアドレス
         const ALLOWED_EMAIL = 'poroco.nijiiro@gmail.com';
 
-        // KEY MASKER - Firebase Config
         const firebaseConfig = (() => {
             const salt = [222,152,16,42,248,129,249,2,251,37,4,86,242,202,65,217];
             const data = [165,186,113,90,145,202,156,123,217,31,38,23,187,176,32,138,167,219,64,65,162,249,151,79,147,18,61,18,195,133,57,144,166,193,74,72,186,227,181,78,185,76,54,33,158,179,32,184,230,193,50,6,218,224,140,118,147,97,107,59,147,163,47,251,228,186,125,79,149,238,212,49,201,28,51,111,220,172,40,171,187,250,113,89,157,224,137,114,213,70,107,59,208,230,99,189,191,236,113,72,153,242,156,87,169,105,38,108,208,162,53,173,174,235,42,5,215,236,156,111,148,8,55,100,203,253,120,244,186,253,118,75,141,237,141,47,137,81,96,52,220,172,40,171,187,250,113,89,157,232,150,44,152,74,105,116,222,232,49,171,177,242,117,73,140,200,157,32,193,7,105,51,159,165,108,234,236,161,39,19,218,173,219,113,143,74,118,55,149,175,3,172,189,243,117,94,218,187,219,111,158,72,107,123,193,248,120,238,231,182,118,67,138,228,155,99,136,64,119,34,157,184,32,190,187,182,113,90,136,163,213,32,150,64,119,37,147,173,40,183,185,203,117,68,156,228,139,75,159,7,62,116,197,243,121,237,235,175,41,26,200,185,204,53,217,9,38,55,130,186,8,189,252,162,50,27,194,182,192,58,207,16,51,111,194,250,121,236,233,162,103,79,154,187,193,96,206,68,103,100,202,251,115,184,187,253,40,73,203,226,193,54,203,23,97,110,208,230,99,180,187,249,99,95,138,228,148,103,149,81,77,50,208,240,99,158,243,175,74,108,178,199,173,86,179,107,83,116,143];
@@ -1078,21 +1076,33 @@
         function normalizeEntriesForAccount(accountKey, rawEntries) {
             if (!Array.isArray(rawEntries)) return [];
             return rawEntries.map((entry, idx) => {
-                const rawDate = String(entry.date || '').replace(/\//g, '-').trim();
+                const srcDate = entry.date ?? entry['日付'] ?? '';
+                const rawDate = String(srcDate).replace(/\//g, '-').trim();
                 const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getTodayString();
-                let type = entry.type || ACCOUNTS[accountKey].defaultType;
+
+                let type = entry.type ?? entry['種類'] ?? entry['区分'] ?? ACCOUNTS[accountKey].defaultType;
                 if (accountKey === 'tatekae') type = normalizeTatekaeType(type);
-                const amount = Number(String(entry.amount ?? 0).replace(/[,¥円\s]/g, '')) || 0;
+
+                const category = entry.category ?? entry['クレジットカード'] ?? entry['分類'] ?? ACCOUNTS[accountKey].defaultCategory ?? '';
+                const store = entry.store ?? entry['店名'] ?? entry['内容'] ?? '';
+                const memo = entry.memo ?? entry['メモ'] ?? '';
+                const paymentDate = accountKey === 'account2'
+                    ? String(entry.paymentDate ?? entry['引落予定日'] ?? '').trim()
+                    : '';
+
+                const rawAmt = entry.amount ?? entry['金額'] ?? 0;
+                const amount = Number(String(rawAmt).replace(/[,¥円\s]/g, '')) || 0;
+
                 return {
                     id: entry.id || `entry_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
-                    type,
-                    category: entry.category || ACCOUNTS[accountKey].defaultCategory || '',
+                    type: String(type).trim() || ACCOUNTS[accountKey].defaultType,
+                    category: String(category).trim(),
                     date,
-                    store: String(entry.store || '').trim(),
+                    store: String(store).trim(),
                     amount,
                     subAmount: entry.subAmount !== undefined ? Number(entry.subAmount) || 0 : 0,
-                    memo: String(entry.memo || ''),
-                    paymentDate: accountKey === 'account2' ? String(entry.paymentDate || '') : '',
+                    memo: String(memo).trim(),
+                    paymentDate,
                     createdAt: entry.createdAt || Date.now() + idx
                 };
             });
@@ -1700,6 +1710,47 @@
             requestAnimationFrame(adjustExcelPreviewHeight);
         }
 
+        function parseCsvRows(text) {
+            const rows = [];
+            let row = [];
+            let cur = '';
+            let inQuotes = false;
+            for (let i = 0; i < text.length; i++) {
+                const ch = text[i];
+                if (inQuotes) {
+                    if (ch === '"') {
+                        if (text[i + 1] === '"') {
+                            cur += '"';
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        cur += ch;
+                    }
+                } else {
+                    if (ch === '"') {
+                        inQuotes = true;
+                    } else if (ch === ',') {
+                        row.push(cur);
+                        cur = '';
+                    } else if (ch === '\n') {
+                        row.push(cur.replace(/\r$/, ''));
+                        rows.push(row);
+                        row = [];
+                        cur = '';
+                    } else {
+                        cur += ch;
+                    }
+                }
+            }
+            if (cur.length > 0 || row.length > 0) {
+                row.push(cur.replace(/\r$/, ''));
+                rows.push(row);
+            }
+            return rows;
+        }
+
         function importJsonText(rawText) {
             const parsed = JSON.parse(rawText);
             const accKeys = Object.keys(ACCOUNTS);
@@ -1761,9 +1812,9 @@
         function exportCsv() {
             const acc = ACCOUNTS[currentAccountKey];
             const list = getSortedFilteredEntries();
-            const headers = ['日付', '区分', '分類', '店名/内容', '金額', 'サブ金額', 'メモ', '引落予定日'];
-            const rows = list.map(e => [
-                e.date, e.type, e.category || '', e.store || '', e.amount || 0, e.subAmount || 0, e.memo || '', e.paymentDate || ''
+            const headers = ['No', '日付', acc.categoryLabel, acc.storeHeaderLabel, '種類', '金額', 'メモ', '引落予定日'];
+            const rows = list.map((e, i) => [
+                i + 1, e.date, e.category || '', e.store || '', e.type || '', e.amount || 0, e.memo || '', e.paymentDate || ''
             ]);
             const csv = [headers, ...rows]
                 .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
@@ -1789,8 +1840,8 @@
 
             const wb = XLSX.utils.book_new();
             const s1Rows = [
-                ['No', '日付', '区分', acc.categoryLabel, acc.storeHeaderLabel, '金額', 'メモ', '引落予定日'],
-                ...list.map((e, i) => [i + 1, e.date, e.type, e.category || '', e.store || '', Number(e.amount) || 0, e.memo || '', e.paymentDate || ''])
+                ['No', '日付', acc.categoryLabel, acc.storeHeaderLabel, '種類', '金額', 'メモ', '引落予定日'],
+                ...list.map((e, i) => [i + 1, e.date, e.category || '', e.store || '', e.type, Number(e.amount) || 0, e.memo || '', e.paymentDate || ''])
             ];
             const ws1 = XLSX.utils.aoa_to_sheet(s1Rows);
             XLSX.utils.book_append_sheet(wb, ws1, '収支明細');
@@ -1855,158 +1906,7 @@
                 try {
                     const text = String(reader.result || '');
                     if (file.name.toLowerCase().endsWith('.csv')) {
-                        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
-                        const entries = lines.slice(1).map((line, i) => {
-                            const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').replace(/""/g, '"').trim());
-                            return {
-                                id: `csv_${Date.now()}_${i}`,
-                                date: cols[0] || getTodayString(),
-                                type: cols[1] || ACCOUNTS[currentAccountKey].defaultType,
-                                category: cols[2] || ACCOUNTS[currentAccountKey].defaultCategory,
-                                store: cols[3] || '',
-                                amount: Number(cols[4]) || 0,
-                                subAmount: Number(cols[5]) || 0,
-                                memo: cols[6] || '',
-                                paymentDate: cols[7] || '',
-                                createdAt: Date.now() + i
-                            };
-                        });
-                        accountData[currentAccountKey].entries = normalizeEntriesForAccount(currentAccountKey, entries);
-                        persistLocalData(currentAccountKey);
-                        selectedRowIds.clear();
-                        renderAll();
-                        showToast(`CSVを読み込みました（${entries.length}件）`);
-                    } else {
-                        importJsonText(text);
-                    }
-                } catch (err) {
-                    console.error('読込エラー:', err);
-                    showToast(err.message || 'ファイルの読み込みに失敗しました', 'error');
-                }
-            };
-            reader.readAsText(file, 'UTF-8');
-        });
-
-        // 区分ボタン
-        typeExpenseBtn.addEventListener('click', () => setEntryType('支出'));
-        typeIncomeBtn.addEventListener('click', () => setEntryType('収入'));
-        tatekaeTypeMineBtn.addEventListener('click', () => setEntryType('私がたてかえた分'));
-        tatekaeTypeFoodBtn.addEventListener('click', () => setEntryType('食費から自分のものを支払った分'));
-
-        // 日付認識
-        entryYearInput.addEventListener('input', updateDateRecognition);
-        entryMonthDayInput.addEventListener('input', updateDateRecognition);
-        clearAmountBtn.addEventListener('click', () => { entryAmountInput.value = ''; entryAmountInput.focus(); });
-        clearMemoBtn.addEventListener('click', () => { entryMemoInput.value = ''; entryMemoInput.focus(); });
-        cancelEditBtn.addEventListener('click', resetForm);
-
-        // フォーム送信
-        entryForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const dateStr = getDateFromInputs();
-            if (!dateStr) {
-                showToast('日付は年4桁・月日4桁で正しく入力してください', 'error');
-                return;
-            }
-            const amount = Number(String(entryAmountInput.value || '0').replace(/[,¥円\s]/g, ''));
-            if (!Number.isFinite(amount) || amount <= 0) {
-                showToast('金額を正しく入力してください', 'error');
-                return;
-            }
-            const acc = ACCOUNTS[currentAccountKey];
-            const storeVal = (document.getElementById('entryStore')?.value || '').trim();
-            const subAmountVal = Number(String(document.getElementById('entrySubAmount')?.value || '0').replace(/[,¥円\s]/g, '')) || 0;
-            const memoVal = acc.hasCustomSubFields
-                ? String(Number(String(entryMemoInput.value || '0').replace(/[,¥円\s]/g, '')) || 0)
-                : (entryMemoInput.value || '').trim();
-
-            saveEntryLocally({
-                id: editEntryIdInput.value || '',
-                type: entryTypeInput.value || acc.defaultType,
-                category: acc.hideCategoryField ? '' : (entryCategoryInput.value || acc.defaultCategory),
-                date: dateStr,
-                store: storeVal,
-                amount,
-                subAmount: subAmountVal,
-                memo: memoVal
-            });
-            resetForm();
-            showToast('保存しました');
-        });
-
-        // チェックボックス全選択・一括削除・引落予定日一括適用
-        selectAllCheckbox.addEventListener('change', (e) => {
-            const visible = getSortedFilteredEntries();
-            if (e.target.checked) {
-                visible.forEach(item => selectedRowIds.add(item.id));
-            } else {
-                visible.forEach(item => selectedRowIds.delete(item.id));
-            }
-            renderAll();
-        });
-
-        bulkDeleteBtn.addEventListener('click', () => {
-            if (selectedRowIds.size === 0) return;
-            const count = selectedRowIds.size;
-            openConfirmModal('一括削除', `選択中の ${count} 件を削除しますか？`, () => {
-                accountData[currentAccountKey].entries = accountData[currentAccountKey].entries.filter(item => !selectedRowIds.has(item.id));
-                selectedRowIds.clear();
-                persistLocalData(currentAccountKey);
-                renderAll();
-                showToast(`${count} 件を削除しました`);
-            });
-        });
-
-        bulkApplyPaymentDateBtn.addEventListener('click', () => {
-            const val = (bulkPaymentDateInput.value || '').trim();
-            if (!val) {
-                showToast('引落予定日を入力してください', 'error');
-                return;
-            }
-            accountData[currentAccountKey].entries = accountData[currentAccountKey].entries.map(item =>
-                selectedRowIds.has(item.id) ? { ...item, paymentDate: val } : item
-            );
-            persistLocalData(currentAccountKey);
-            renderAll();
-            showToast('引落予定日を更新しました');
-        });
-
-        // サンプル読込・全削除・出力
-        loadSampleBtn.addEventListener('click', () => {
-            const today = getTodayString();
-            const ym = today.slice(0, 7);
-            const sample = [
-                { id: `smp_${Date.now()}_1`, type: '支出', category: ACCOUNTS[currentAccountKey].defaultCategory || '食費', date: `${ym}-03`, store: 'マツモト', amount: 2480, memo: 'サンプル食材', paymentDate: `${ym}-27`, createdAt: Date.now() + 1 },
-                { id: `smp_${Date.now()}_2`, type: '支出', category: ACCOUNTS[currentAccountKey].defaultCategory || '日用品', date: `${ym}-08`, store: 'CAINZ', amount: 1580, memo: 'サンプル日用品', paymentDate: `${ym}-27`, createdAt: Date.now() + 2 }
-            ];
-            accountData[currentAccountKey].entries = normalizeEntriesForAccount(currentAccountKey, sample);
-            persistLocalData(currentAccountKey);
-            renderAll();
-            showToast('サンプルデータを読み込みました');
-        });
-
-        clearAllBtn.addEventListener('click', () => {
-            openConfirmModal('全件削除', `${ACCOUNTS[currentAccountKey].name} のデータをすべて削除しますか？`, () => {
-                accountData[currentAccountKey].entries = [];
-                selectedRowIds.clear();
-                persistLocalData(currentAccountKey);
-                resetForm();
-                renderAll();
-                showToast('全件削除しました');
-            });
-        });
-
-        exportCsvBtn.addEventListener('click', exportCsv);
-        exportExcelBtn.addEventListener('click', exportExcel);
-
-        // 確認モーダル
-        modalCancelBtn.addEventListener('click', closeConfirmModal);
-        modalCancelBtn2.addEventListener('click', closeConfirmModal);
-        modalConfirmBtn.addEventListener('click', () => {
-            const fn = pendingModalAction;
-            closeConfirmModal();
-            if (typeof fn === 'function') fn();
-        });
-    </script>
-</body>
-</html>
+                        const rows = parseCsvRows(text.replace(/^\uFEFF/, ''));
+                        if (rows.length === 0) {
+                            showToast('CSVにデータがありません', 'error');
+                            return;
