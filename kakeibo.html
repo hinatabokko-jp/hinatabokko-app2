@@ -249,7 +249,7 @@
                         <button id="logoutAppBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 border border-white/10 text-zinc-300 text-xs sm:text-sm font-medium transition cursor-pointer">
                             <span>ログアウト</span>
                         </button>
-                        <button id="loadJsonBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer">読み込み</button>
+                        <button id="loadJsonBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer">JSON読込</button>
                         <input id="loadDataFile" type="file" accept=".json,.csv,application/json,text/csv" class="hidden">
                         <button id="exportCsvBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer" title="CSV形式でダウンロード">
                             <span>CSV保存</span>
@@ -561,14 +561,14 @@
         <div class="modal-container" style="max-width: 380px;">
             <div class="modal-header">
                 <h3 id="modalTitle" class="modal-title">確認</h3>
-                <button id="modalCancelBtn" class="modal-close-btn">✕</button>
+                <button type="button" id="modalCancelBtn" class="modal-close-btn">✕</button>
             </div>
             <div class="modal-body">
                 <p id="modalMessage" class="text-sm text-zinc-300">本当に実行しますか？</p>
             </div>
             <div class="modal-footer">
-                <button id="modalCancelBtn2" class="secondary-btn">キャンセル</button>
-                <button id="modalConfirmBtn" class="send-btn-style" style="background: #e11d48;">実行する</button>
+                <button type="button" id="modalCancelBtn2" class="secondary-btn">キャンセル</button>
+                <button type="button" id="modalConfirmBtn" class="send-btn-style" style="background: #e11d48;">実行する</button>
             </div>
         </div>
     </div>
@@ -603,7 +603,7 @@
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-// 許可するGoogleアカウントのメールアドレス（ここに実際のアドレスを記入）
+        // 許可するGoogleアカウントのメールアドレス
         const ALLOWED_EMAIL = 'poroco.nijiiro@gmail.com';
 
         // KEY MASKER - Firebase Config
@@ -933,6 +933,8 @@
         const tabSheet2Btn = document.getElementById('tabSheet2Btn');
         const sheetStatusInfo = document.getElementById('sheetStatusInfo');
 
+        const loadJsonBtn = document.getElementById('loadJsonBtn');
+        const loadDataFile = document.getElementById('loadDataFile');
         const exportExcelBtn = document.getElementById('exportExcelBtn');
         const exportCsvBtn = document.getElementById('exportCsvBtn');
         const loadSampleBtn = document.getElementById('loadSampleBtn');
@@ -1073,13 +1075,32 @@
             }
         }
 
+        function normalizeEntriesForAccount(accountKey, rawEntries) {
+            if (!Array.isArray(rawEntries)) return [];
+            return rawEntries.map((entry, idx) => {
+                const rawDate = String(entry.date || '').replace(/\//g, '-').trim();
+                const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getTodayString();
+                let type = entry.type || ACCOUNTS[accountKey].defaultType;
+                if (accountKey === 'tatekae') type = normalizeTatekaeType(type);
+                const amount = Number(String(entry.amount ?? 0).replace(/[,¥円\s]/g, '')) || 0;
+                return {
+                    id: entry.id || `entry_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+                    type,
+                    category: entry.category || ACCOUNTS[accountKey].defaultCategory || '',
+                    date,
+                    store: String(entry.store || '').trim(),
+                    amount,
+                    subAmount: entry.subAmount !== undefined ? Number(entry.subAmount) || 0 : 0,
+                    memo: String(entry.memo || ''),
+                    paymentDate: accountKey === 'account2' ? String(entry.paymentDate || '') : '',
+                    createdAt: entry.createdAt || Date.now() + idx
+                };
+            });
+        }
+
         window.applyRemoteAccountData = function(key, remoteData) {
             if (!ACCOUNTS[key]) return;
-            const normalizedEntries = remoteData.entries.map(entry => {
-                const nextEntry = { ...entry, paymentDate: entry.paymentDate || '' };
-                if (key === 'tatekae' && nextEntry.type) nextEntry.type = normalizeTatekaeType(nextEntry.type);
-                return nextEntry;
-            });
+            const normalizedEntries = normalizeEntriesForAccount(key, remoteData.entries);
             accountData[key] = { entries: normalizedEntries, customStores: remoteData.customStores || [] };
             try { localStorage.setItem(ACCOUNTS[key].storageKey, JSON.stringify(accountData[key])); } catch (_) {}
             if (key === currentAccountKey) renderAll();
@@ -1090,11 +1111,7 @@
                 try {
                     const saved = JSON.parse(localStorage.getItem(ACCOUNTS[key].storageKey) || 'null');
                     if (saved && Array.isArray(saved.entries)) {
-                        accountData[key].entries = saved.entries.map(entry => {
-                            const nextEntry = { ...entry, paymentDate: entry.paymentDate || '' };
-                            if (key === 'tatekae' && nextEntry.type) nextEntry.type = normalizeTatekaeType(nextEntry.type);
-                            return nextEntry;
-                        });
+                        accountData[key].entries = normalizeEntriesForAccount(key, saved.entries);
                         accountData[key].customStores = Array.isArray(saved.customStores) ? saved.customStores : [];
                     }
                 } catch (e) {
@@ -1122,6 +1139,7 @@
             autoFilterSelect.value = '';
             applyAccountTheme(accountKey);
             resetForm();
+            switchSheetTab('sheet1');
             renderAll();
             requestAnimationFrame(adjustExcelPreviewHeight);
         }
@@ -1145,7 +1163,11 @@
             summaryIncomeDot.className = `w-2 h-2 rounded-full ${acc.tailwindText.replace('text-', 'bg-')}`;
             submitBtn.className = `w-full py-3 px-4 rounded-xl text-white font-semibold text-sm shadow-lg transition cursor-pointer flex items-center justify-center gap-2 ${acc.tailwindBg} hover:opacity-90`;
             document.querySelectorAll('.excel-table-header').forEach(th => { th.style.backgroundColor = acc.color; });
-            tabSheet1Btn.style.color = tabSheet1Btn.style.borderColor = acc.color;
+            if (activeSheet === 'sheet1') {
+                tabSheet1Btn.style.color = tabSheet1Btn.style.borderColor = acc.color;
+            } else {
+                tabSheet2Btn.style.color = tabSheet2Btn.style.borderColor = acc.color;
+            }
 
             if (acc.customTypeOptions) {
                 defaultTypeButtons.classList.add('hidden'); defaultTypeButtons.classList.remove('grid');
@@ -1380,11 +1402,12 @@
             pendingModalAction = null;
         }
 
-        function persistLocalData() {
-            const acc = ACCOUNTS[currentAccountKey];
-            const payload = accountData[currentAccountKey];
+        function persistLocalData(targetKey = currentAccountKey) {
+            const acc = ACCOUNTS[targetKey];
+            if (!acc) return;
+            const payload = accountData[targetKey];
             try { localStorage.setItem(acc.storageKey, JSON.stringify(payload)); } catch (_) {}
-            window.syncAccountToFirebase?.(currentAccountKey, payload);
+            window.syncAccountToFirebase?.(targetKey, payload);
         }
 
         function saveEntryLocally(entryData) {
@@ -1404,14 +1427,14 @@
                     createdAt: Date.now()
                 });
             }
-            persistLocalData();
+            persistLocalData(currentAccountKey);
             renderAll();
         }
 
         function removeEntryLocally(id) {
             accountData[currentAccountKey].entries = accountData[currentAccountKey].entries.filter(item => item.id !== id);
             selectedRowIds.delete(id);
-            persistLocalData();
+            persistLocalData(currentAccountKey);
             renderAll();
         }
 
@@ -1574,7 +1597,7 @@
             const emptyColSpan = acc.hasPaymentDate ? '9' : '8';
             const footRightSpan = acc.hasPaymentDate ? '3' : '2';
             if (filteredEntries.length === 0) {
-                excelSheet1Body.innerHTML = `<tr><td class="excel-row-num py-6"></td><td colspan="${emptyColSpan}" class="py-8 px-4 text-center text-gray-400 bg-white">データがありません。右側から入力するか「サンプル読込」を押してください。</td></tr>`;
+                excelSheet1Body.innerHTML = `<tr><td class="excel-row-num py-6"></td><td colspan="${emptyColSpan}" class="py-8 px-4 text-center text-gray-400 bg-white">データがありません。右側から入力するか「サンプル読込」または「JSON読込」を押してください。</td></tr>`;
                 excelSheet1Foot.innerHTML = `<tr class="bg-gray-100 font-bold text-gray-800"><td class="excel-row-num"></td><td colspan="${acc.hideCategoryField ? '3' : '4'}" class="py-1.5 px-2 text-right">合計</td><td class="py-1.5 px-1.5 text-right text-emerald-700">0</td><td class="py-1.5 px-1.5 text-right text-rose-700">0</td><td colspan="${footRightSpan}"></td></tr>`;
                 return;
             }
@@ -1657,10 +1680,333 @@
             const isS1 = sheetName === 'sheet1';
             sheet1Container.classList.toggle('hidden', !isS1);
             sheet2Container.classList.toggle('hidden', isS1);
-            (isS1 ? tabSheet1Btn : tabSheet2Btn).style.color = (isS1 ? tabSheet1Btn : tabSheet2Btn).style.borderColor = acc.color;
-            tabSheet1Btn.className = isS1 ? 'px-3 py-1 text-xs font-bold rounded-t-md bg-white border-b-2 shadow-sm transition cursor-pointer' : 'px-3 py-1 text-xs font-medium rounded-t-md bg-gray-200/80 hover:bg-gray-100 text-gray-600 transition cursor-pointer';
-            tabSheet2Btn.className = !isS1 ? 'px-3 py-1 text-xs font-bold rounded-t-md bg-white border-b-2 shadow-sm transition cursor-pointer' : 'px-3 py-1 text-xs font-medium rounded-t-md bg-gray-200/80 hover:bg-gray-100 text-gray-600 transition cursor-pointer';
+            if (isS1) {
+                tabSheet1Btn.style.color = acc.color;
+                tabSheet1Btn.style.borderColor = acc.color;
+                tabSheet2Btn.style.color = '';
+                tabSheet2Btn.style.borderColor = '';
+            } else {
+                tabSheet2Btn.style.color = acc.color;
+                tabSheet2Btn.style.borderColor = acc.color;
+                tabSheet1Btn.style.color = '';
+                tabSheet1Btn.style.borderColor = '';
+            }
+            tabSheet1Btn.className = isS1
+                ? 'px-3 py-1 text-xs font-bold rounded-t-md bg-white border-b-2 shadow-sm transition cursor-pointer'
+                : 'px-3 py-1 text-xs font-medium rounded-t-md bg-gray-200/80 hover:bg-gray-100 text-gray-600 transition cursor-pointer';
+            tabSheet2Btn.className = !isS1
+                ? 'px-3 py-1 text-xs font-bold rounded-t-md bg-white border-b-2 shadow-sm transition cursor-pointer'
+                : 'px-3 py-1 text-xs font-medium rounded-t-md bg-gray-200/80 hover:bg-gray-100 text-gray-600 transition cursor-pointer';
             requestAnimationFrame(adjustExcelPreviewHeight);
         }
 
+        function importJsonText(rawText) {
+            const parsed = JSON.parse(rawText);
+            const accKeys = Object.keys(ACCOUNTS);
+            let importedCount = 0;
+
+            if (Array.isArray(parsed)) {
+                const normalized = normalizeEntriesForAccount(currentAccountKey, parsed);
+                accountData[currentAccountKey].entries = normalized;
+                importedCount = normalized.length;
+                persistLocalData(currentAccountKey);
+            } else if (parsed && typeof parsed === 'object') {
+                if (parsed.accounts && typeof parsed.accounts === 'object') {
+                    accKeys.forEach(key => {
+                        const src = parsed.accounts[key];
+                        if (src && Array.isArray(src.entries)) {
+                            accountData[key] = {
+                                entries: normalizeEntriesForAccount(key, src.entries),
+                                customStores: Array.isArray(src.customStores) ? src.customStores : []
+                            };
+                            importedCount += accountData[key].entries.length;
+                            persistLocalData(key);
+                        }
+                    });
+                } else if (Array.isArray(parsed.entries)) {
+                    const targetKey = (parsed.accountKey && ACCOUNTS[parsed.accountKey]) ? parsed.accountKey : currentAccountKey;
+                    accountData[targetKey] = {
+                        entries: normalizeEntriesForAccount(targetKey, parsed.entries),
+                        customStores: Array.isArray(parsed.customStores) ? parsed.customStores : []
+                    };
+                    importedCount = accountData[targetKey].entries.length;
+                    persistLocalData(targetKey);
+                } else {
+                    let matched = false;
+                    accKeys.forEach(key => {
+                        const src = parsed[key];
+                        if (src && Array.isArray(src.entries)) {
+                            matched = true;
+                            accountData[key] = {
+                                entries: normalizeEntriesForAccount(key, src.entries),
+                                customStores: Array.isArray(src.customStores) ? src.customStores : []
+                            };
+                            importedCount += accountData[key].entries.length;
+                            persistLocalData(key);
+                        }
+                    });
+                    if (!matched) {
+                        throw new Error('対応する家計簿JSON形式ではありません。');
+                    }
+                }
+            } else {
+                throw new Error('JSON形式が不正です。');
+            }
+
+            selectedRowIds.clear();
+            renderAll();
+            showToast(`JSONを読み込みました（${importedCount}件）`);
+        }
+
+        function exportCsv() {
+            const acc = ACCOUNTS[currentAccountKey];
+            const list = getSortedFilteredEntries();
+            const headers = ['日付', '区分', '分類', '店名/内容', '金額', 'サブ金額', 'メモ', '引落予定日'];
+            const rows = list.map(e => [
+                e.date, e.type, e.category || '', e.store || '', e.amount || 0, e.subAmount || 0, e.memo || '', e.paymentDate || ''
+            ]);
+            const csv = [headers, ...rows]
+                .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+                .join('\r\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${acc.name}_${getTimestampString()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSVを保存しました');
+        }
+
+        function exportExcel() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Excel出力ライブラリが読み込まれていません', 'error');
+                return;
+            }
+            const acc = ACCOUNTS[currentAccountKey];
+            const list = getSortedFilteredEntries();
+            const summary = buildStoreSummaryData(list);
+
+            const wb = XLSX.utils.book_new();
+            const s1Rows = [
+                ['No', '日付', '区分', acc.categoryLabel, acc.storeHeaderLabel, '金額', 'メモ', '引落予定日'],
+                ...list.map((e, i) => [i + 1, e.date, e.type, e.category || '', e.store || '', Number(e.amount) || 0, e.memo || '', e.paymentDate || ''])
+            ];
+            const ws1 = XLSX.utils.aoa_to_sheet(s1Rows);
+            XLSX.utils.book_append_sheet(wb, ws1, '収支明細');
+
+            const s2Rows = [
+                ['区分', acc.storeHeaderLabel, '件数', '合計金額', '構成比'],
+                ...summary.rows.map(r => [r.type, r.store, r.count, r.amount, r.ratio])
+            ];
+            const ws2 = XLSX.utils.aoa_to_sheet(s2Rows);
+            XLSX.utils.book_append_sheet(wb, ws2, '月次・店名集計');
+
+            XLSX.writeFile(wb, `${acc.name}_${selectedMonth || '全期間'}_${getTimestampString()}.xlsx`);
+            showToast('Excelファイルを出力しました');
+        }
+
+        // メインタブ切り替え（5アカウント）
+        document.querySelectorAll('.main-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const key = btn.dataset.account;
+                if (key) switchAccount(key);
+            });
+        });
+
+        // シートタブ切り替え
+        tabSheet1Btn.addEventListener('click', () => switchSheetTab('sheet1'));
+        tabSheet2Btn.addEventListener('click', () => switchSheetTab('sheet2'));
+
+        // 全画面プレビュー
         toggleFullscreenPreviewBtn.addEventListener('click', () => setPreviewFullscreen(!isPreviewFullscreen));
+        previewFullscreenModal.addEventListener('click', (e) => {
+            if (e.target === previewFullscreenModal) setPreviewFullscreen(false);
+        });
+
+        // 期間フィルタ
+        monthFilterInput.addEventListener('change', (e) => {
+            selectedMonth = e.target.value || '';
+            selectedRowIds.clear();
+            renderAll();
+        });
+        showAllMonthsBtn.addEventListener('click', () => {
+            selectedMonth = '';
+            monthFilterInput.value = '';
+            selectedRowIds.clear();
+            renderAll();
+        });
+        autoFilterSelect.addEventListener('change', (e) => {
+            currentFilterValue = e.target.value || '';
+            selectedRowIds.clear();
+            renderAll();
+        });
+
+        // JSON / CSV 読み込み
+        loadJsonBtn.addEventListener('click', () => {
+            loadDataFile.value = '';
+            loadDataFile.click();
+        });
+        loadDataFile.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const text = String(reader.result || '');
+                    if (file.name.toLowerCase().endsWith('.csv')) {
+                        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+                        const entries = lines.slice(1).map((line, i) => {
+                            const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').replace(/""/g, '"').trim());
+                            return {
+                                id: `csv_${Date.now()}_${i}`,
+                                date: cols[0] || getTodayString(),
+                                type: cols[1] || ACCOUNTS[currentAccountKey].defaultType,
+                                category: cols[2] || ACCOUNTS[currentAccountKey].defaultCategory,
+                                store: cols[3] || '',
+                                amount: Number(cols[4]) || 0,
+                                subAmount: Number(cols[5]) || 0,
+                                memo: cols[6] || '',
+                                paymentDate: cols[7] || '',
+                                createdAt: Date.now() + i
+                            };
+                        });
+                        accountData[currentAccountKey].entries = normalizeEntriesForAccount(currentAccountKey, entries);
+                        persistLocalData(currentAccountKey);
+                        selectedRowIds.clear();
+                        renderAll();
+                        showToast(`CSVを読み込みました（${entries.length}件）`);
+                    } else {
+                        importJsonText(text);
+                    }
+                } catch (err) {
+                    console.error('読込エラー:', err);
+                    showToast(err.message || 'ファイルの読み込みに失敗しました', 'error');
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+
+        // 区分ボタン
+        typeExpenseBtn.addEventListener('click', () => setEntryType('支出'));
+        typeIncomeBtn.addEventListener('click', () => setEntryType('収入'));
+        tatekaeTypeMineBtn.addEventListener('click', () => setEntryType('私がたてかえた分'));
+        tatekaeTypeFoodBtn.addEventListener('click', () => setEntryType('食費から自分のものを支払った分'));
+
+        // 日付認識
+        entryYearInput.addEventListener('input', updateDateRecognition);
+        entryMonthDayInput.addEventListener('input', updateDateRecognition);
+        clearAmountBtn.addEventListener('click', () => { entryAmountInput.value = ''; entryAmountInput.focus(); });
+        clearMemoBtn.addEventListener('click', () => { entryMemoInput.value = ''; entryMemoInput.focus(); });
+        cancelEditBtn.addEventListener('click', resetForm);
+
+        // フォーム送信
+        entryForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const dateStr = getDateFromInputs();
+            if (!dateStr) {
+                showToast('日付は年4桁・月日4桁で正しく入力してください', 'error');
+                return;
+            }
+            const amount = Number(String(entryAmountInput.value || '0').replace(/[,¥円\s]/g, ''));
+            if (!Number.isFinite(amount) || amount <= 0) {
+                showToast('金額を正しく入力してください', 'error');
+                return;
+            }
+            const acc = ACCOUNTS[currentAccountKey];
+            const storeVal = (document.getElementById('entryStore')?.value || '').trim();
+            const subAmountVal = Number(String(document.getElementById('entrySubAmount')?.value || '0').replace(/[,¥円\s]/g, '')) || 0;
+            const memoVal = acc.hasCustomSubFields
+                ? String(Number(String(entryMemoInput.value || '0').replace(/[,¥円\s]/g, '')) || 0)
+                : (entryMemoInput.value || '').trim();
+
+            saveEntryLocally({
+                id: editEntryIdInput.value || '',
+                type: entryTypeInput.value || acc.defaultType,
+                category: acc.hideCategoryField ? '' : (entryCategoryInput.value || acc.defaultCategory),
+                date: dateStr,
+                store: storeVal,
+                amount,
+                subAmount: subAmountVal,
+                memo: memoVal
+            });
+            resetForm();
+            showToast('保存しました');
+        });
+
+        // チェックボックス全選択・一括削除・引落予定日一括適用
+        selectAllCheckbox.addEventListener('change', (e) => {
+            const visible = getSortedFilteredEntries();
+            if (e.target.checked) {
+                visible.forEach(item => selectedRowIds.add(item.id));
+            } else {
+                visible.forEach(item => selectedRowIds.delete(item.id));
+            }
+            renderAll();
+        });
+
+        bulkDeleteBtn.addEventListener('click', () => {
+            if (selectedRowIds.size === 0) return;
+            const count = selectedRowIds.size;
+            openConfirmModal('一括削除', `選択中の ${count} 件を削除しますか？`, () => {
+                accountData[currentAccountKey].entries = accountData[currentAccountKey].entries.filter(item => !selectedRowIds.has(item.id));
+                selectedRowIds.clear();
+                persistLocalData(currentAccountKey);
+                renderAll();
+                showToast(`${count} 件を削除しました`);
+            });
+        });
+
+        bulkApplyPaymentDateBtn.addEventListener('click', () => {
+            const val = (bulkPaymentDateInput.value || '').trim();
+            if (!val) {
+                showToast('引落予定日を入力してください', 'error');
+                return;
+            }
+            accountData[currentAccountKey].entries = accountData[currentAccountKey].entries.map(item =>
+                selectedRowIds.has(item.id) ? { ...item, paymentDate: val } : item
+            );
+            persistLocalData(currentAccountKey);
+            renderAll();
+            showToast('引落予定日を更新しました');
+        });
+
+        // サンプル読込・全削除・出力
+        loadSampleBtn.addEventListener('click', () => {
+            const today = getTodayString();
+            const ym = today.slice(0, 7);
+            const sample = [
+                { id: `smp_${Date.now()}_1`, type: '支出', category: ACCOUNTS[currentAccountKey].defaultCategory || '食費', date: `${ym}-03`, store: 'マツモト', amount: 2480, memo: 'サンプル食材', paymentDate: `${ym}-27`, createdAt: Date.now() + 1 },
+                { id: `smp_${Date.now()}_2`, type: '支出', category: ACCOUNTS[currentAccountKey].defaultCategory || '日用品', date: `${ym}-08`, store: 'CAINZ', amount: 1580, memo: 'サンプル日用品', paymentDate: `${ym}-27`, createdAt: Date.now() + 2 }
+            ];
+            accountData[currentAccountKey].entries = normalizeEntriesForAccount(currentAccountKey, sample);
+            persistLocalData(currentAccountKey);
+            renderAll();
+            showToast('サンプルデータを読み込みました');
+        });
+
+        clearAllBtn.addEventListener('click', () => {
+            openConfirmModal('全件削除', `${ACCOUNTS[currentAccountKey].name} のデータをすべて削除しますか？`, () => {
+                accountData[currentAccountKey].entries = [];
+                selectedRowIds.clear();
+                persistLocalData(currentAccountKey);
+                resetForm();
+                renderAll();
+                showToast('全件削除しました');
+            });
+        });
+
+        exportCsvBtn.addEventListener('click', exportCsv);
+        exportExcelBtn.addEventListener('click', exportExcel);
+
+        // 確認モーダル
+        modalCancelBtn.addEventListener('click', closeConfirmModal);
+        modalCancelBtn2.addEventListener('click', closeConfirmModal);
+        modalConfirmBtn.addEventListener('click', () => {
+            const fn = pendingModalAction;
+            closeConfirmModal();
+            if (typeof fn === 'function') fn();
+        });
+    </script>
+</body>
+</html>
