@@ -1,5 +1,6 @@
-import { db } from "./config.js";
-import { ref, onValue, set, update, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { db, auth } from "./config.js";
+import { ref, onValue, set, update, remove, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 const imagesRef = ref(db, 'gallery_images');
 const OFFLINE_DB_NAME = 'gallery_offline_db';
@@ -12,6 +13,7 @@ let latestRemoteCount = null;
 let lastSyncErrorMessage = '';
 let lastSyncAt = null;
 let offlineDbPromise = null;
+let unsubscribeGalleryDb = null;
 
 // 並び替えモーダル用状態管理
 let reorderPostId = null;
@@ -34,6 +36,14 @@ let startY = 0;
 let initialPinchDistance = 0;
 let initialScale = 1;
 let lastTapTime = 0;
+
+function isAuthenticatedUser() {
+    const hasGoogleUser = Boolean(auth && auth.currentUser && !auth.currentUser.isAnonymous);
+    const hasLegacyFlag =
+        localStorage.getItem('memo_app_unlocked') === 'true' ||
+        sessionStorage.getItem('memo_app_unlocked') === 'true';
+    return hasGoogleUser || hasLegacyFlag;
+}
 
 /* =========================================================
  * IndexedDB 端末複製ストレージ管理
@@ -77,7 +87,7 @@ function estimateItemBytes(item) {
 }
 
 function prepareOfflineRecord(item) {
-    const cleanItem = {
+    return {
         ...item,
         id: String(item.id),
         timestamp: Number(item.timestamp || 0),
@@ -85,7 +95,6 @@ function prepareOfflineRecord(item) {
         _savedAt: item._savedAt || Date.now(),
         _byteSize: estimateItemBytes(item)
     };
-    return cleanItem;
 }
 
 async function getAllOfflineItems() {
@@ -204,7 +213,6 @@ async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
     const offlineMap = new Map(existingOffline.map(item => [String(item.id), item]));
     const remoteMap = new Map(remoteItems.map(item => [String(item.id), item]));
 
-    // 1. Firebaseに存在しない（削除された）端末データを削除
     for (const [localId] of offlineMap.entries()) {
         if (!remoteMap.has(localId)) {
             try {
@@ -216,7 +224,6 @@ async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
         }
     }
 
-    // 2. 新規・更新されたFirebaseデータを端末へ保存
     let saveErrors = 0;
     for (const remoteItem of remoteItems) {
         const localItem = offlineMap.get(remoteItem.id);
@@ -255,7 +262,6 @@ async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
 
     lastSyncAt = Date.now();
 
-    // 3. 端末保存済みの最新リストを降順ソートして描画
     const mergedList = Array.from(offlineMap.values());
     mergedList.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     cachedImages = mergedList;
@@ -264,8 +270,9 @@ async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
 }
 
 window.syncGalleryWithDevice = async function(showFeedback = false) {
-    // まず端末キャッシュを即時表示
     await loadFromOfflineCacheAndRender();
+
+    if (!isAuthenticatedUser()) return;
 
     if (navigator.onLine === false) {
         if (showFeedback) {
@@ -275,7 +282,6 @@ window.syncGalleryWithDevice = async function(showFeedback = false) {
     }
 
     try {
-        const { get } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
         const snap = await get(imagesRef);
         await syncRemoteSnapshotWithOfflineDb(snap.val());
         if (showFeedback) {
@@ -448,15 +454,13 @@ function fitModalImagesToViewport() {
     }
 }
 
-// 認証解除（アンロック）後にGalleryのデータを読み込み開始（端末複製優先＋Firebase同期）
 window.initGalleryApp = function() {
-    // まず端末保存データから即時描画
     loadFromOfflineCacheAndRender();
 
-    if (window._galleryDbUnsubscribed) return;
-    window._galleryDbUnsubscribed = true;
+    if (!isAuthenticatedUser()) return;
+    if (unsubscribeGalleryDb) return;
 
-    onValue(imagesRef, async (snapshot) => {
+    unsubscribeGalleryDb = onValue(imagesRef, async (snapshot) => {
         await syncRemoteSnapshotWithOfflineDb(snapshot.val());
     }, async (err) => {
         console.warn('Firebase購読エラー（オフライン複製データを維持）:', err);
@@ -465,33 +469,38 @@ window.initGalleryApp = function() {
     });
 };
 
-// すでにログイン状態の場合は即時初期化
-if (localStorage.getItem('memo_app_unlocked') === 'true' || sessionStorage.getItem('memo_app_unlocked') === 'true') {
+function stopGalleryDbSubscription() {
+    if (typeof unsubscribeGalleryDb === 'function') {
+        unsubscribeGalleryDb();
+        unsubscribeGalleryDb = null;
+    }
+}
+
+window.addEventListener('gallery:authenticated', () => {
+    window.initGalleryApp();
+});
+
+onAuthStateChanged(auth, (user) => {
+    if (user && !user.isAnonymous) {
+        window.initGalleryApp();
+    } else if (
+        localStorage.getItem('memo_app_unlocked') !== 'true' &&
+        sessionStorage.getItem('memo_app_unlocked') !== 'true'
+    ) {
+        stopGalleryDbSubscription();
+    }
+});
+
+if (isAuthenticatedUser()) {
     window.initGalleryApp();
 } else {
-    // ロック前でも裏側で端末キャッシュを用意しておく
     loadFromOfflineCacheAndRender();
 }
 
-// 認証画面からのアンロック検知
-const observer = new MutationObserver(() => {
-    const appContent = document.getElementById('app-content');
-    if (appContent && appContent.style.display !== 'none' && !window._galleryInitialized) {
-        window._galleryInitialized = true;
-        window.initGalleryApp();
-    }
-});
-const appContentEl = document.getElementById('app-content');
-if (appContentEl) {
-    observer.observe(appContentEl, { attributes: true, attributeFilter: ['style'] });
-}
-
-// オンライン復帰時に再同期
 window.addEventListener('online', () => {
     window.syncGalleryWithDevice(false);
 });
 
-// 投稿アイテムから表示用スライド配列を正規化（複数画像・単一画像・音声対応）
 function normalizeSlides(item) {
     if (!item) return [];
     if (Array.isArray(item.images) && item.images.length > 0) {
@@ -671,7 +680,6 @@ function createCardElement(item) {
         });
     }
 
-    // カード上での横スワイプ対応
     let cardTouchStartX = 0;
     let cardTouchStartY = 0;
     let cardSwiped = false;
@@ -813,7 +821,6 @@ function renderReorderList() {
             });
         }
 
-        // PCドラッグ＆ドロップ並び替え
         tile.addEventListener('dragstart', () => {
             draggedReorderIndex = idx;
             tile.classList.add('opacity-50', 'border-indigo-500');
@@ -838,7 +845,6 @@ function renderReorderList() {
             }
         });
 
-        // スマホ・タブレット向けタッチドラッグ並び替え
         let touchStartX = 0;
         let touchStartY = 0;
         let isTouchDragging = false;
@@ -1176,7 +1182,8 @@ async function handleFileSelect(e) {
             src: collectedSlides[0].src,
             images: collectedSlides,
             name: postTitle,
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            ownerUid: auth?.currentUser?.uid || null
         };
 
         await set(ref(db, 'gallery_images/' + newId), newItem);
@@ -1454,7 +1461,6 @@ function closeModal() {
     }, 250);
 }
 
-/* ピンチイン・ピンチアウト & ダブルタップ & ホイール拡大/ドラッグ移動 & 複数画像左右スワイプ制御 */
 function setupImageZoomAndPan() {
     const modalImg = document.getElementById('modal-img');
     const modalImgSecond = document.getElementById('modal-img-second');
@@ -1513,7 +1519,6 @@ function setupImageZoomAndPan() {
         return Math.hypot(dx, dy);
     }
 
-    // PCマウスホイールでのズーム操作
     viewport.addEventListener('wheel', (e) => {
         e.preventDefault();
         activeZoomTarget = resolveZoomTarget(e.target);
@@ -1526,7 +1531,6 @@ function setupImageZoomAndPan() {
         updateTransform(true);
     }, { passive: false });
 
-    // タッチ開始（ピンチ開始・ドラッグ開始・左右スワイプ開始・ダブルタップ判定）
     viewport.addEventListener('touchstart', (e) => {
         activeZoomTarget = resolveZoomTarget(e.target);
         if (e.touches.length === 2) {
@@ -1568,7 +1572,6 @@ function setupImageZoomAndPan() {
         }
     }, { passive: false });
 
-    // タッチ移動（ピンチイン・ピンチアウト & 拡大中のパン移動 & 等倍時の横スワイプ追従）
     viewport.addEventListener('touchmove', (e) => {
         if (e.touches.length === 2 && initialPinchDistance > 0) {
             e.preventDefault();
@@ -1602,7 +1605,6 @@ function setupImageZoomAndPan() {
         }
     }, { passive: false });
 
-    // タッチ終了（スワイプによる前後画像切り替え判定）
     viewport.addEventListener('touchend', (e) => {
         if (e.touches.length < 2) {
             initialPinchDistance = 0;
@@ -1639,7 +1641,6 @@ function setupImageZoomAndPan() {
         }
     });
 
-    // マウスドラッグ操作（PCで拡大時のパン移動 / 等倍時の横スワイプ）
     let mouseDownX = 0;
     let mouseDownY = 0;
     let isMouseSwiping = false;
