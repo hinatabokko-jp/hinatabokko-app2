@@ -411,6 +411,104 @@
                 object-fit: contain;
             }
         }
+        /* 投稿メタ情報＆編集ボタン */
+        .gallery-post-meta-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 12px;
+            margin-bottom: 6px;
+            border-radius: 12px;
+            background: rgba(22, 27, 38, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .gallery-category-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .cat-おたより { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+        .cat-楽譜     { background: rgba(99, 102, 241, 0.18); color: #a5b4fc; border-color: rgba(99, 102, 241, 0.35); }
+        .cat-メモ     { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+        .cat-写真     { background: rgba(236, 72, 153, 0.16); color: #f9a8d4; border-color: rgba(236, 72, 153, 0.35); }
+        .cat-未分類   { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.3); }
+
+        .gallery-edit-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #e2e8f0;
+            background: rgba(99, 102, 241, 0.2);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            cursor: pointer;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+            white-space: nowrap;
+        }
+        .gallery-edit-btn:hover { background: rgba(99, 102, 241, 0.35); }
+        .gallery-edit-btn:active { transform: scale(0.96); }
+
+        .gallery-jump-highlight {
+            outline: 2px solid #818cf8;
+            box-shadow: 0 0 0 6px rgba(99, 102, 241, 0.25);
+            border-radius: 16px;
+            transition: box-shadow 0.5s ease, outline-color 0.5s ease;
+        }
+        .storage-filter-chip {
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: rgba(30, 41, 59, 0.85);
+            color: #cbd5e1;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .storage-filter-chip.is-active {
+            background: #4f46e5;
+            color: #ffffff;
+            border-color: #818cf8;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+        }
+        .storage-post-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .storage-post-title-btn {
+            text-align: left;
+            font-size: 13px;
+            font-weight: 600;
+            color: #f1f5f9;
+            background: transparent;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            text-decoration: underline;
+            text-decoration-color: rgba(129, 140, 248, 0.45);
+            text-underline-offset: 3px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            width: 100%;
+        }
+        .storage-post-title-btn:hover { color: #a5b4fc; }
     </style>
 </head>
 <body class="h-full flex flex-col justify-between overflow-hidden select-none">
@@ -469,29 +567,24 @@
             </div>
             
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
-                <!-- JSON出力ボタン -->
                 <button type="button" id="btn-export-json" class="bg-gray-800 hover:bg-gray-700 text-emerald-300 px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 transition" title="ギャラリー内容をJSONファイルで出力">
                     <i class="fa-solid fa-file-export text-[11px]"></i>
                     <span class="hidden sm:inline">JSON出力</span>
                 </button>
-                <!-- JSON読み込みボタン -->
                 <label for="json-import-input" class="cursor-pointer bg-gray-800 hover:bg-gray-700 text-amber-300 px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 transition" title="JSONファイルからギャラリーを読み込み">
                     <i class="fa-solid fa-file-import text-[11px]"></i>
                     <span class="hidden sm:inline">JSON読込</span>
                 </label>
                 <input type="file" id="json-import-input" accept="application/json,.json" class="hidden">
-                <!-- 端末保存状況確認ボタン -->
                 <button type="button" id="btn-open-storage-status" class="bg-gray-800 hover:bg-gray-700 text-indigo-300 px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 transition" title="端末の保存状況を確認">
                     <i class="fa-solid fa-database text-[11px]"></i>
                     <span>保存状況</span>
                 </button>
-                <!-- アップロードボタン (ヘッダーアクション) -->
                 <label for="image-upload-input" class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-indigo-600/30 active:scale-95">
                     <i class="fa-solid fa-plus text-xs"></i>
                     <span>投稿する</span>
                 </label>
                 <input type="file" id="image-upload-input" accept="image/*,application/pdf" multiple class="hidden">
-                <!-- ログアウトボタン -->
                 <button id="changeUserBtn" type="button" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1.5 rounded-full text-xs transition" title="Googleログアウト">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </button>
@@ -503,7 +596,7 @@
             <!-- JSで動的にフィードカードが生成されます -->
         </main>
 
-        <!-- 空状態（画像がない場合） -->
+        <!-- 空状態 -->
         <div id="empty-state" class="gallery-shell hidden flex-1 flex flex-col items-center justify-center text-center p-6 text-gray-400 max-w-md mx-auto">
             <div class="w-20 h-20 bg-gray-800/60 rounded-full flex items-center justify-center mb-4 border border-gray-700/50">
                 <i class="fa-regular fa-images text-3xl text-gray-500"></i>
@@ -539,6 +632,42 @@
                 <span class="text-[10px]">REC</span>
             </button>
         </footer>
+    </div>
+
+    <!-- 投稿編集モーダル（タイトル＆分類） -->
+    <div id="edit-post-modal" class="modal-overlay">
+      <div class="modal-container" style="max-width: 420px;">
+        <div class="modal-header">
+          <div class="modal-title">投稿の編集</div>
+          <button id="edit-post-close-x" class="modal-close-btn" type="button">✕</button>
+        </div>
+        <div class="modal-body" style="gap: 14px;">
+          <div class="input-group">
+            <label for="edit-post-title-input" class="input-label">投稿タイトル</label>
+            <input
+              type="text"
+              id="edit-post-title-input"
+              maxlength="120"
+              placeholder="タイトルを入力"
+              style="width: 100%; padding: 11px 12px; background: #292930; color: #fff; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; outline: none; font-size: 0.92rem;"
+            />
+          </div>
+          <div class="input-group">
+            <span class="input-label">分類</span>
+            <div id="edit-post-category-choices" class="grid grid-cols-2 gap-2">
+              <button type="button" data-category="おたより" class="edit-cat-btn px-3 py-2 rounded-xl text-xs font-semibold border border-gray-700 bg-gray-800/80 text-gray-200 transition">おたより</button>
+              <button type="button" data-category="楽譜" class="edit-cat-btn px-3 py-2 rounded-xl text-xs font-semibold border border-gray-700 bg-gray-800/80 text-gray-200 transition">楽譜</button>
+              <button type="button" data-category="メモ" class="edit-cat-btn px-3 py-2 rounded-xl text-xs font-semibold border border-gray-700 bg-gray-800/80 text-gray-200 transition">メモ</button>
+              <button type="button" data-category="写真" class="edit-cat-btn px-3 py-2 rounded-xl text-xs font-semibold border border-gray-700 bg-gray-800/80 text-gray-200 transition">写真</button>
+            </div>
+          </div>
+          <div id="edit-post-error" class="text-xs text-rose-400 hidden"></div>
+        </div>
+        <div class="modal-footer" style="gap: 8px;">
+          <button id="edit-post-cancel-btn" class="secondary-btn" type="button">キャンセル</button>
+          <button id="edit-post-save-btn" class="send-btn-style" style="height: 38px; padding: 0 18px; font-size: 0.88rem;" type="button">保存する</button>
+        </div>
+      </div>
     </div>
 
     <!-- JSON読み込みモード選択モーダル -->
@@ -577,9 +706,17 @@
                 </button>
             </div>
 
-            <div class="p-4 border-b border-gray-800/70 bg-darkBg/40">
+            <div class="p-4 border-b border-gray-800/70 bg-darkBg/40 space-y-2.5">
                 <div id="storage-status-summary"></div>
-                <div id="storage-status-warning" class="hidden mt-2 text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2"></div>
+                <div id="storage-category-filter-bar" class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" data-filter="ALL" class="storage-filter-chip is-active">すべて</button>
+                    <button type="button" data-filter="おたより" class="storage-filter-chip">おたより</button>
+                    <button type="button" data-filter="楽譜" class="storage-filter-chip">楽譜</button>
+                    <button type="button" data-filter="メモ" class="storage-filter-chip">メモ</button>
+                    <button type="button" data-filter="写真" class="storage-filter-chip">写真</button>
+                    <button type="button" data-filter="未分類" class="storage-filter-chip">未分類</button>
+                </div>
+                <div id="storage-status-warning" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2"></div>
             </div>
 
             <div id="storage-status-list" class="p-4 overflow-y-auto no-scrollbar space-y-2 flex-1"></div>
@@ -823,13 +960,13 @@
     <!-- トースト通知 -->
     <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col items-center gap-2 w-full max-w-xs"></div>
 
-    <!-- 廃止された旧ボタン（全削除・ホーム等）へのnull参照エラーを防ぐ非表示互換要素 -->
+    <!-- 廃止された旧ボタンへのnull参照エラーを防ぐ非表示互換要素 -->
     <div class="hidden" aria-hidden="true">
         <button id="btn-scroll-top"></button>
         <button id="btn-reset-demo"></button>
     </div>
 
-    <!-- Google認証コントローラ（Realtime Database ベース・自己完結型モーダル） -->
+    <!-- Google認証コントローラ -->
     <script type="module">
         import {
             GoogleAuthProvider,
@@ -971,7 +1108,6 @@
             });
         }
 
-        // 管理画面ロジック
         const openAdminModalBtn = document.getElementById("open-admin-login-modal");
         const adminLoginModal = document.getElementById("admin-login-modal");
         const adminLoginCloseX = document.getElementById("admin-login-close-x");
@@ -1095,12 +1231,368 @@
     <script type="module" src="js/gallery_2.js"></script>
     <script type="module" src="js/record.js"></script>
 
-    <!-- JSON出力 / 読み込み & アプリ内無音カメラ -->
+    <!-- 投稿編集・分類フィルター・保存状況一覧ジャンプ・JSON入出力・カメラ -->
     <script type="module">
         import { db, auth } from "./js/config.js";
-        import { ref, get, set, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { ref, get, set, update, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-        // --- JSON 出力・読み込み ---
+        const CATEGORIES = ["おたより", "楽譜", "メモ", "写真"];
+        const CATEGORY_ICONS = {
+            "おたより": "fa-envelope-open-text",
+            "楽譜": "fa-music",
+            "メモ": "fa-note-sticky",
+            "写真": "fa-image",
+            "未分類": "fa-tag"
+        };
+
+        function normalizeCategory(cat) {
+            return CATEGORIES.includes(cat) ? cat : "未分類";
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function openIndexedDb() {
+            return new Promise((resolve) => {
+                if (!("indexedDB" in window)) return resolve(null);
+                const req = indexedDB.open("gallery_offline_db", 1);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            });
+        }
+
+        async function readAllFromIndexedDb() {
+            const dbInstance = await openIndexedDb();
+            if (!dbInstance || !dbInstance.objectStoreNames.contains("gallery_images")) return [];
+            return new Promise((resolve) => {
+                const tx = dbInstance.transaction("gallery_images", "readonly");
+                const getAllReq = tx.objectStore("gallery_images").getAll();
+                getAllReq.onsuccess = () => resolve(getAllReq.result || []);
+                getAllReq.onerror = () => resolve([]);
+            });
+        }
+
+        async function upsertIndexedDbItem(item) {
+            const dbInstance = await openIndexedDb();
+            if (!dbInstance || !dbInstance.objectStoreNames.contains("gallery_images")) return;
+            return new Promise((resolve) => {
+                const tx = dbInstance.transaction("gallery_images", "readwrite");
+                const store = tx.objectStore("gallery_images");
+                const getReq = store.get(item.id);
+                getReq.onsuccess = () => {
+                    const merged = { ...(getReq.result || {}), ...item };
+                    store.put(merged);
+                };
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => resolve();
+            });
+        }
+
+        async function fetchAllGalleryItems() {
+            const map = new Map();
+            try {
+                const localItems = await readAllFromIndexedDb();
+                for (const it of localItems) {
+                    if (it && it.id) map.set(String(it.id), { ...it, id: String(it.id) });
+                }
+            } catch (e) {
+                console.warn("IndexedDB読込エラー:", e);
+            }
+            try {
+                const snap = await get(ref(db, "gallery_images"));
+                if (snap.exists()) {
+                    const obj = snap.val() || {};
+                    for (const [id, v] of Object.entries(obj)) {
+                        const prev = map.get(String(id)) || {};
+                        map.set(String(id), { ...prev, ...(v || {}), id: String(id) });
+                    }
+                }
+            } catch (e) {
+                console.warn("DB取得エラー:", e);
+            }
+            return Array.from(map.values()).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+        }
+
+        // --- 投稿編集モーダル ---
+        const editModal = document.getElementById("edit-post-modal");
+        const editCloseX = document.getElementById("edit-post-close-x");
+        const editCancelBtn = document.getElementById("edit-post-cancel-btn");
+        const editSaveBtn = document.getElementById("edit-post-save-btn");
+        const editTitleInput = document.getElementById("edit-post-title-input");
+        const editErrorEl = document.getElementById("edit-post-error");
+        const editCatButtons = Array.from(document.querySelectorAll(".edit-cat-btn"));
+
+        let editingPostId = null;
+        let selectedCategory = "";
+
+        function renderEditCategoryButtons() {
+            editCatButtons.forEach((btn) => {
+                const cat = btn.dataset.category;
+                const active = selectedCategory === cat;
+                btn.classList.toggle("ring-2", active);
+                btn.classList.toggle("ring-indigo-400", active);
+                btn.classList.toggle("bg-indigo-600/35", active);
+                btn.classList.toggle("border-indigo-400", active);
+                btn.classList.toggle("text-white", active);
+            });
+        }
+
+        editCatButtons.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                selectedCategory = selectedCategory === btn.dataset.category ? "" : btn.dataset.category;
+                renderEditCategoryButtons();
+            });
+        });
+
+        async function openEditPostModal(postId) {
+            if (!postId) return;
+            editingPostId = String(postId);
+            editErrorEl.classList.add("hidden");
+            editErrorEl.textContent = "";
+
+            const items = await fetchAllGalleryItems();
+            const target = items.find((it) => String(it.id) === editingPostId);
+            const cardEl = findCardByPostId(editingPostId);
+            const fallbackTitle = cardEl?.dataset?.postTitle || cardEl?.querySelector("[data-post-title]")?.textContent || "";
+
+            editTitleInput.value = target?.name || target?.title || fallbackTitle || "";
+            selectedCategory = CATEGORIES.includes(target?.category) ? target.category : "";
+            renderEditCategoryButtons();
+
+            editModal.classList.add("active");
+            setTimeout(() => editTitleInput.focus(), 50);
+        }
+
+        function closeEditPostModal() {
+            editingPostId = null;
+            editModal.classList.remove("active");
+        }
+        editCloseX?.addEventListener("click", closeEditPostModal);
+        editCancelBtn?.addEventListener("click", closeEditPostModal);
+
+        editSaveBtn?.addEventListener("click", async () => {
+            if (!editingPostId) return;
+            const title = editTitleInput.value.trim();
+            if (!title) {
+                editErrorEl.textContent = "投稿タイトルを入力してください。";
+                editErrorEl.classList.remove("hidden");
+                return;
+            }
+            const categoryToSave = selectedCategory || null;
+            const postId = editingPostId;
+
+            editSaveBtn.disabled = true;
+            try {
+                const payload = { name: title, category: categoryToSave };
+                try {
+                    await update(ref(db, `gallery_images/${postId}`), payload);
+                } catch (dbErr) {
+                    console.warn("Firebase更新失敗（ローカル反映は継続）:", dbErr);
+                }
+                await upsertIndexedDbItem({ id: postId, name: title, category: categoryToSave || "" });
+
+                if (typeof window.syncGalleryWithDevice === "function") {
+                    try { await window.syncGalleryWithDevice(true); } catch (_) {}
+                }
+                decorateFeedCards();
+                if (storageModal && !storageModal.classList.contains("hidden")) {
+                    await renderStorageStatusList();
+                }
+                closeEditPostModal();
+            } finally {
+                editSaveBtn.disabled = false;
+            }
+        });
+
+        // --- フィードカード検出・編集ボタン注入 ---
+        const feedContainer = document.getElementById("feed-container");
+
+        function extractPostIdFromElement(el) {
+            if (!el) return null;
+            const direct = el.dataset?.postId || el.dataset?.id || el.getAttribute("data-post-id") || el.getAttribute("data-id");
+            if (direct) return String(direct);
+            const idAttr = el.id || "";
+            const m = idAttr.match(/^(?:post|card|gallery-item)[_-](.+)$/);
+            return m ? m[1] : null;
+        }
+
+        function findCardByPostId(postId) {
+            if (!feedContainer || !postId) return null;
+            const candidates = Array.from(feedContainer.children);
+            return candidates.find((el) => extractPostIdFromElement(el) === String(postId)) || null;
+        }
+
+        let cachedItemsById = new Map();
+
+        async function refreshItemCache() {
+            const items = await fetchAllGalleryItems();
+            cachedItemsById = new Map(items.map((it) => [String(it.id), it]));
+            return cachedItemsById;
+        }
+
+        async function decorateFeedCards() {
+            if (!feedContainer) return;
+            const itemMap = await refreshItemCache();
+            const cards = Array.from(feedContainer.children).filter((el) => el.nodeType === 1);
+
+            for (const card of cards) {
+                const postId = extractPostIdFromElement(card);
+                if (!postId) continue;
+                card.dataset.postId = postId;
+
+                const meta = itemMap.get(postId) || {};
+                const title = meta.name || meta.title || "無題の投稿";
+                const cat = normalizeCategory(meta.category);
+                const icon = CATEGORY_ICONS[cat] || "fa-tag";
+
+                let bar = card.querySelector(".gallery-post-meta-bar");
+                if (!bar) {
+                    bar = document.createElement("div");
+                    bar.className = "gallery-post-meta-bar";
+                    card.prepend(bar);
+                }
+                bar.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="gallery-category-badge cat-${escapeHtml(cat)}">
+                            <i class="fa-solid ${icon} text-[10px]"></i>
+                            <span>${escapeHtml(cat)}</span>
+                        </span>
+                        <span class="text-xs font-semibold text-gray-100 truncate" data-post-title>${escapeHtml(title)}</span>
+                    </div>
+                    <button type="button" class="gallery-edit-btn shrink-0" data-edit-post-id="${escapeHtml(postId)}">
+                        <i class="fa-solid fa-pen text-[10px]"></i>
+                        <span>編集</span>
+                    </button>
+                `;
+            }
+        }
+
+        feedContainer?.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-edit-post-id]");
+            if (!btn) return;
+            e.preventDefault();
+            e.stopPropagation();
+            openEditPostModal(btn.dataset.editPostId);
+        });
+
+        if (feedContainer) {
+            const observer = new MutationObserver(() => {
+                decorateFeedCards();
+            });
+            observer.observe(feedContainer, { childList: true });
+        }
+        window.addEventListener("gallery:authenticated", () => setTimeout(decorateFeedCards, 400));
+
+        // --- 「保存状況」モーダル：分類フィルター・一覧表示・タイトルクリックで該当投稿へジャンプ ---
+        const storageModal = document.getElementById("storage-status-modal");
+        const openStorageBtn = document.getElementById("btn-open-storage-status");
+        const closeStorageX = document.getElementById("close-storage-status-modal");
+        const closeStorageFooter = document.getElementById("close-storage-status-footer-btn");
+        const storageListEl = document.getElementById("storage-status-list");
+        const filterChips = Array.from(document.querySelectorAll(".storage-filter-chip"));
+
+        let activeCategoryFilter = "ALL";
+
+        function setFilterChipActive(filterValue) {
+            activeCategoryFilter = filterValue;
+            filterChips.forEach((chip) => {
+                chip.classList.toggle("is-active", chip.dataset.filter === filterValue);
+            });
+        }
+
+        filterChips.forEach((chip) => {
+            chip.addEventListener("click", () => {
+                setFilterChipActive(chip.dataset.filter);
+                renderStorageStatusList();
+            });
+        });
+
+        function closeStorageModal() {
+            storageModal?.classList.add("hidden");
+            storageModal?.classList.remove("flex");
+        }
+
+        async function jumpToPost(postId) {
+            closeStorageModal();
+            await decorateFeedCards();
+            let targetCard = findCardByPostId(postId);
+            if (!targetCard && typeof window.syncGalleryWithDevice === "function") {
+                try {
+                    await window.syncGalleryWithDevice(true);
+                    await decorateFeedCards();
+                    targetCard = findCardByPostId(postId);
+                } catch (_) {}
+            }
+            if (targetCard) {
+                targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+                targetCard.classList.add("gallery-jump-highlight");
+                setTimeout(() => targetCard.classList.remove("gallery-jump-highlight"), 2000);
+            }
+        }
+
+        async function renderStorageStatusList() {
+            if (!storageListEl) return;
+            const items = await fetchAllGalleryItems();
+            const filtered = activeCategoryFilter === "ALL"
+                ? items
+                : items.filter((it) => normalizeCategory(it.category) === activeCategoryFilter);
+
+            if (filtered.length === 0) {
+                storageListEl.innerHTML = `<div class="text-center text-xs text-gray-400 py-8">該当する投稿はありません（${escapeHtml(activeCategoryFilter === "ALL" ? "全件" : activeCategoryFilter)}）</div>`;
+                return;
+            }
+
+            storageListEl.innerHTML = filtered.map((item) => {
+                const cat = normalizeCategory(item.category);
+                const icon = CATEGORY_ICONS[cat] || "fa-tag";
+                const title = item.name || item.title || "無題の投稿";
+                const id = String(item.id);
+                return `
+                    <div class="storage-post-row">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <span class="gallery-category-badge cat-${escapeHtml(cat)} shrink-0">
+                                <i class="fa-solid ${icon} text-[10px]"></i>
+                                <span>${escapeHtml(cat)}</span>
+                            </span>
+                            <button type="button" class="storage-post-title-btn" data-jump-post-id="${escapeHtml(id)}" title="この投稿を表示">
+                                ${escapeHtml(title)}
+                            </button>
+                        </div>
+                        <button type="button" class="gallery-edit-btn shrink-0" data-edit-from-storage-id="${escapeHtml(id)}" title="編集">
+                            <i class="fa-solid fa-pen text-[10px]"></i>
+                        </button>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        storageListEl?.addEventListener("click", (e) => {
+            const jumpBtn = e.target.closest("[data-jump-post-id]");
+            if (jumpBtn) {
+                jumpToPost(jumpBtn.dataset.jumpPostId);
+                return;
+            }
+            const editBtn = e.target.closest("[data-edit-from-storage-id]");
+            if (editBtn) {
+                openEditPostModal(editBtn.dataset.editFromStorageId);
+            }
+        });
+
+        openStorageBtn?.addEventListener("click", () => {
+            setFilterChipActive("ALL");
+            storageModal?.classList.remove("hidden");
+            storageModal?.classList.add("flex");
+            setTimeout(renderStorageStatusList, 120);
+        });
+        closeStorageX?.addEventListener("click", closeStorageModal);
+        closeStorageFooter?.addEventListener("click", closeStorageModal);
+
+        // --- JSON 出力・読み込み（category保持） ---
         const exportBtn = document.getElementById("btn-export-json");
         const importInput = document.getElementById("json-import-input");
         const importModal = document.getElementById("json-import-modal");
@@ -1142,6 +1634,7 @@
                 src: item.src || (slides[0]?.src ?? ""),
                 images: slides,
                 name: item.name || "無題の投稿",
+                category: CATEGORIES.includes(item.category) ? item.category : null,
                 timestamp: Number(item.timestamp || Date.now()),
                 ownerUid: auth?.currentUser?.uid || item.ownerUid || null
             };
@@ -1151,83 +1644,54 @@
             return clean;
         }
 
-        async function fetchCurrentGalleryItems() {
+        exportBtn?.addEventListener("click", async () => {
+            const items = await fetchAllGalleryItems();
+            const payload = {
+                app: "Gallery",
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                count: items.length,
+                items
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+            a.href = url;
+            a.download = `gallery_backup_${stamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+        importInput?.addEventListener("change", async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
             try {
-                const snap = await get(ref(db, "gallery_images"));
-                if (snap.exists()) {
-                    const obj = snap.val() || {};
-                    return Object.entries(obj).map(([id, v]) => ({ id, ...(v || {}) }));
+                const text = await file.text();
+                const parsed = JSON.parse(text);
+                const extracted = extractItemsFromJsonData(parsed);
+                const normalized = extracted
+                    .map((item, idx) => sanitizeItemForDb(item, idx))
+                    .filter(item => item.src || (item.images && item.images.length > 0));
+
+                if (normalized.length === 0) {
+                    window.showModal("読み込みエラー", "有効なギャラリーデータが見つかりませんでした。");
+                    return;
                 }
-            } catch (e) {
-                console.warn("DB取得失敗（IndexedDBフォールバック）:", e);
+                pendingImportItems = normalized;
+                if (importSummaryEl) {
+                    importSummaryEl.textContent = `${file.name} から ${normalized.length}件の投稿を読み込みます。`;
+                }
+                importModal?.classList.add("active");
+            } catch (err) {
+                console.error("JSON parse error:", err);
+                window.showModal("読み込みエラー", "JSONファイルの解析に失敗しました。");
+            } finally {
+                e.target.value = "";
             }
-            return new Promise((resolve) => {
-                if (!("indexedDB" in window)) return resolve([]);
-                const req = indexedDB.open("gallery_offline_db", 1);
-                req.onsuccess = () => {
-                    const dbInstance = req.result;
-                    if (!dbInstance.objectStoreNames.contains("gallery_images")) return resolve([]);
-                    const tx = dbInstance.transaction("gallery_images", "readonly");
-                    const getAllReq = tx.objectStore("gallery_images").getAll();
-                    getAllReq.onsuccess = () => resolve(getAllReq.result || []);
-                    getAllReq.onerror = () => resolve([]);
-                };
-                req.onerror = () => resolve([]);
-            });
-        }
-
-        if (exportBtn) {
-            exportBtn.addEventListener("click", async () => {
-                const items = await fetchCurrentGalleryItems();
-                const payload = {
-                    app: "Gallery",
-                    version: 1,
-                    exportedAt: new Date().toISOString(),
-                    count: items.length,
-                    items
-                };
-                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-                a.href = url;
-                a.download = `gallery_backup_${stamp}.json`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-            });
-        }
-
-        if (importInput) {
-            importInput.addEventListener("change", async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                try {
-                    const text = await file.text();
-                    const parsed = JSON.parse(text);
-                    const extracted = extractItemsFromJsonData(parsed);
-                    const normalized = extracted
-                        .map((item, idx) => sanitizeItemForDb(item, idx))
-                        .filter(item => item.src || (item.images && item.images.length > 0));
-
-                    if (normalized.length === 0) {
-                        window.showModal("読み込みエラー", "有効なギャラリーデータが見つかりませんでした。");
-                        return;
-                    }
-                    pendingImportItems = normalized;
-                    if (importSummaryEl) {
-                        importSummaryEl.textContent = `${file.name} から ${normalized.length}件の投稿を読み込みます。`;
-                    }
-                    importModal?.classList.add("active");
-                } catch (err) {
-                    console.error("JSON parse error:", err);
-                    window.showModal("読み込みエラー", "JSONファイルの解析に失敗しました。");
-                } finally {
-                    e.target.value = "";
-                }
-            });
-        }
+        });
 
         function closeImportModal() {
             pendingImportItems = null;
@@ -1250,10 +1714,12 @@
                 }
                 for (const item of items) {
                     await set(ref(db, `gallery_images/${item.id}`), item);
+                    await upsertIndexedDbItem(item);
                 }
                 if (typeof window.syncGalleryWithDevice === "function") {
                     await window.syncGalleryWithDevice(true);
                 }
+                await decorateFeedCards();
                 window.showModal("完了", `${items.length}件のデータを${mode === "replace" ? "上書き" : "追加"}読み込みしました。`);
             } catch (err) {
                 console.error("JSON import error:", err);
@@ -1297,61 +1763,57 @@
             }
         }
 
-        if (btnOpenCam) {
-            btnOpenCam.addEventListener('click', () => {
-                camModal.classList.remove('hidden');
-                camModal.classList.add('flex');
-                startCamera();
-            });
-        }
+        btnOpenCam?.addEventListener('click', () => {
+            camModal.classList.remove('hidden');
+            camModal.classList.add('flex');
+            startCamera();
+        });
 
-        if (btnCloseCam) {
-            btnCloseCam.addEventListener('click', () => {
-                stopCamera();
-                camModal.classList.add('hidden');
-                camModal.classList.remove('flex');
-            });
-        }
+        btnCloseCam?.addEventListener('click', () => {
+            stopCamera();
+            camModal.classList.add('hidden');
+            camModal.classList.remove('flex');
+        });
 
-        if (shutterBtn) {
-            shutterBtn.addEventListener('click', async () => {
-                if (!auth.currentUser) {
-                    alert('Googleログイン後に撮影・投稿してください。');
-                    return;
-                }
-                if (!videoEl.videoWidth) return;
-                canvasEl.width = videoEl.videoWidth;
-                canvasEl.height = videoEl.videoHeight;
-                const ctx = canvasEl.getContext('2d');
-                ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+        shutterBtn?.addEventListener('click', async () => {
+            if (!auth.currentUser) {
+                alert('Googleログイン後に撮影・投稿してください。');
+                return;
+            }
+            if (!videoEl.videoWidth) return;
+            canvasEl.width = videoEl.videoWidth;
+            canvasEl.height = videoEl.videoHeight;
+            const ctx = canvasEl.getContext('2d');
+            ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
 
-                const dataUrl = canvasEl.toDataURL('image/jpeg', 0.85);
+            const dataUrl = canvasEl.toDataURL('image/jpeg', 0.85);
 
-                stopCamera();
-                camModal.classList.add('hidden');
-                camModal.classList.remove('flex');
+            stopCamera();
+            camModal.classList.add('hidden');
+            camModal.classList.remove('flex');
 
-                try {
-                    const now = new Date();
-                    const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-                    const newId = 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
-                    
-                    const newItem = {
-                        id: newId,
-                        src: dataUrl,
-                        images: [{ src: dataUrl, name: `カメラ撮影 - ${dateStr}` }],
-                        name: `カメラ撮影 - ${dateStr}`,
-                        timestamp: Date.now(),
-                        ownerUid: auth.currentUser.uid
-                    };
+            try {
+                const now = new Date();
+                const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const newId = 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+                
+                const newItem = {
+                    id: newId,
+                    src: dataUrl,
+                    images: [{ src: dataUrl, name: `カメラ撮影 - ${dateStr}` }],
+                    name: `カメラ撮影 - ${dateStr}`,
+                    category: "写真",
+                    timestamp: Date.now(),
+                    ownerUid: auth.currentUser.uid
+                };
 
-                    await set(ref(db, 'gallery_images/' + newId), newItem);
-                } catch (err) {
-                    console.error('Firebase保存エラー:', err);
-                    alert('画像の保存に失敗しました。');
-                }
-            });
-        }
+                await set(ref(db, 'gallery_images/' + newId), newItem);
+                await upsertIndexedDbItem(newItem);
+            } catch (err) {
+                console.error('Firebase保存エラー:', err);
+                alert('画像の保存に失敗しました。');
+            }
+        });
     </script>
 </body>
 </html>
