@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AirBridge - P2P転送 & 6桁番号お預かり</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS Loader with Multi-CDN Fallback -->
+    <script>
+        (function () {
+            const PEERJS_URLS = [
+                "https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js",
+                "https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js",
+                "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"
+            ];
+
+            function loadScript(src) {
+                return new Promise((resolve) => {
+                    const script = document.createElement("script");
+                    script.src = src;
+                    script.async = true;
+                    script.onload = () => resolve(typeof window.Peer !== "undefined");
+                    script.onerror = () => resolve(false);
+                    document.head.appendChild(script);
+                });
+            }
+
+            window.loadPeerJSWithFallback = async function () {
+                if (typeof window.Peer !== "undefined") {
+                    return true;
+                }
+                for (const url of PEERJS_URLS) {
+                    const ok = await loadScript(url);
+                    if (ok && typeof window.Peer !== "undefined") {
+                        return true;
+                    }
+                }
+                return typeof window.Peer !== "undefined";
+            };
+
+            window.__peerReadyPromise = window.loadPeerJSWithFallback();
+        })();
+    </script>
+    <!-- QRCode.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Inter Font -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+    <!-- Firebase Compat SDK (Auth + Realtime Database Only) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            400: '#2dd4bf',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        },
+                        darkbg: '#0b0f19',
+                        cardbg: '#1e293b',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-teal-500 selection:text-white">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+            <button id="homeLogoBtn" type="button" class="flex items-center gap-3 text-left group cursor-pointer focus:outline-none">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-500 to-blue-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-teal-500/20 group-hover:scale-105 transition">
+                    <i class="fa-solid fa-bolt-lightning text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-teal-300 bg-clip-text text-transparent">AirBridge</h1>
+                    <p id="headerSubtitle" class="text-[11px] text-slate-400 font-medium">P2P Direct, QR Direct & 6-Digit 48h RTDB</p>
+                </div>
+            </button>
+
+            <div class="flex items-center gap-2">
+                <!-- Storage QR Modal Button (Shown on storage mode) -->
+                <button id="storageQrBtn" type="button" title="共有用QRコードを表示" aria-label="共有用QRコードを表示"
+                    class="hidden items-center justify-center w-9 h-9 rounded-full bg-slate-800 hover:bg-teal-600 border border-slate-700 text-teal-300 hover:text-white text-sm transition active:scale-95">
+                    <i class="fa-solid fa-qrcode"></i>
+                </button>
+
+                <!-- Back to Menu Button (Hidden on landing screen) -->
+                <button id="backToMenuBtn" type="button" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition active:scale-95">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> トップへ戻る
+                </button>
+
+                <!-- Global Status Indicator (Shown on connect mode) -->
+                <div id="statusBadge" class="hidden items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800 border border-slate-700/80 text-slate-300 text-xs font-medium transition-all duration-300">
+                    <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="statusText">初期化中...</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- Landing View: タイトルと3つのボタン -->
+    <!-- ========================================== -->
+    <main id="landingView" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+        <div class="max-w-4xl w-full text-center space-y-8">
+            <div class="space-y-3">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-teal-500 to-blue-600 flex items-center justify-center text-white text-3xl shadow-2xl shadow-teal-500/25">
+                    <i class="fa-solid fa-bolt-lightning"></i>
+                </div>
+                <h2 class="text-4xl sm:text-5xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-100 to-teal-300 bg-clip-text text-transparent">
+                    AirBridge
+                </h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <!-- ボタン1: 接続 -->
+                <button id="selectConnectBtn" type="button"
+                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-teal-400/60 shadow-2xl group">
+                    <div class="w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-400 group-hover:bg-teal-500/20 flex items-center justify-center text-2xl transition">
+                        <i class="fa-solid fa-link"></i>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="text-3xl font-bold text-white tracking-wide">接続</div>
+                        <div class="text-xs text-slate-300 leading-relaxed">
+                            リアルタイムで接続して<br>
+                            データを送受信します<br>
+                            大き目のデータも送れます
+                        </div>
+                    </div>
+                </button>
+
+                <!-- ボタン2: 保管 -->
+                <button id="selectStorageBtn" type="button"
+                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-blue-400/60 shadow-2xl group">
+                    <div class="w-14 h-14 rounded-2xl bg-blue-500/10 text-blue-400 group-hover:bg-blue-500/20 flex items-center justify-center text-2xl transition">
+                        <i class="fa-solid fa-box-archive"></i>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="text-3xl font-bold text-white tracking-wide">保管</div>
+                        <div class="text-xs text-slate-300 leading-relaxed">
+                            データを保管したり<br>
+                            それを受け取ったりします<br>
+                            5MB以下のファイルに対応
+                        </div>
+                    </div>
+                </button>
+
+                <!-- ボタン3: QR -->
+                <button id="selectQrBtn" type="button"
+                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-emerald-400/60 shadow-2xl group">
+                    <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-500/20 flex items-center justify-center text-2xl transition">
+                        <i class="fa-solid fa-qrcode"></i>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="text-3xl font-bold text-white tracking-wide">QR</div>
+                        <div class="text-xs text-slate-300 leading-relaxed">
+                            送りたいファイルを決めたら<br>
+                            相手にQRコードを読み込んでもらうこと<br>
+                            ファイルを渡せます
+                        </div>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- View 1: 接続モード (P2P Direct Only) -->
+    <!-- ========================================== -->
+    <main id="connectView" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 grid gap-6 md:grid-cols-12">
+
+        <!-- Left Panel: My ID, QR Code & Connection (5 columns) -->
+        <section class="md:col-span-5 space-y-5">
+
+            <!-- My Device Card -->
+            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl relative overflow-hidden">
+                <div class="flex items-center justify-between mb-3.5">
+                    <h2 class="text-xs font-bold text-teal-400 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-mobile-screen-button"></i> この端末 (受信用)
+                    </h2>
+                    <button id="refreshIdBtn" title="IDを再生成" class="text-slate-400 hover:text-white text-xs transition p-1 hover:bg-slate-800 rounded">
+                        <i class="fa-solid fa-arrows-rotate"></i> 再接続
+                    </button>
+                </div>
+
+                <!-- Peer ID Box -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 mb-4 flex items-center gap-2">
+                    <div class="flex-1 truncate">
+                        <p class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold">あなたの ID</p>
+                        <p id="myPeerId" class="font-mono text-sm font-bold text-teal-300 truncate tracking-wide">接続中...</p>
+                    </div>
+                    <button id="copyIdBtn" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-teal-600 text-slate-200 hover:text-white font-medium rounded-lg transition border border-slate-700/80 active:scale-95 flex items-center gap-1.5 shrink-0">
+                        <i class="fa-regular fa-copy"></i> コピー
+                    </button>
+                </div>
+
+                <!-- QR Code Block -->
+                <div class="flex flex-col items-center justify-center p-4 bg-slate-950/60 rounded-xl border border-slate-800/80">
+                    <div id="qrcode" class="p-2.5 bg-white rounded-xl shadow-md min-h-[144px] min-w-[144px] flex items-center justify-center">
+                        <span class="text-xs text-slate-400">QR生成中...</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-3 text-center flex items-center gap-1.5">
+                        <i class="fa-solid fa-qrcode text-teal-400"></i> スマホのカメラで読み取って自動接続
+                    </p>
+                </div>
+            </div>
+
+            <!-- Connect to Remote Device Card -->
+            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3.5 flex items-center gap-2">
+                    <i class="fa-solid fa-link text-blue-400"></i> 手動で相手に接続
+                </h2>
+                <div class="space-y-3">
+                    <div class="relative">
+                        <input type="text" id="targetPeerId" placeholder="相手のIDを入力 (例: drop-12345)"
+                            class="w-full bg-slate-950/80 border border-slate-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-xl px-4 py-2.5 text-sm outline-none transition placeholder-slate-600 font-mono text-teal-300">
+                    </div>
+                    <button id="connectBtn" class="w-full bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl transition shadow-lg shadow-teal-600/20 text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plug"></i> 相手に接続する
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Right Panel: Direct P2P Transfer & Feed (7 columns) -->
+        <section class="md:col-span-7 space-y-5">
+
+            <!-- Active Connection Banner -->
+            <div id="activePeerCard" class="hidden glass-card border-teal-500/40 rounded-2xl p-4 shadow-xl bg-gradient-to-r from-teal-950/30 to-slate-900/60">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></div>
+                        <div>
+                            <span class="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">接続中の相手</span>
+                            <span id="remotePeerIdDisplay" class="font-mono text-sm font-bold text-emerald-400">---</span>
+                        </div>
+                    </div>
+                    <button id="disconnectBtn" class="text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-1.5 rounded-lg transition active:scale-95">
+                        切断する
+                    </button>
+                </div>
+            </div>
+
+            <!-- Drag & Drop Send File Zone (Direct P2P) -->
+            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3.5 flex items-center gap-2">
+                    <i class="fa-solid fa-paper-plane text-teal-400"></i> ファイルを直接送信（P2P）
+                </h2>
+
+                <div id="dropZone" class="border-2 border-dashed border-slate-700/80 hover:border-teal-500/80 bg-slate-950/40 hover:bg-slate-950/80 rounded-xl p-7 text-center transition cursor-pointer group flex flex-col items-center justify-center min-h-[200px]">
+                    <input type="file" id="fileInput" class="hidden" multiple>
+                    <div class="w-14 h-14 rounded-full bg-slate-800/80 group-hover:bg-teal-500/10 group-hover:scale-110 flex items-center justify-center text-slate-400 group-hover:text-teal-400 transition duration-300 mb-3 shadow-inner">
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-200">
+                        ここにファイルをドラッグ＆ドロップ
+                    </p>
+                    <p class="text-xs text-slate-500 mt-1">またはクリックしてファイルを選択</p>
+                </div>
+
+                <!-- Progress Bar Container -->
+                <div id="transferProgressContainer" class="hidden mt-4 bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <div class="flex items-center justify-between text-xs text-slate-300">
+                        <span id="transferFileName" class="truncate font-semibold max-w-[220px]">filename.ext</span>
+                        <span id="transferSpeed" class="font-mono text-teal-400">0 KB/s</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                        <div id="transferProgressBar" class="bg-gradient-to-r from-teal-500 to-blue-500 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-slate-500 font-mono">
+                        <span id="transferPercentage">0%</span>
+                        <span id="transferStatusText">転送中...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transferred Files Feed (P2P) -->
+            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
+                <div class="flex items-center justify-between mb-3.5">
+                    <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-inbox text-blue-400"></i> 受信したファイル
+                    </h2>
+                    <span id="p2pReceivedCountBadge" class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full">0 件</span>
+                </div>
+
+                <div id="p2pReceivedFilesList" class="space-y-3 max-h-[320px] overflow-y-auto pr-1">
+                    <div id="p2pEmptyReceivedState" class="text-center py-10 text-slate-600 text-xs flex flex-col items-center gap-2">
+                        <i class="fa-regular fa-folder-open text-2xl text-slate-700"></i>
+                        <span>まだ受信したファイルはありません</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- View 2: 保管モード (6-Digit 48h RTDB Only) -->
+    <!-- ========================================== -->
+    <main id="storageView" class="hidden flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5">
+
+        <!-- 6-Digit Code Drop & Pickup Card -->
+        <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <h2 class="text-xs font-bold text-teal-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-hashtag"></i> 6桁番号でお預かり・受け取り
+                </h2>
+                <span class="text-[10px] bg-teal-500/10 text-teal-300 border border-teal-500/30 px-2.5 py-0.5 rounded-full font-medium">
+                    <i class="fa-regular fa-clock mr-1"></i>48時間で自動消滅・5MB以下対応
+                </span>
+            </div>
+
+            <!-- Step 1: Enter 6-Digit Code to Pickup (No Login Required) -->
+            <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-5 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <p class="text-lg sm:text-xl font-bold text-slate-100 flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-full bg-blue-500/20 text-blue-300 text-sm flex items-center justify-center font-bold shrink-0">1</span>
+                        6桁番号を入力してファイルを受け取る
+                    </p>
+                    <span class="text-xs text-slate-400">ログイン不要</span>
+                </div>
+                <div class="flex flex-col gap-3">
+                    <input type="text" id="pickupCodeInput" inputmode="numeric" maxlength="6" pattern="[0-9]*"
+                        placeholder="6桁の番号 (例: 482910)"
+                        class="w-full min-w-0 bg-slate-900 border border-slate-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/50 rounded-xl px-4 py-3.5 text-2xl sm:text-3xl font-mono font-bold tracking-[0.2em] sm:tracking-[0.3em] text-center text-teal-300 outline-none placeholder-slate-600 placeholder:text-lg placeholder:sm:text-xl placeholder:tracking-normal placeholder:font-sans">
+                    <button id="pickupCodeBtn" type="button"
+                        class="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white text-lg sm:text-xl font-bold border border-blue-500/50 transition flex items-center justify-center gap-2.5 shadow-lg shadow-blue-600/20">
+                        <i class="fa-solid fa-magnifying-glass"></i> 確認・取得
+                    </button>
+                </div>
+                <div id="pickupResultArea" class="space-y-2"></div>
+            </div>
+
+            <!-- Step 2: Upload & Issue 6-Digit Code (Google Login Admin UID Only) -->
+            <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <p class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                        <span class="w-4 h-4 rounded-full bg-teal-500/20 text-teal-300 text-[10px] flex items-center justify-center font-bold">2</span>
+                        ファイルを預けて6桁番号を発行
+                    </p>
+
+                    <!-- Google Auth Status / Button -->
+                    <div class="flex items-center gap-2">
+                        <span id="authStatusBadge" class="text-[10px] text-slate-400">未ログイン（管理者用）</span>
+                        <button id="googleLoginBtn" type="button"
+                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 font-medium transition flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fa-brands fa-google text-teal-400"></i> ログイン
+                        </button>
+                        <button id="googleLogoutBtn" type="button"
+                            class="hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/30 text-[11px] text-slate-300 hover:text-rose-300 font-medium transition">
+                            ログアウト
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="file" id="cloudFileInput" class="block w-full text-xs text-slate-400
+                        file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0
+                        file:text-xs file:font-semibold file:bg-slate-800 file:text-teal-300
+                        hover:file:bg-slate-700 cursor-pointer">
+                    <button id="uploadCodeBtn" type="button"
+                        class="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 active:scale-95 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> 預けて発行
+                    </button>
+                </div>
+
+                <!-- RTDB Upload Progress -->
+                <div id="cloudUploadProgressWrap" class="hidden space-y-1.5 pt-1">
+                    <div class="flex justify-between text-[11px] font-mono text-slate-400">
+                        <span id="cloudUploadStatusText">データベースへ保存中...</span>
+                        <span id="cloudUploadPercent">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div id="cloudUploadBar" class="bg-gradient-to-r from-teal-500 to-blue-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Issued Code Result Box -->
+                <div id="issuedCodeBox" class="hidden bg-slate-900/95 border border-teal-500/40 rounded-xl p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                        <span class="text-[10px] text-slate-400 block">発行された6桁番号（48時間有効）</span>
+                        <span id="issuedCodeText" class="font-mono text-2xl font-bold tracking-[0.25em] text-teal-300">000000</span>
+                        <span id="issuedExpireText" class="text-[10px] text-slate-500 block mt-0.5">期限: --:--</span>
+                    </div>
+                    <button id="copyCodeBtn" type="button"
+                        class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-teal-600 text-slate-200 hover:text-white rounded-lg transition border border-slate-700 flex items-center gap-1.5 shrink-0">
+                        <i class="fa-regular fa-copy"></i> コピー
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Only: 発行履歴と削除（他のユーザーには非表示） -->
+        <div id="historyCard" class="hidden glass-card glass-card-hover rounded-2xl p-5 shadow-2xl space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-xs font-bold text-teal-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left"></i> 発行した6桁番号の履歴（管理者のみ表示）
+                </h2>
+                <button id="refreshHistoryBtn" type="button" class="text-slate-400 hover:text-white text-xs transition p-1 hover:bg-slate-800 rounded">
+                    <i class="fa-solid fa-arrows-rotate"></i> 更新
+                </button>
+            </div>
+            <div id="historyList" class="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+                <p class="text-xs text-slate-500 text-center py-6">履歴を読み込み中...</p>
+            </div>
+        </div>
+
+        <!-- Acquired Files Feed (Storage Mode) -->
+        <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-3.5">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-inbox text-blue-400"></i> 取得したファイル
+                </h2>
+                <span id="storageReceivedCountBadge" class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full">0 件</span>
+            </div>
+
+            <div id="storageReceivedFilesList" class="space-y-3 max-h-[320px] overflow-y-auto pr-1">
+                <div id="storageEmptyReceivedState" class="text-center py-10 text-slate-600 text-xs flex flex-col items-center gap-2">
+                    <i class="fa-regular fa-folder-open text-2xl text-slate-700"></i>
+                    <span>まだ取得したファイルはありません</span>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- View 3: QRモード (DB不使用・その場P2P転送) -->
+    <!-- ========================================== -->
+    <main id="qrView" class="hidden flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5">
+
+        <!-- 相手側：QR読み込み時の即時受信＆表示エリア -->
+        <div id="qrReceiverCard" class="hidden glass-card rounded-2xl p-6 shadow-2xl border border-emerald-500/40 space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <h2 class="text-sm font-bold text-emerald-300 flex items-center gap-2">
+                    <i class="fa-solid fa-file-arrow-down"></i> 受け取ったファイル
+                </h2>
+                <span id="qrReceiverStatusBadge" class="text-[11px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-mono">
+                    接続中...
+                </span>
+            </div>
+
+            <div id="qrReceiverProgressWrap" class="hidden space-y-1.5 bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
+                <div class="flex justify-between text-xs text-slate-300">
+                    <span id="qrReceiverFileName" class="truncate font-semibold">受信中...</span>
+                    <span id="qrReceiverPercent" class="font-mono text-emerald-400">0%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div id="qrReceiverBar" class="bg-gradient-to-r from-emerald-500 to-teal-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div id="qrReceiverList" class="space-y-3">
+                <p class="text-sm text-slate-400">送信元の端末に接続してファイルを受信しています...</p>
+            </div>
+        </div>
+
+        <!-- 送信側：複数ファイルをセットしてQRコードを生成 -->
+        <div id="qrSenderCard" class="glass-card glass-card-hover rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <h2 class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-qrcode"></i> QRコードでその場P2P送信
+                </h2>
+                <span class="text-[10px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-medium">
+                    <i class="fa-solid fa-shield-halved mr-1"></i>DB保存なし・画面を開いたまま待機
+                </span>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 border border-slate-800/80 rounded-xl p-3.5">
+                渡したいファイルを複数セットしてからQRコードを生成してください。相手がQRコードを読み込むと、その場でP2P接続してファイルが送信され、相手の画面にすぐ表示されます。
+            </p>
+
+            <!-- ファイル追加ドロップエリア -->
+            <div id="qrDropZone" class="border-2 border-dashed border-slate-700/80 hover:border-emerald-500/80 bg-slate-950/40 hover:bg-slate-950/80 rounded-xl p-5 text-center transition cursor-pointer group flex flex-col items-center justify-center">
+                <input type="file" id="qrFileInput" class="hidden" multiple>
+                <div class="w-11 h-11 rounded-full bg-slate-800/80 group-hover:bg-emerald-500/15 flex items-center justify-center text-slate-400 group-hover:text-emerald-400 transition mb-2">
+                    <i class="fa-solid fa-folder-plus text-xl"></i>
+                </div>
+                <p class="text-sm font-semibold text-slate-200">ファイルをドラッグ＆ドロップ、またはクリックして追加</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">複数ファイルを選択できます</p>
+            </div>
+
+            <!-- セット済みファイル一覧（個別取り消し可能） -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-300">
+                        セット中のファイル（<span id="qrQueueCount">0</span> 件 / <span id="qrQueueTotalSize">0 Bytes</span>）
+                    </span>
+                    <button id="clearQrQueueBtn" type="button" class="hidden text-xs text-rose-300 hover:text-rose-200 px-2 py-1 rounded hover:bg-rose-500/10 transition">
+                        すべて取消
+                    </button>
+                </div>
+                <div id="qrQueueList" class="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+                    <div id="qrQueueEmptyState" class="text-center py-6 text-slate-600 text-xs bg-slate-950/50 border border-slate-800/70 rounded-xl">
+                        まだファイルがセットされていません
+                    </div>
+                </div>
+            </div>
+
+            <button id="generateQrDropBtn" type="button"
+                class="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-qrcode"></i> QRコードを生成して待機
+            </button>
+
+            <!-- 送信進捗 -->
+            <div id="qrSendProgressWrap" class="hidden space-y-1.5 bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                <div class="flex justify-between text-xs text-slate-300">
+                    <span id="qrSendFileName" class="truncate font-semibold">送信準備中...</span>
+                    <span id="qrSendPercent" class="font-mono text-emerald-400">0%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div id="qrSendBar" class="bg-gradient-to-r from-emerald-500 to-teal-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
+                </div>
+                <p id="qrSendStatusText" class="text-[11px] text-slate-400 font-mono">待機中...</p>
+            </div>
+
+            <!-- 生成されたQRコード表示 -->
+            <div id="qrDropResultBox" class="hidden bg-slate-950/70 border border-emerald-500/30 rounded-2xl p-5 flex flex-col items-center space-y-4">
+                <div id="qrDropCodeBox" class="p-3 bg-white rounded-xl shadow-md min-h-[216px] min-w-[216px] flex items-center justify-center"></div>
+                <div class="text-center space-y-1">
+                    <p id="qrDropStatusLabel" class="text-sm font-bold text-emerald-300">相手の読み込みを待機中...</p>
+                    <p id="qrDropSummaryText" class="text-[11px] text-slate-400 font-mono">0 件セット済み</p>
+                </div>
+                <div class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center gap-2">
+                    <input id="qrDropUrlInput" type="text" readonly
+                        class="flex-1 min-w-0 bg-transparent text-[11px] font-mono text-emerald-300 outline-none truncate">
+                    <button id="copyQrDropUrlBtn" type="button"
+                        class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white text-xs font-medium border border-slate-700 transition flex items-center gap-1">
+                        <i class="fa-regular fa-copy"></i> コピー
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Storage Share QR Modal -->
+    <div id="storageQrModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="storageQrModalTitle">
+        <div class="glass-card rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-700/80 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 id="storageQrModalTitle" class="text-sm font-bold text-teal-300 flex items-center gap-2">
+                    <i class="fa-solid fa-qrcode"></i> AirBridge 共有QRコード
+                </h2>
+                <button id="closeStorageQrBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition" aria-label="閉じる">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col items-center justify-center p-4 bg-slate-950/70 rounded-xl border border-slate-800">
+                <div id="storageQrCodeBox" class="p-3 bg-white rounded-xl shadow-md min-h-[204px] min-w-[204px] flex items-center justify-center"></div>
+                <p class="text-[11px] text-slate-400 mt-3 text-center">カメラで読み取って AirBridge を開けます</p>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex items-center gap-2">
+                <input id="storageShareUrlText" type="text" readonly
+                    value="https://hinatabokko-jp.github.io/hinatabokko-app2/AirBridge.html"
+                    class="flex-1 min-w-0 bg-transparent text-[11px] font-mono text-slate-300 outline-none truncate">
+                <button id="copyStorageUrlBtn" type="button"
+                    class="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-teal-600 text-slate-200 hover:text-white text-[11px] font-medium border border-slate-700 transition flex items-center gap-1">
+                    <i class="fa-regular fa-copy"></i> コピー
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+    <script src="./app.js"></script>
+</body>
+</html>
