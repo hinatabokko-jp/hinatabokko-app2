@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MEETING UP - 1対1 待ち合わせ支援</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+    <!-- Header / Navbar -->
+    <header class="glass-panel sticky top-0 z-40 px-4 py-3 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center space-x-2">
+            <div class="w-8 h-8 rounded-full brand-gradient-bg flex items-center justify-center font-bold text-white shadow-lg">
+                <i class="fa-solid font-bold text-sm">M</i>
+            </div>
+            <span class="text-xl font-extrabold tracking-tight brand-gradient-text">MEETING UP</span>
+        </div>
+        <div id="headerUserNav" class="flex items-center space-x-2">
+            <!-- ホーム画面専用: 現在地取得ボタン -->
+            <button id="btnMyLocationModal" class="px-2.5 h-9 text-slate-300 hover:text-emerald-300 transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-bold shrink-0" title="自分の現在地座標">
+                現在地
+            </button>
+            <!-- ホーム画面専用: 共有ボタン -->
+            <button id="btnShareAppModal" class="px-2.5 h-9 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-bold shrink-0" title="このアプリを共有">
+                共有
+            </button>
+            <button id="btnSettingsModal" class="p-2 text-slate-300 hover:text-white transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 h-9 w-9 shrink-0" title="設定・ユーザー情報">
+                <span class="text-base">⚙️</span>
+            </button>
+            <button id="btnUserMenu" class="hidden bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 px-3 py-1.5 rounded-lg text-sm font-bold transition items-center space-x-1 cursor-pointer">
+                <span>ルーム選択に戻る</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main id="appContainer" class="flex-1 max-w-md w-full mx-auto p-4 relative flex flex-col justify-center space-y-5">
+
+        <!-- Screen 1: Login & Tile Room Menu View -->
+        <section id="authSection" class="w-full space-y-5">
+            <div class="text-center space-y-1.5">
+                <h1 class="text-3xl font-black brand-gradient-text">Meeting Up</h1>
+                <p class="text-slate-400 text-xs">1対1 リアルタイム方位・距離 待ち合わせ支援</p>
+            </div>
+
+            <div class="glass-panel p-5 rounded-2xl shadow-2xl space-y-3.5 border border-slate-800">
+                <div>
+                    <label class="block text-sm font-medium text-slate-400 mb-1">ニックネーム</label>
+                    <input type="text" id="inputNickname" placeholder="ニックネームを入力" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2.5 text-base text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-400 mb-1">パスワード (自分のUID・自動入力)</label>
+                    <input type="text" id="inputUidPassword" readonly placeholder="自動発行されます" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2.5 text-base font-mono text-purple-300 focus:outline-none cursor-not-allowed">
+                </div>
+                <button id="btnLogin" class="w-full brand-gradient-bg text-white font-bold py-2.5 rounded-xl shadow-lg hover:opacity-95 transition transform active:scale-95 text-sm">
+                    プロフィールを確定・反映
+                </button>
+            </div>
+
+            <!-- Tile Menu & Create Room -->
+            <div class="glass-panel p-5 rounded-2xl shadow-2xl space-y-4 border border-slate-800">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-100">ルーム選択</h2>
+                        <p class="text-xs text-slate-400">タイルをタップして入室</p>
+                    </div>
+                    <button id="btnToggleCreateRoom" class="brand-gradient-bg text-white px-3 py-1.5 rounded-xl text-sm font-bold shadow hover:opacity-95 transition flex items-center space-x-1">
+                        <i class="fa-solid fa-plus text-xs"></i>
+                        <span>ルーム作成</span>
+                    </button>
+                </div>
+
+                <!-- Create Room Form (Collapsible) -->
+                <div id="createRoomPanel" class="hidden bg-slate-900/90 border border-slate-700/90 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-bold text-purple-300">新規ルーム作成（IDは6桁で自動発行）</span>
+                        <button id="btnCloseCreateRoom" class="text-slate-400 hover:text-slate-200 text-sm">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">ルーム名</label>
+                        <input type="text" id="inputNewRoomName" placeholder="例：駅前カフェ待ち合わせ" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">ひとこと</label>
+                        <input type="text" id="inputNewRoomNote" placeholder="例：北口改札付近にいます" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">あいことば（入室時に確認・任意）</label>
+                        <input type="text" id="inputNewRoomPasscode" placeholder="例：さくら" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+
+                    <!-- Peer Location Button Toggle in Create Room -->
+                    <div class="pt-2 border-t border-slate-800 flex items-center justify-between bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+                        <div>
+                            <span class="font-bold text-sm text-slate-200 block">相手の座標確認ボタン</span>
+                            <span class="text-xs text-slate-400">ルーム内で座標表示・コピーボタンを表示</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggleNewShowPeerLocationBtn" class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                    </div>
+
+                    <!-- Destination Settings in Create Room -->
+                    <div class="pt-2 border-t border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-purple-300"><i class="fa-solid fa-location-dot mr-1"></i>目的地（任意・Googleマップ座標）</span>
+                            <button type="button" id="btnNewUseCurrentLoc" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded border border-slate-700 transition">
+                                現在地をセット
+                            </button>
+                        </div>
+                        <input type="text" id="inputNewDestName" placeholder="目的地名（例：〇〇駅 東口）" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                        <input type="text" id="inputNewDestCoordsPaste" placeholder="緯度, 経度を貼り付け（例：35.0116, 135.7681）" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="inputNewDestLat" placeholder="緯度 (例: 35.0116)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                            <input type="text" id="inputNewDestLng" placeholder="経度 (例: 135.7681)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">タイルの色</label>
+                        <div id="tileColorChoices" class="grid grid-cols-6 gap-2">
+                            <button type="button" data-color="indigo" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-700 ring-2 ring-white transition" title="インディゴ"></button>
+                            <button type="button" data-color="purple" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-purple-600 to-fuchsia-700 hover:opacity-90 transition" title="パープル"></button>
+                            <button type="button" data-color="pink" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-pink-600 to-rose-700 hover:opacity-90 transition" title="ピンク"></button>
+                            <button type="button" data-color="emerald" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-700 hover:opacity-90 transition" title="エメラルド"></button>
+                            <button type="button" data-color="amber" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-amber-600 to-orange-700 hover:opacity-90 transition" title="アンバー"></button>
+                            <button type="button" data-color="cyan" class="tile-color-btn h-8 rounded-lg bg-gradient-to-br from-cyan-600 to-sky-700 hover:opacity-90 transition" title="シアン"></button>
+                        </div>
+                    </div>
+                    <button id="btnCreateRoom" class="w-full brand-gradient-bg text-white font-bold py-2.5 rounded-xl text-sm shadow hover:opacity-95 transition">
+                        この内容でルームを作成する
+                    </button>
+                </div>
+
+                <!-- Room Tiles Grid (No rounded corners, no gap) -->
+                <div id="roomTileGrid" class="grid grid-cols-2 gap-0 max-h-64 overflow-y-auto no-scrollbar border border-slate-800">
+                    <div class="col-span-2 text-center text-slate-500 text-sm py-6">ルームを読み込み中...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- My Current Location Modal (Home) -->
+        <section id="myLocationModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-base"><i class="fa-solid fa-location-dot text-emerald-400 mr-2"></i>自分の現在座標</h3>
+                    <button id="btnCloseMyLocation" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div id="myLocationStatus" class="text-xs text-slate-400">取得時刻: --</div>
+                        <button type="button" id="btnRefreshMyLocation" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded border border-slate-700 transition">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>再取得
+                        </button>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">緯度, 経度（Googleマップ検索用）</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="myCoordsDisplay" readonly placeholder="位置情報を取得中..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-emerald-300 focus:outline-none">
+                            <button type="button" id="btnCopyMyCoords" class="bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 px-3 py-2 rounded-xl text-xs font-medium transition shrink-0">コピー</button>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <button type="button" id="btnOpenGoogleMapMyLoc" class="w-full brand-gradient-bg hover:opacity-95 text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-map-location-dot"></i>
+                            <span>GoogleMapで表示</span>
+                        </button>
+                        <button type="button" id="btnShareMyLocationLine" class="w-full line-brand-bg text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-brands fa-line text-base"></i>
+                            <span>LINEで共有</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Share App Modal (Home) -->
+        <section id="shareAppModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-base"><i class="fa-solid fa-share-nodes text-purple-400 mr-2"></i>アプリを共有</h3>
+                    <button id="btnCloseShareApp" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-4 flex flex-col items-center">
+                    <div class="bg-white p-3 rounded-2xl shadow-lg">
+                        <img id="shareQrImage" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https%3A%2F%2Fhinatabokko-jp.github.io%2Fhinatabokko-app2%2FMeetingUpApp.html" alt="共有用QRコード" class="w-44 h-44 block">
+                    </div>
+                    <p id="shareAppUrlText" class="text-xs text-slate-400 font-mono break-all text-center px-2 select-all">
+                        https://hinatabokko-jp.github.io/hinatabokko-app2/MeetingUpApp.html
+                    </p>
+                    <div class="w-full space-y-2.5">
+                        <button type="button" id="btnCopyAppUrl" class="w-full brand-gradient-bg hover:opacity-95 text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-copy"></i>
+                            <span>URLをコピーする</span>
+                        </button>
+                        <button type="button" id="btnLaunchLineApp" class="w-full line-brand-bg text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                            <i class="fa-brands fa-line text-base"></i>
+                            <span>LINEを起動する</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Room Passcode Modal -->
+        <section id="roomPassModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-base"><i class="fa-solid fa-key text-purple-400 mr-2"></i>あいことば確認</h3>
+                    <button id="btnCloseRoomPass" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div class="text-sm text-slate-300">
+                        <span id="targetRoomPassInfo" class="font-bold text-purple-300"></span> に入室するには「あいことば」が必要です。
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">あいことばを入力してください</label>
+                        <input type="text" id="inputRoomPasscode" placeholder="あいことば" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                    <button id="btnSubmitRoomPass" class="w-full brand-gradient-bg py-2.5 text-sm font-bold rounded-xl text-white shadow transition">あいことばを確認して入室</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Room Edit Modal -->
+        <section id="editRoomModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700 max-h-[88vh] overflow-y-auto no-scrollbar">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2 gap-2">
+                    <h3 class="font-bold text-slate-100 text-base truncate"><i class="fa-solid fa-pen-to-square text-emerald-400 mr-1.5"></i>ルーム設定の編集</h3>
+                    <div class="flex items-center space-x-2 shrink-0">
+                        <button id="btnSaveRoomEdit" class="bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold rounded-lg text-white shadow transition">変更を保存</button>
+                        <button id="btnCloseEditRoom" class="text-slate-400 hover:text-slate-200 p-1"><i class="fa-solid fa-xmark text-base"></i></button>
+                    </div>
+                </div>
+                <div class="space-y-3.5">
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">ルーム名</label>
+                        <input type="text" id="editRoomNameInput" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">ひとこと</label>
+                        <input type="text" id="editRoomNoteInput" placeholder="ひとことを入力" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">あいことば（任意）</label>
+                        <input type="text" id="editRoomPasscodeInput" placeholder="あいことばを入力" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                    </div>
+
+                    <!-- Peer Location Button Toggle -->
+                    <div class="pt-2 border-t border-slate-800 flex items-center justify-between bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                        <div>
+                            <span class="font-bold text-sm text-slate-200 block">相手の座標確認ボタン</span>
+                            <span class="text-xs text-slate-400">ルーム内で座標表示・コピーボタンを表示</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggleShowPeerLocationBtn" class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                    </div>
+
+                    <!-- Destination Settings in Edit Room -->
+                    <div class="pt-2 border-t border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-emerald-300"><i class="fa-solid fa-location-dot mr-1"></i>目的地設定</span>
+                            <div class="flex items-center space-x-1.5">
+                                <button type="button" id="btnEditUseCurrentLoc" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded border border-slate-700 transition">
+                                    現在地セット
+                                </button>
+                                <button type="button" id="btnClearDest" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-400 px-2 py-1 rounded border border-slate-700 transition">
+                                    解除
+                                </button>
+                            </div>
+                        </div>
+                        <input type="text" id="editDestNameInput" placeholder="目的地名（例：〇〇駅 東口）" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                        <input type="text" id="editDestCoordsPaste" placeholder="緯度, 経度を貼り付け（例：35.0116, 135.7681）" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="editDestLatInput" placeholder="緯度" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                            <input type="text" id="editDestLngInput" placeholder="経度" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-mono text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1.5">タイルメニューでのタイルの色</label>
+                        <div id="editTileColorChoices" class="grid grid-cols-6 gap-2">
+                            <button type="button" data-color="indigo" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-700 transition" title="インディゴ"></button>
+                            <button type="button" data-color="purple" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-purple-600 to-fuchsia-700 transition" title="パープル"></button>
+                            <button type="button" data-color="pink" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-pink-600 to-rose-700 transition" title="ピンク"></button>
+                            <button type="button" data-color="emerald" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-700 transition" title="エメラルド"></button>
+                            <button type="button" data-color="amber" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-amber-600 to-orange-700 transition" title="アンバー"></button>
+                            <button type="button" data-color="cyan" class="edit-tile-color-btn h-8 rounded-lg bg-gradient-to-br from-cyan-600 to-sky-700 transition" title="シアン"></button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-2.5 text-center">
+                        <div class="text-xs text-slate-400 font-semibold">ルームID</div>
+                        <div id="editModalRoomId" class="text-xl font-bold font-mono tracking-widest text-emerald-300 mt-0.5">------</div>
+                    </div>
+                    <button id="btnDeleteRoomInModal" class="w-full bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 py-2 text-sm font-bold rounded-xl transition">このルームを削除</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Target Location Modal (Peer or Destination) -->
+        <section id="peerLocationModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 id="peerLocationModalTitle" class="font-bold text-slate-100 text-base"><i class="fa-solid fa-map-pin text-emerald-400 mr-2"></i>相手の現在座標</h3>
+                    <button id="btnClosePeerLocation" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div id="peerLocationTargetName" class="text-sm font-bold text-purple-300">相手: --</div>
+                    <div id="peerLocationUpdatedAt" class="text-xs text-slate-400">取得時刻: --</div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">緯度, 経度（Googleマップ検索用）</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="peerCoordsDisplay" readonly placeholder="位置情報未取得" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-emerald-300 focus:outline-none">
+                            <button type="button" id="btnCopyPeerCoords" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-sm font-bold transition shrink-0">コピー</button>
+                        </div>
+                    </div>
+                    <button type="button" id="btnOpenGoogleMapPeer" class="w-full brand-gradient-bg hover:opacity-95 text-white py-2.5 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-map-location-dot"></i>
+                        <span>GoogleMapを開く</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chat Message Edit Modal -->
+        <section id="editMessageModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-base"><i class="fa-solid fa-pen text-purple-400 mr-2"></i>メッセージの編集</h3>
+                    <button id="btnCloseEditMessage" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">メッセージ内容</label>
+                        <input type="text" id="editMessageInput" placeholder="メッセージを入力..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-base text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btnCancelEditMessage" class="flex-1 bg-slate-800 hover:bg-slate-700 py-2.5 text-sm font-bold rounded-xl text-slate-300 transition">キャンセル</button>
+                        <button id="btnSaveEditMessage" class="flex-1 brand-gradient-bg py-2.5 text-sm font-bold rounded-xl text-white shadow transition">保存</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Screen 3: 1-on-1 Proximity & Direction Workspace -->
+        <section id="activeRoomSection" class="hidden w-full flex-1 flex flex-col space-y-3">
+            <!-- Top Info Bar -->
+            <div class="glass-panel p-3 rounded-xl flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="flex items-center space-x-2">
+                        <span id="activeRoomTitle" class="font-bold text-base text-slate-100 truncate">待ち合わせルーム</span>
+                        <span id="activeRoomBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-purple-300 font-mono shrink-0">ID: ------</span>
+                    </div>
+                    <div class="text-xs text-slate-400 flex items-center space-x-2 mt-0.5">
+                        <span id="participantCount">0/2名参加中</span>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-1.5 shrink-0">
+                    <button id="btnEditRoom" class="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 px-3 py-1.5 rounded-lg text-sm font-bold transition">
+                        編集
+                    </button>
+                </div>
+            </div>
+
+            <!-- GPS, Compass & Target Switch Overlay Toggles -->
+            <div class="grid grid-cols-3 gap-2">
+                <div class="glass-panel p-3 rounded-xl flex flex-col justify-between shadow-xl space-y-2">
+                    <div class="flex items-center space-x-1.5">
+                        <div id="gpsStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500 animate-pulse shrink-0"></div>
+                        <span id="gpsStatusText" class="text-xs font-semibold text-slate-300 truncate">位置共有: OFF</span>
+                    </div>
+                    <button id="btnToggleGps" class="w-full brand-gradient-bg text-white px-2 py-2 rounded-lg text-sm font-bold shadow hover:opacity-90 transition">
+                        位置共有<br>開始
+                    </button>
+                </div>
+                <div class="glass-panel p-3 rounded-xl flex flex-col justify-between shadow-xl space-y-2">
+                    <div class="flex items-center space-x-1.5">
+                        <div id="compassStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500 animate-pulse shrink-0"></div>
+                        <span id="compassStatusText" class="text-xs font-semibold text-slate-300 truncate">コンパス: OFF</span>
+                    </div>
+                    <button id="btnToggleCompass" class="w-full bg-slate-800 border border-slate-700 text-purple-300 px-2 py-2 rounded-lg text-sm font-bold shadow hover:bg-slate-700 transition">
+                        コンパス<br>有効化
+                    </button>
+                </div>
+                <div class="glass-panel p-3 rounded-xl flex flex-col justify-between shadow-xl space-y-2">
+                    <div class="flex items-center space-x-1.5">
+                        <i class="fa-solid fa-repeat text-xs text-purple-300 shrink-0"></i>
+                        <span id="targetSwitchLabel" class="text-xs font-semibold text-slate-300 truncate">表示切替</span>
+                    </div>
+                    <button type="button" id="btnSwitchTargetMode" class="w-full bg-slate-800 border border-purple-500/40 text-purple-200 px-2 py-2 rounded-lg text-sm font-bold shadow hover:bg-slate-700 transition disabled:opacity-40 disabled:pointer-events-none">
+                        目的地へ<br>切替
+                    </button>
+                </div>
+            </div>
+
+            <!-- Target Location Confirm Button (Toggleable in Room Edit) -->
+            <div id="peerLocationButtonWrap" class="hidden">
+                <button type="button" id="btnShowPeerLocation" class="w-full glass-panel border border-emerald-500/40 hover:bg-slate-800/80 text-emerald-300 py-2.5 px-4 rounded-xl text-sm font-bold shadow transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-location-crosshairs"></i>
+                    <span id="btnShowPeerLocationText">相手の座標を確認・コピー</span>
+                </button>
+            </div>
+
+            <!-- 1-on-1 Direction & Distance Display Card -->
+            <div class="glass-panel p-6 rounded-2xl flex flex-col items-center justify-center space-y-4 text-center border border-slate-800 shadow-2xl">
+                <div class="flex items-center justify-center space-x-2">
+                    <span id="targetModeLabel" class="text-sm uppercase tracking-wider text-slate-400 font-bold">相手の方向と距離</span>
+                </div>
+                <div id="targetNameDisplay" class="text-base font-semibold text-purple-300">相手の接続を待っています...</div>
+                
+                <!-- Direction Compass Icon / Indicator -->
+                <div class="w-24 h-24 rounded-full bg-slate-900/80 border-2 border-purple-500/40 flex items-center justify-center shadow-inner relative">
+                    <i id="directionArrow" class="fa-solid fa-location-arrow text-4xl brand-gradient-text transition-transform duration-100"></i>
+                </div>
+
+                <div class="space-y-1">
+                    <div id="targetDirectionText" class="text-lg font-bold text-slate-200">-- 方向</div>
+                    <div id="targetDistanceText" class="text-3xl font-black brand-gradient-text">--- m</div>
+                </div>
+            </div>
+
+            <!-- Chat & Message Workspace -->
+            <div class="glass-panel p-4 rounded-xl space-y-3">
+                <!-- Chat Feed (LINE風吹き出し形式) -->
+                <div id="chatFeed" class="h-32 overflow-y-auto no-scrollbar space-y-3 text-base bg-slate-950/50 p-3 rounded-xl border border-slate-800/80 flex flex-col">
+                    <div class="text-center text-slate-500 text-sm my-auto">メッセージ履歴はありません</div>
+                </div>
+
+                <!-- Input box -->
+                <div class="flex gap-2">
+                    <input type="text" id="inputChatMessage" placeholder="メッセージを入力..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-base text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    <button id="btnSendMessage" class="brand-gradient-bg px-4 py-2 rounded-xl text-base font-bold text-white shadow hover:opacity-90 transition">送信</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Admin Passcode Modal -->
+        <section id="adminPassModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-base"><i class="fa-solid fa-lock text-amber-400 mr-2"></i>管理者認証</h3>
+                    <button id="btnCloseAdminPass" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">あいことばを入力してください</label>
+                        <input type="password" id="inputAdminPasscode" placeholder="あいことば" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    </div>
+                    <button id="btnSubmitAdminPass" class="w-full bg-amber-600 hover:bg-amber-500 py-2.5 text-sm font-bold rounded-xl text-white shadow transition">認証して入室</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Admin View Modal -->
+        <section id="adminModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-md w-full p-5 rounded-2xl space-y-4 border border-slate-700 max-h-[85vh] overflow-y-auto">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <h3 class="font-extrabold text-slate-100 text-lg"><i class="fa-solid fa-user-shield text-amber-400 mr-2"></i>管理者ダッシュボード</h3>
+                    <button id="btnCloseAdmin" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+
+                <!-- Security & Access Restriction Toggle -->
+                <div class="glass-panel p-3.5 rounded-xl border border-slate-800 flex justify-between items-center bg-slate-900/60">
+                    <div>
+                        <span class="font-bold text-sm text-slate-200 block">未認識端末のアクセス制限</span>
+                        <span class="text-xs text-slate-400">登録履歴のない新規端末からの接続を制限</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggleAccessRestriction" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                    </label>
+                </div>
+
+                <!-- User Management -->
+                <div class="space-y-2">
+                    <h4 class="text-sm font-bold text-slate-400 uppercase tracking-wider">登録ユーザー管理</h4>
+                    <div id="adminUserList" class="space-y-2 max-h-48 overflow-y-auto no-scrollbar"></div>
+                </div>
+
+                <!-- Active Rooms Management -->
+                <div class="space-y-2 pt-2 border-t border-slate-800">
+                    <h4 class="text-sm font-bold text-slate-400 uppercase tracking-wider">ルーム管理</h4>
+                    <div id="adminRoomList" class="space-y-2 max-h-40 overflow-y-auto no-scrollbar"></div>
+                </div>
+
+                <!-- Chat Messages Management -->
+                <div class="space-y-2 pt-2 border-t border-slate-800">
+                    <h4 class="text-sm font-bold text-slate-400 uppercase tracking-wider">メッセージ管理</h4>
+                    <div id="adminMessageList" class="space-y-2 max-h-48 overflow-y-auto no-scrollbar"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- User Settings & Profile Modal -->
+        <section id="settingsModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 p-4 flex items-center justify-center">
+            <div class="glass-panel max-w-sm w-full p-5 rounded-2xl space-y-4 border border-slate-700">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-bold text-slate-100 text-base">ユーザー設定</h3>
+                    <button id="btnCloseSettings" class="text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">自分のUID (パスワード)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="displayMyUid" readonly class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-purple-300 focus:outline-none">
+                            <button id="btnCopyUid" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-xl text-sm font-bold transition">コピー</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-slate-400 mb-1">ニックネームの変更</label>
+                        <input type="text" id="editNicknameInput" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                    <button id="btnSaveProfile" class="w-full brand-gradient-bg py-2.5 text-sm font-bold rounded-xl text-white shadow">変更を保存</button>
+                </div>
+                <div class="pt-2 border-t border-slate-800 flex justify-center">
+                    <button id="btnOpenAdminFromModal" class="p-2 text-slate-400 hover:text-slate-300 transition flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700 text-sm space-x-1 cursor-pointer w-full" title="管理者画面を開く">
+                        <span>⚙️ 管理者画面を開く</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Floating Alert / Toast Box -->
+        <div id="toast" class="hidden fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 bg-slate-800 text-slate-100 border border-purple-500 px-4 py-2.5 rounded-full shadow-2xl text-sm font-semibold flex items-center space-x-2">
+            <span id="toastMessage"></span>
+        </div>
+    </main>
+
+    <!-- Firebase SDKs & App Logic -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>
