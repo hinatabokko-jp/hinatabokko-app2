@@ -926,18 +926,35 @@ if (typeof tabSheet2Btn !== 'undefined' && tabSheet2Btn) {
             showToast('読み込める明細データが見つかりませんでした', 'error');
             return;
         }
-        const normalized = newEntries.map((row, idx) => ({
-            id: row.id || `imp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-            date: normalizeDateStr(row.date),
-            type: row.type || ACCOUNTS[currentAccountKey].defaultType,
-            category: row.category || ACCOUNTS[currentAccountKey].defaultCategory,
-            store: String(row.store || '').trim(),
-            amount: parseNumberLoose(row.amount ?? row['金額'] ?? row['支出'] ?? row['収入'] ?? 0),
-            subAmount: row.subAmount ? parseNumberLoose(row.subAmount) : 0,
-            memo: String(row.memo || ''),
-            paymentDate: String(row.paymentDate || ''),
-            createdAt: Date.now() + idx
-        }));
+        const normalized = newEntries.map((row, idx) => {
+            const isAccount3 = currentAccountKey === 'account3' || ('食費から立て替えた額' in row) || ('私のクレカで立て替えた額' in row);
+            const rawStore = isAccount3
+                ? (row.store ?? row['内容'] ?? '')
+                : (row.store ?? row['店名'] ?? row['内容'] ?? '');
+            const looksLikeType = typeof rawStore === 'string' && (rawStore.trim() === '支出' || rawStore.trim() === '収入');
+            const storeVal = (isAccount3 && looksLikeType && row['内容']) ? String(row['内容']).trim() : String(rawStore || '').trim();
+            const subAmtVal = isAccount3
+                ? parseNumberLoose(row.subAmount ?? row['食費から立て替えた額'] ?? row['食費から立替'] ?? 0)
+                : (row.subAmount ? parseNumberLoose(row.subAmount) : 0);
+            const cardAdvVal = isAccount3
+                ? (row.memo !== undefined && row.memo !== '' && !Number.isNaN(Number(String(row.memo).replace(/,/g, '')))
+                    ? String(parseNumberLoose(row.memo))
+                    : String(parseNumberLoose(row['私のクレカで立て替えた額'] ?? 0)))
+                : String(row.memo || '');
+            const amtVal = parseNumberLoose(row.amount ?? row['金額'] ?? row['支出'] ?? row['収入'] ?? (subAmtVal + Number(cardAdvVal || 0)));
+            return {
+                id: row.id || `imp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+                date: normalizeDateStr(row.date ?? row['日付']),
+                type: row.type || row['種類'] || ACCOUNTS[currentAccountKey].defaultType,
+                category: isAccount3 ? '' : (row.category || ACCOUNTS[currentAccountKey].defaultCategory),
+                store: storeVal,
+                amount: amtVal,
+                subAmount: subAmtVal,
+                memo: cardAdvVal,
+                paymentDate: isAccount3 ? '' : String(row.paymentDate || ''),
+                createdAt: Date.now() + idx
+            };
+        });
 
         if (mode === 'replace') {
             accountData[currentAccountKey].entries = normalized;
@@ -1021,6 +1038,21 @@ if (typeof tabSheet2Btn !== 'undefined' && tabSheet2Btn) {
                             amount: row['利用金額'] || row['金額'] || 0,
                             memo: row['備考'] || row['メモ'] || '',
                             paymentDate: row['支払日'] || row['引落予定日'] || ''
+                        });
+                    } else if ('食費から立て替えた額' in row || '私のクレカで立て替えた額' in row || currentAccountKey === 'account3') {
+                        const foodAdv = parseNumberLoose(row['食費から立て替えた額'] ?? row['食費から立替'] ?? 0);
+                        const myCardAdv = parseNumberLoose(row['私のクレカで立て替えた額'] ?? row['私がたてかえた分'] ?? 0);
+                        const directAmount = parseNumberLoose(row['金額'] || row['利用金額'] || row['額']);
+                        const resolvedAmount = directAmount > 0 ? directAmount : (foodAdv + myCardAdv);
+                        entries.push({
+                            date: row['日付'] || cols[0] || '',
+                            type: row['種類'] || row['区分'] || '支出',
+                            category: '',
+                            store: row['内容'] || row['店名'] || cols[2] || '',
+                            amount: resolvedAmount,
+                            subAmount: foodAdv,
+                            memo: String(myCardAdv || ''),
+                            paymentDate: ''
                         });
                     } else {
                         const inc = parseNumberLoose(row['収入'] || row['入金'] || row['私がたてかえた分']);
