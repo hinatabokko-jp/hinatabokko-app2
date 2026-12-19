@@ -852,3 +852,24 @@ const ACCOUNTS = {
         }
 
         toggleFullscreenPreviewBtn.addEventListener('click', () => setPreviewFullscreen(!isPreviewFullscreen));
+
+// アカウントタブ切り替え（イベント委任で確実に動作）
+document.addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('.main-tab-btn');
+    if (!tabBtn) return;
+    const key = tabBtn.dataset.account;
+    if (key && typeof switchAccount === 'function') {
+        e.preventDefault();
+        switchAccount(key);
+    }
+});
+
+
+// シート1/シート2タブ切り替え
+if (typeof tabSheet1Btn !== 'undefined' && tabSheet1Btn) {
+    tabSheet1Btn.addEventListener('click', () => switchSheetTab('sheet1'));
+}
+if (typeof tabSheet2Btn !== 'undefined' && tabSheet2Btn) {
+    tabSheet2Btn.addEventListener('click', () => switchSheetTab('sheet2'));
+}
+
