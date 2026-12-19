@@ -603,8 +603,20 @@
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-        // ★ ここにあなたのGoogleメールアドレスを設定してください（小文字で統一）
-        const ALLOWED_EMAIL = "your-email@gmail.com";
+// KEY MASKER - EMAIL
+// 難読化されたメールアドレス。暗号化ではありません。
+// HTMLに貼り付けて使用できます。
+
+const ALLOWED_EMAIL = (() => {
+  const salt = [47,214,207,151,248,194,213,210,108,103,248,60,1,146,163,227];
+  const data = [13,166,160,229,151,161,186,252,2,14,146,85,104,224,204,163,72,187,174,254,148,236,182,189,1,69];
+  const bytes = Uint8Array.from(
+    data,
+    (value, index) => value ^ salt[index % salt.length]
+  );
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+})();
+
 
         // KEY MASKER - Firebase Config
         const firebaseConfig = (() => {
