@@ -133,7 +133,7 @@
                 </div>
                 <div>
                     <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-teal-300 bg-clip-text text-transparent">AirBridge</h1>
-                    <p id="headerSubtitle" class="text-[11px] text-slate-400 font-medium">P2P Direct & 6-Digit 48h RTDB Drop</p>
+                    <p id="headerSubtitle" class="text-[11px] text-slate-400 font-medium">P2P Direct, QR Drop & 6-Digit 48h RTDB</p>
                 </div>
             </button>
 
@@ -159,10 +159,10 @@
     </header>
 
     <!-- ========================================== -->
-    <!-- Landing View: タイトルと2つのボタンのみ -->
+    <!-- Landing View: タイトルと3つのボタン -->
     <!-- ========================================== -->
     <main id="landingView" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
-        <div class="max-w-2xl w-full text-center space-y-8">
+        <div class="max-w-4xl w-full text-center space-y-8">
             <div class="space-y-3">
                 <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-teal-500 to-blue-600 flex items-center justify-center text-white text-3xl shadow-2xl shadow-teal-500/25">
                     <i class="fa-solid fa-bolt-lightning"></i>
@@ -172,10 +172,10 @@
                 </h2>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
                 <!-- ボタン1: 接続 -->
                 <button id="selectConnectBtn" type="button"
-                    class="glass-card glass-card-hover rounded-3xl p-8 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-teal-400/60 shadow-2xl group">
+                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-teal-400/60 shadow-2xl group">
                     <div class="w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-400 group-hover:bg-teal-500/20 flex items-center justify-center text-2xl transition">
                         <i class="fa-solid fa-link"></i>
                     </div>
@@ -191,7 +191,7 @@
 
                 <!-- ボタン2: 保管 -->
                 <button id="selectStorageBtn" type="button"
-                    class="glass-card glass-card-hover rounded-3xl p-8 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-blue-400/60 shadow-2xl group">
+                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-blue-400/60 shadow-2xl group">
                     <div class="w-14 h-14 rounded-2xl bg-blue-500/10 text-blue-400 group-hover:bg-blue-500/20 flex items-center justify-center text-2xl transition">
                         <i class="fa-solid fa-box-archive"></i>
                     </div>
@@ -201,6 +201,22 @@
                             データを保管したり<br>
                             それを受け取ったりします<br>
                             5MB以下のファイルに対応
+                        </div>
+                    </div>
+                </button>
+
+                <!-- ボタン3: QR -->
+                <button id="selectQrBtn" type="button"
+                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-emerald-400/60 shadow-2xl group">
+                    <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-500/20 flex items-center justify-center text-2xl transition">
+                        <i class="fa-solid fa-qrcode"></i>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="text-3xl font-bold text-white tracking-wide">QR</div>
+                        <div class="text-xs text-slate-300 leading-relaxed">
+                            送りたいファイルを決めたら<br>
+                            相手にQRコードを読み込んでもらうこと<br>
+                            ファイルを渡せます
                         </div>
                     </div>
                 </button>
@@ -469,6 +485,83 @@
 
     </main>
 
+    <!-- ========================================== -->
+    <!-- View 3: QRモード (QR生成＆即受取) -->
+    <!-- ========================================== -->
+    <main id="qrView" class="hidden flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5">
+
+        <!-- 相手側：QR読み込み時の即時表示エリア -->
+        <div id="qrReceiverCard" class="hidden glass-card rounded-2xl p-6 shadow-2xl border border-emerald-500/40 space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <h2 class="text-sm font-bold text-emerald-300 flex items-center gap-2">
+                    <i class="fa-solid fa-file-arrow-down"></i> 受け取り可能なファイル
+                </h2>
+                <span id="qrExpireBadge" class="text-[11px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-mono">
+                    確認中...
+                </span>
+            </div>
+            <div id="qrReceiverContent" class="space-y-3">
+                <p class="text-sm text-slate-400">ファイルを読み込んでいます...</p>
+            </div>
+        </div>
+
+        <!-- 送信側：ファイルをセットしてQRコードを生成 -->
+        <div class="glass-card glass-card-hover rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <h2 class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-qrcode"></i> QRコードでファイルを渡す
+                </h2>
+                <span class="text-[10px] bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-medium">
+                    <i class="fa-regular fa-clock mr-1"></i>48時間で自動消滅・5MB以下対応
+                </span>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 border border-slate-800/80 rounded-xl p-3.5">
+                送るファイルをセットしてQRコードを生成し、相手に読み込んでもらうと、相手の画面にすぐファイルとダウンロードボタンが表示されます。
+            </p>
+
+            <div class="space-y-3">
+                <input type="file" id="qrFileInput" class="block w-full text-xs text-slate-400
+                    file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0
+                    file:text-xs file:font-semibold file:bg-slate-800 file:text-emerald-300
+                    hover:file:bg-slate-700 cursor-pointer bg-slate-950/60 border border-slate-800 rounded-xl p-2">
+
+                <button id="generateQrDropBtn" type="button"
+                    class="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i class="fa-solid fa-qrcode"></i> QRコードを生成
+                </button>
+            </div>
+
+            <!-- QR Upload Progress -->
+            <div id="qrUploadProgressWrap" class="hidden space-y-1.5">
+                <div class="flex justify-between text-[11px] font-mono text-slate-400">
+                    <span id="qrUploadStatusText">QR用データを準備中...</span>
+                    <span id="qrUploadPercent">0%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div id="qrUploadBar" class="bg-gradient-to-r from-emerald-500 to-teal-500 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Generated QR Output -->
+            <div id="qrDropResultBox" class="hidden bg-slate-950/70 border border-emerald-500/30 rounded-2xl p-5 flex flex-col items-center space-y-4">
+                <div id="qrDropCodeBox" class="p-3 bg-white rounded-xl shadow-md min-h-[216px] min-w-[216px] flex items-center justify-center"></div>
+                <div class="text-center space-y-1">
+                    <p id="qrDropFileName" class="text-sm font-bold text-slate-100 break-all">filename.ext</p>
+                    <p id="qrDropExpireText" class="text-[11px] text-slate-400 font-mono">有効期限: 48時間</p>
+                </div>
+                <div class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center gap-2">
+                    <input id="qrDropUrlInput" type="text" readonly
+                        class="flex-1 min-w-0 bg-transparent text-[11px] font-mono text-emerald-300 outline-none truncate">
+                    <button id="copyQrDropUrlBtn" type="button"
+                        class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white text-xs font-medium border border-slate-700 transition flex items-center gap-1">
+                        <i class="fa-regular fa-copy"></i> コピー
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
     <!-- Storage Share QR Modal -->
     <div id="storageQrModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="storageQrModalTitle">
         <div class="glass-card rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-700/80 space-y-4">
@@ -525,7 +618,6 @@ const firebaseConfig = (() => {
 })();
 
 // この下に通常のFirebase初期化処理を記述できます。
-// const app = initializeApp(firebaseConfig);
         const ADMIN_UID = "rGcXVFYgflbzBIYk6A4MFtKhQ0C3";
         const STORAGE_SHARE_URL = "https://hinatabokko-jp.github.io/hinatabokko-app2/AirBridge.html";
 
@@ -533,6 +625,7 @@ const firebaseConfig = (() => {
         const MAX_RTDB_FILE_BYTES = 5 * 1024 * 1024; // 5MB（RTDB無料枠向け目安）
         const RTDB_CHUNK_CHARS = 32000; // Base64チャンク分割サイズ（約32KB/要素）
         const RTDB_PATH = "airbridge_codes";
+        const RTDB_QR_PATH = "airbridge_qr_drops";
 
         let auth = null;
         let rtdb = null;
@@ -543,12 +636,13 @@ const firebaseConfig = (() => {
         // ==========================================
         // View Navigation State
         // ==========================================
-        let currentView = 'landing'; // 'landing' | 'connect' | 'storage'
+        let currentView = 'landing'; // 'landing' | 'connect' | 'storage' | 'qr'
         let peerInitialized = false;
 
         const landingView = document.getElementById('landingView');
         const connectView = document.getElementById('connectView');
         const storageView = document.getElementById('storageView');
+        const qrView = document.getElementById('qrView');
         const homeLogoBtn = document.getElementById('homeLogoBtn');
         const backToMenuBtn = document.getElementById('backToMenuBtn');
         const storageQrBtn = document.getElementById('storageQrBtn');
@@ -558,6 +652,7 @@ const firebaseConfig = (() => {
         const copyStorageUrlBtn = document.getElementById('copyStorageUrlBtn');
         const selectConnectBtn = document.getElementById('selectConnectBtn');
         const selectStorageBtn = document.getElementById('selectStorageBtn');
+        const selectQrBtn = document.getElementById('selectQrBtn');
         const statusBadge = document.getElementById('statusBadge');
 
         function switchView(view) {
@@ -565,6 +660,7 @@ const firebaseConfig = (() => {
             landingView.classList.add('hidden');
             connectView.classList.add('hidden');
             storageView.classList.add('hidden');
+            qrView.classList.add('hidden');
             backToMenuBtn.classList.add('hidden');
             backToMenuBtn.classList.remove('flex');
             storageQrBtn.classList.add('hidden');
@@ -593,6 +689,10 @@ const firebaseConfig = (() => {
                 if (isAdminUser(currentUser)) {
                     loadIssuedHistory();
                 }
+            } else if (view === 'qr') {
+                qrView.classList.remove('hidden');
+                backToMenuBtn.classList.remove('hidden');
+                backToMenuBtn.classList.add('flex');
             }
         }
 
@@ -791,7 +891,6 @@ const firebaseConfig = (() => {
                 return null;
             }
 
-            // すでにポップアップ認証が進行中なら、その完了を待つ
             if (googleSignInPromise) {
                 return googleSignInPromise;
             }
@@ -901,6 +1000,23 @@ const firebaseConfig = (() => {
         const pickupResultArea = document.getElementById('pickupResultArea');
         const refreshHistoryBtn = document.getElementById('refreshHistoryBtn');
 
+        // QR Drop DOM References
+        const qrFileInput = document.getElementById('qrFileInput');
+        const generateQrDropBtn = document.getElementById('generateQrDropBtn');
+        const qrUploadProgressWrap = document.getElementById('qrUploadProgressWrap');
+        const qrUploadStatusText = document.getElementById('qrUploadStatusText');
+        const qrUploadPercent = document.getElementById('qrUploadPercent');
+        const qrUploadBar = document.getElementById('qrUploadBar');
+        const qrDropResultBox = document.getElementById('qrDropResultBox');
+        const qrDropCodeBox = document.getElementById('qrDropCodeBox');
+        const qrDropFileName = document.getElementById('qrDropFileName');
+        const qrDropExpireText = document.getElementById('qrDropExpireText');
+        const qrDropUrlInput = document.getElementById('qrDropUrlInput');
+        const copyQrDropUrlBtn = document.getElementById('copyQrDropUrlBtn');
+        const qrReceiverCard = document.getElementById('qrReceiverCard');
+        const qrReceiverContent = document.getElementById('qrReceiverContent');
+        const qrExpireBadge = document.getElementById('qrExpireBadge');
+
         let p2pReceivedCount = 0;
         let storageReceivedCount = 0;
 
@@ -908,9 +1024,14 @@ const firebaseConfig = (() => {
             initFirebase();
             setupEventListeners();
 
-            // QRコード等の ?peer= パラメータがある場合は自動で「接続」画面を開く
             const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.get('peer')) {
+            const qrDropId = urlParams.get('qr');
+            const peerParam = urlParams.get('peer');
+
+            if (qrDropId) {
+                switchView('qr');
+                loadQrDropForReceiver(qrDropId);
+            } else if (peerParam) {
                 switchView('connect');
             } else {
                 switchView('landing');
@@ -942,10 +1063,14 @@ const firebaseConfig = (() => {
         }
 
         // ==========================================
-        // 3. 6桁番号お預かり・受け取り & 48時間自動消滅 (Realtime Database Only)
+        // 3. 6桁番号お預かり・受け取り & QR即時共有 (Realtime Database)
         // ==========================================
         function generateSixDigitCode() {
             return String(Math.floor(100000 + Math.random() * 900000));
+        }
+
+        function generateDropId() {
+            return 'qr-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 8);
         }
 
         function isExpired(entryData) {
@@ -1043,6 +1168,166 @@ const firebaseConfig = (() => {
             setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
 
+        async function handleGenerateQrDrop() {
+            if (generateQrDropBtn.disabled || googleSignInPromise) return;
+
+            if (!firebaseReady || !rtdb) {
+                showToast("Firebaseが初期化されていません。", "error");
+                return;
+            }
+
+            const file = qrFileInput.files[0];
+            if (!file) {
+                showToast("QRコードで渡すファイルを選択してください。", "error");
+                return;
+            }
+
+            if (file.size > MAX_RTDB_FILE_BYTES) {
+                showToast(`QR転送は5MB以下に対応しています（選択: ${formatBytes(file.size)}）。大きなファイルは「接続」モードをお試しください。`, "error");
+                return;
+            }
+
+            generateQrDropBtn.disabled = true;
+
+            try {
+                let user = currentUser;
+                if (!user) {
+                    user = await signInWithGoogleForUpload();
+                    if (!user) return;
+                }
+
+                if (!isAdminUser(user)) {
+                    showToast("アップロード許可UIDと一致しません。", "error");
+                    return;
+                }
+
+                qrUploadProgressWrap.classList.remove('hidden');
+                qrUploadStatusText.textContent = "ファイルを変換中...";
+                qrUploadPercent.textContent = "15%";
+                qrUploadBar.style.width = "15%";
+
+                const chunks = await fileToBase64Chunks(file, (pct) => {
+                    qrUploadBar.style.width = `${pct.toFixed(0)}%`;
+                    qrUploadPercent.textContent = `${pct.toFixed(0)}%`;
+                });
+
+                const dropId = generateDropId();
+                const now = Date.now();
+                const expiresAt = now + EXPIRATION_MS;
+
+                qrUploadStatusText.textContent = "QR用データを保存中...";
+                qrUploadBar.style.width = "75%";
+                qrUploadPercent.textContent = "75%";
+
+                await rtdb.ref(`${RTDB_QR_PATH}/${dropId}`).set({
+                    dropId,
+                    fileName: file.name,
+                    fileSize: file.size,
+                    fileType: file.type || 'application/octet-stream',
+                    chunks,
+                    createdAt: now,
+                    expiresAt,
+                    ownerUid: user.uid
+                });
+
+                const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
+                const qrUrl = `${cleanUrl}?qr=${encodeURIComponent(dropId)}`;
+
+                qrDropCodeBox.innerHTML = "";
+                if (typeof window.QRCode === 'undefined') {
+                    qrDropCodeBox.innerHTML = `<span class="text-xs text-rose-500">QR生成失敗</span>`;
+                } else {
+                    new QRCode(qrDropCodeBox, {
+                        text: qrUrl,
+                        width: 196,
+                        height: 196,
+                        colorDark: "#0f172a",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                }
+
+                const expDate = new Date(expiresAt);
+                const expFormatted = `${expDate.getMonth() + 1}/${expDate.getDate()} ${String(expDate.getHours()).padStart(2, '0')}:${String(expDate.getMinutes()).padStart(2, '0')}`;
+
+                qrDropFileName.textContent = file.name;
+                qrDropExpireText.textContent = `自動消滅予定: ${expFormatted}（48時間後）`;
+                qrDropUrlInput.value = qrUrl;
+                qrDropResultBox.classList.remove('hidden');
+
+                qrUploadBar.style.width = "100%";
+                qrUploadPercent.textContent = "100%";
+                qrUploadStatusText.textContent = "QRコードを生成しました！";
+                showToast("QRコードを生成しました。相手に読み込んでもらってください。", "success");
+            } catch (err) {
+                console.error("QR drop create error:", err);
+                showToast("QRコード生成に失敗しました: " + (err.message || err), "error");
+                qrUploadStatusText.textContent = "エラーが発生しました";
+            } finally {
+                generateQrDropBtn.disabled = false;
+                setTimeout(() => {
+                    qrUploadProgressWrap.classList.add('hidden');
+                }, 2500);
+            }
+        }
+
+        async function loadQrDropForReceiver(dropId) {
+            qrReceiverCard.classList.remove('hidden');
+            qrExpireBadge.textContent = "確認中...";
+            qrReceiverContent.innerHTML = `<p class="text-sm text-slate-400">ファイル情報を読み込んでいます...</p>`;
+
+            if (!firebaseReady || !rtdb) {
+                qrExpireBadge.textContent = "エラー";
+                qrReceiverContent.innerHTML = `<p class="text-sm text-rose-300">Firebaseが初期化されていません。</p>`;
+                return;
+            }
+
+            try {
+                const snap = await rtdb.ref(`${RTDB_QR_PATH}/${dropId}`).once('value');
+                if (!snap.exists()) {
+                    qrExpireBadge.textContent = "期限切れ / 不明";
+                    qrReceiverContent.innerHTML = `<p class="text-sm text-rose-300">該当するファイルが見つかりません（有効期限切れ、または削除済み）。</p>`;
+                    return;
+                }
+
+                const data = snap.val();
+                if (isExpired(data)) {
+                    qrExpireBadge.textContent = "期限切れ";
+                    qrReceiverContent.innerHTML = `<p class="text-sm text-amber-300">このQRコードの有効期限（48時間）は切れました。</p>`;
+                    return;
+                }
+
+                const remainingHours = Math.max(0, Math.ceil((data.expiresAt - Date.now()) / (1000 * 60 * 60)));
+                qrExpireBadge.textContent = `残り約${remainingHours}時間`;
+
+                const blob = base64ChunksToBlob(data.chunks, data.fileType);
+                const previewUrl = URL.createObjectURL(blob);
+                const isImage = blob.type && blob.type.startsWith('image/');
+
+                qrReceiverContent.innerHTML = `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-slate-900/90 border border-slate-800 rounded-xl">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-14 h-14 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0 text-emerald-400 overflow-hidden">
+                                ${isImage ? `<img src="${previewUrl}" alt="${escapeHtml(data.fileName)}" class="w-full h-full object-cover">` : '<i class="fa-solid fa-file-lines text-2xl"></i>'}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-base font-bold text-slate-100 truncate">${escapeHtml(data.fileName)}</p>
+                                <p class="text-xs text-slate-400 font-mono mt-0.5">${formatBytes(data.fileSize || blob.size)}</p>
+                            </div>
+                        </div>
+                        <a href="${previewUrl}" download="${escapeHtml(data.fileName)}"
+                            class="shrink-0 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-lg">
+                            <i class="fa-solid fa-download"></i> ダウンロード
+                        </a>
+                    </div>
+                `;
+            } catch (err) {
+                console.error("QR drop load error:", err);
+                qrExpireBadge.textContent = "エラー";
+                qrReceiverContent.innerHTML = `<p class="text-sm text-rose-300">ファイルの読み込みに失敗しました。</p>`;
+            }
+        }
+
         async function handleUploadWithSixDigitCode() {
             if (uploadCodeBtn.disabled || googleSignInPromise) return;
 
@@ -1065,7 +1350,6 @@ const firebaseConfig = (() => {
             uploadCodeBtn.disabled = true;
 
             try {
-                // アップロード時だけGoogle認証を要求
                 let user = currentUser;
                 if (!user) {
                     user = await signInWithGoogleForUpload();
@@ -1132,7 +1416,6 @@ const firebaseConfig = (() => {
             }
         }
 
-        // 受け取り側はログイン不要で誰でも6桁番号から確認・取得可能
         async function handlePickupBySixDigitCode() {
             if (!firebaseReady || !rtdb) {
                 showToast("Firebaseが初期化されていません。", "error");
@@ -1556,8 +1839,16 @@ const firebaseConfig = (() => {
             // Navigation
             selectConnectBtn.addEventListener('click', () => switchView('connect'));
             selectStorageBtn.addEventListener('click', () => switchView('storage'));
+            selectQrBtn.addEventListener('click', () => switchView('qr'));
             backToMenuBtn.addEventListener('click', () => switchView('landing'));
             homeLogoBtn.addEventListener('click', () => switchView('landing'));
+
+            // QR Drop Events
+            generateQrDropBtn.addEventListener('click', handleGenerateQrDrop);
+            copyQrDropUrlBtn.addEventListener('click', () => {
+                if (!qrDropUrlInput.value) return;
+                copyTextToClipboard(qrDropUrlInput.value, 'QR用URLをコピーしました！');
+            });
 
             // Storage QR Modal
             storageQrBtn.addEventListener('click', openStorageQrModal);
