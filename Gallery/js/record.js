@@ -1,4 +1,4 @@
-import { db } from "./config.js";
+import { db, auth } from "./config.js";
 import { ref, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 let mediaRecorder = null;
@@ -22,7 +22,6 @@ const audioPlayback = document.getElementById('audioPlayback');
 const audioPreviewWrapper = document.getElementById('audioPreviewWrapper');
 const feedContainer = document.getElementById('feed-container');
 
-// モーダル初期化リセット
 function resetRecordingUI() {
     clearInterval(recordingTimer);
     if (mediaRecorder && mediaRecorder.state === 'recording') {
@@ -48,10 +47,8 @@ function resetRecordingUI() {
     audioPlayback.src = '';
 }
 
-// 録音開始
 async function startRecording() {
     try {
-        // マイクへのアクセス
         audioStream = await navigator.mediaDevices.getUserMedia({
             audio: true
         });
@@ -61,7 +58,6 @@ async function startRecording() {
         recordingSeconds = 0;
         recordingTime.textContent = '00:00';
 
-        // 録音形式を選択
         let mimeType = '';
         if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
             mimeType = 'audio/webm;codecs=opus';
@@ -73,37 +69,31 @@ async function startRecording() {
             ? new MediaRecorder(audioStream, { mimeType })
             : new MediaRecorder(audioStream);
 
-        // 音声データを受け取る
         mediaRecorder.ondataavailable = (event) => {
             if (event.data.size > 0) {
                 audioChunks.push(event.data);
             }
         };
 
-        // 録音終了時
         mediaRecorder.onstop = () => {
             audioBlob = new Blob(audioChunks, {
                 type: mediaRecorder.mimeType || 'audio/webm'
             });
 
-            // 再生用URLを作成
             const audioURL = URL.createObjectURL(audioBlob);
             audioPlayback.src = audioURL;
 
-            // プレビュー・保存・投稿ボタンを有効化
             audioPreviewWrapper.classList.remove('hidden');
             audioPreviewWrapper.classList.add('flex');
             downloadButton.disabled = false;
             postAudioButton.disabled = false;
 
-            // マイクを解放
             if (audioStream) {
                 audioStream.getTracks().forEach(track => track.stop());
                 audioStream = null;
             }
         };
 
-        // 録音開始（音は鳴らさない）
         mediaRecorder.start();
 
         startButton.disabled = true;
@@ -116,7 +106,6 @@ async function startRecording() {
         recordingStatus.textContent = '● 録音中';
         recordingStatus.className = 'text-xs font-semibold text-rose-400 tracking-wider uppercase mb-1 animate-pulse';
 
-        // 経過時間表示
         recordingTimer = setInterval(() => {
             recordingSeconds++;
             const minutes = Math.floor(recordingSeconds / 60);
@@ -131,7 +120,6 @@ async function startRecording() {
     }
 }
 
-// 録音停止
 function stopRecording() {
     if (mediaRecorder && mediaRecorder.state === 'recording') {
         mediaRecorder.stop();
@@ -144,7 +132,6 @@ function stopRecording() {
     recordingStatus.className = 'text-xs font-semibold text-indigo-400 tracking-wider uppercase mb-1';
 }
 
-// 音声ファイル保存
 function downloadRecording() {
     if (!audioBlob) return;
 
@@ -158,7 +145,6 @@ function downloadRecording() {
     URL.revokeObjectURL(url);
 }
 
-// BlobをBase64 DataURLに変換
 function blobToDataURL(blob) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -168,9 +154,12 @@ function blobToDataURL(blob) {
     });
 }
 
-// 録音データをギャラリーへ投稿
 async function postRecording() {
     if (!audioBlob) return;
+    if (!auth?.currentUser || auth.currentUser.isAnonymous) {
+        showNotice('Googleログイン後に録音データを投稿してください。');
+        return;
+    }
 
     postAudioButton.disabled = true;
     postAudioButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 投稿中...';
@@ -188,12 +177,15 @@ async function postRecording() {
             type: 'audio',
             duration: durationText,
             name: `ボイスメモ (${durationText}) - ${dateStr}`,
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            ownerUid: auth.currentUser.uid
         };
 
         await set(ref(db, 'gallery_images/' + newId), newItem);
+        if (typeof window.syncGalleryWithDevice === 'function') {
+            await window.syncGalleryWithDevice(false);
+        }
 
-        // モーダルを閉じてリセット
         resetRecordingUI();
         recordModal.classList.add('hidden');
         recordModal.classList.remove('flex');
@@ -205,7 +197,6 @@ async function postRecording() {
     }
 }
 
-// 汎用ポップアップ通知（既存モーダル利用）
 function showNotice(msg) {
     const alertModal = document.getElementById('alert-modal');
     const alertMsg = document.getElementById('alert-modal-message');
@@ -217,7 +208,6 @@ function showNotice(msg) {
     }
 }
 
-// タイムラインに音声データ（data:audio/...）が描画された際にプレイヤーUIへ自動変換する監視処理
 function enhanceAudioCards() {
     if (!feedContainer) return;
     const images = feedContainer.querySelectorAll('img');
@@ -241,7 +231,6 @@ function enhanceAudioCards() {
     });
 }
 
-// フィードの変更を監視して音声カードをプレイヤー化
 if (feedContainer) {
     const observer = new MutationObserver(() => {
         enhanceAudioCards();
@@ -249,7 +238,6 @@ if (feedContainer) {
     observer.observe(feedContainer, { childList: true, subtree: true });
 }
 
-// イベントリスナー登録
 if (btnOpenRecordModal) {
     btnOpenRecordModal.addEventListener('click', () => {
         resetRecordingUI();
@@ -271,7 +259,6 @@ if (stopButton) stopButton.addEventListener('click', stopRecording);
 if (downloadButton) downloadButton.addEventListener('click', downloadRecording);
 if (postAudioButton) postAudioButton.addEventListener('click', postRecording);
 
-// 画面を閉じる・離れる際の録音停止
 window.addEventListener('pagehide', () => {
     clearInterval(recordingTimer);
     if (mediaRecorder && mediaRecorder.state === 'recording') {
