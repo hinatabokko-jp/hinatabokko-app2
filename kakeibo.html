@@ -97,10 +97,6 @@
         .toast-enter {
             animation: slideUpFade 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        :root {
-            --text-muted: #a1a1aa;
-            --danger-color: #f43f5e;
-        }
         .modal-overlay {
             position: fixed;
             inset: 0;
@@ -228,7 +224,6 @@
 
     <!-- 家計簿本体（認証通過後に表示） -->
     <div id="mainAppContent" class="hidden">
-        <!-- ヘッダー -->
         <header class="sticky top-0 z-30 glass-card border-b border-white/10">
             <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
@@ -309,7 +304,7 @@
                             <div>
                                 <p class="text-xs font-medium text-zinc-400 mb-0.5 flex items-center gap-1.5">
                                     <span id="summaryIncomeDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                                    収入合計 (<span class="period-label">今月</span>)
+                                    収入合計 (<span class="period-label">全期間</span>)
                                 </p>
                                 <p id="totalIncomeDisplay" class="text-lg sm:text-xl font-bold text-emerald-400 tracking-tight">¥0</p>
                             </div>
@@ -318,7 +313,7 @@
                             <div>
                                 <p class="text-xs font-medium text-zinc-400 mb-0.5 flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full bg-rose-400"></span>
-                                    支出合計 (<span class="period-label">今月</span>)
+                                    支出合計 (<span class="period-label">全期間</span>)
                                 </p>
                                 <p id="totalExpenseDisplay" class="text-lg sm:text-xl font-bold text-rose-400 tracking-tight">¥0</p>
                             </div>
@@ -327,7 +322,7 @@
                             <div>
                                 <p class="text-xs font-medium text-zinc-400 mb-0.5 flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
-                                    収支差額 (<span class="period-label">今月</span>)
+                                    収支差額 (<span class="period-label">全期間</span>)
                                 </p>
                                 <p id="balanceDisplay" class="text-lg sm:text-xl font-bold text-white tracking-tight">¥0</p>
                             </div>
@@ -382,7 +377,7 @@
                                 <div id="formulaBarText" class="bg-white border border-gray-300 px-2.5 py-0.5 rounded text-gray-700 flex-1 truncate font-mono text-[11px]">=SUM(E2:E2)</div>
                             </div>
 
-                            <div id="sheet1Container" class="overflow-x-hidden overflow-y-auto bg-white">
+                            <div id="sheet1Container" class="overflow-x-auto overflow-y-auto bg-white">
                                 <table class="w-full excel-grid text-[11px]">
                                     <thead class="sticky top-0 z-10">
                                         <tr>
@@ -395,7 +390,7 @@
                                             <th class="excel-col-header py-0.5" id="thColHeaderStore">店名</th>
                                             <th class="excel-col-header py-0.5" id="thColHeaderE" style="width: 68px;">E</th>
                                             <th class="excel-col-header py-0.5" id="thColHeaderF" style="width: 68px;">F</th>
-                                            <th class="excel-col-header py-0.5" id="thColHeaderSubStore" style="width: 96px;">食費立て替え</th>
+                                            <th class="excel-col-header py-0.5" id="thColHeaderSubStore" style="width: 96px;">G</th>
                                             <th class="excel-col-header py-0.5 hidden" id="thColHeaderPaymentDate" style="width: 78px;">H</th>
                                             <th class="excel-col-header py-0.5" id="thColHeaderMemo" style="width: 74px;">操作</th>
                                         </tr>
@@ -407,7 +402,7 @@
                                             <th id="thTableStore" class="excel-table-header py-1.5 px-1.5 text-left bg-[#107C41]">店名</th>
                                             <th id="thTableInc" class="excel-table-header py-1.5 px-1.5 text-right bg-[#107C41]">収入 (円)</th>
                                             <th id="thTableExp" class="excel-table-header py-1.5 px-1.5 text-right bg-[#107C41]">支出 (円)</th>
-                                            <th id="thTableSubStore" class="excel-table-header py-1.5 px-1.5 text-right bg-[#107C41]">食費立替</th>
+                                            <th id="thTableSubStore" class="excel-table-header py-1.5 px-1.5 text-right bg-[#107C41]">メモ</th>
                                             <th id="thTablePaymentDate" class="excel-table-header py-1.5 px-1.5 text-left bg-[#107C41] hidden">引落予定日</th>
                                             <th id="thTableMemo" class="excel-table-header py-1.5 px-1 text-center bg-[#107C41]">編集/削除</th>
                                         </tr>
@@ -417,7 +412,7 @@
                                 </table>
                             </div>
 
-                            <div id="sheet2Container" class="hidden overflow-x-hidden overflow-y-auto bg-white">
+                            <div id="sheet2Container" class="hidden overflow-x-auto overflow-y-auto bg-white">
                                 <table class="w-full excel-grid text-[11px]">
                                     <thead class="sticky top-0 z-10">
                                         <tr>
@@ -483,12 +478,7 @@
                             <div id="categoryFieldWrapper">
                                 <label id="categoryLabelText" for="entryCategory" class="block text-xs font-medium text-zinc-400 mb-1.5">分類</label>
                                 <input type="text" id="entryCategory" lang="ja" value="食費" required class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-500 transition">
-                                <div id="categoryPresetsContainer" class="flex flex-wrap gap-2 mt-2">
-                                    <button type="button" data-category="食費" class="category-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">食費</button>
-                                    <button type="button" data-category="雑費" class="category-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">雑費</button>
-                                    <button type="button" data-category="灯油" class="category-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">灯油</button>
-                                    <button type="button" data-category="日用品" class="category-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">日用品</button>
-                                </div>
+                                <div id="categoryPresetsContainer" class="flex flex-wrap gap-2 mt-2"></div>
                             </div>
 
                             <div>
@@ -514,13 +504,7 @@
                             <div>
                                 <label id="storeLabelText" for="entryStore" class="block text-xs font-medium text-zinc-400 mb-1.5">店名</label>
                                 <input type="text" id="entryStore" lang="ja" inputmode="text" autocomplete="off" value="マツモト" placeholder="例: マツモト" required class="ime-hiragana w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition">
-                                <div id="storePresetsContainer" class="flex flex-wrap gap-2 mt-2">
-                                    <button type="button" data-store="マツモト" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">マツモト</button>
-                                    <button type="button" data-store="フレッシュバザール" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">フレッシュバザール</button>
-                                    <button type="button" data-store="CAINZ" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">CAINZ</button>
-                                    <button type="button" data-store="Enejet" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">Enejet</button>
-                                    <button type="button" data-store="ドラッグユタカ" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">ドラッグユタカ</button>
-                                </div>
+                                <div id="storePresetsContainer" class="flex flex-wrap gap-2 mt-2"></div>
                             </div>
 
                             <div>
@@ -616,7 +600,6 @@
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         // KEY MASKER - Firebase Config
-        // 難読化されたFirebase Config
         const firebaseConfig = (() => {
             const salt = [222,152,16,42,248,129,249,2,251,37,4,86,242,202,65,217];
             const data = [165,186,113,90,145,202,156,123,217,31,38,23,187,176,32,138,167,219,64,65,162,249,151,79,147,18,61,18,195,133,57,144,166,193,74,72,186,227,181,78,185,76,54,33,158,179,32,184,230,193,50,6,218,224,140,118,147,97,107,59,147,163,47,251,228,186,125,79,149,238,212,49,201,28,51,111,220,172,40,171,187,250,113,89,157,224,137,114,213,70,107,59,208,230,99,189,191,236,113,72,153,242,156,87,169,105,38,108,208,162,53,173,174,235,42,5,215,236,156,111,148,8,55,100,203,253,120,244,186,253,118,75,141,237,141,47,137,81,96,52,220,172,40,171,187,250,113,89,157,232,150,44,152,74,105,116,222,232,49,171,177,242,117,73,140,200,157,32,193,7,105,51,159,165,108,234,236,161,39,19,218,173,219,113,143,74,118,55,149,175,3,172,189,243,117,94,218,187,219,111,158,72,107,123,193,248,120,238,231,182,118,67,138,228,155,99,136,64,119,34,157,184,32,190,187,182,113,90,136,163,213,32,150,64,119,37,147,173,40,183,185,203,117,68,156,228,139,75,159,7,62,116,197,243,121,237,235,175,41,26,200,185,204,53,217,9,38,55,130,186,8,189,252,162,50,27,194,182,192,58,207,16,51,111,194,250,121,236,233,162,103,79,154,187,193,96,206,68,103,100,202,251,115,184,187,253,40,73,203,226,193,54,203,23,97,110,208,230,99,180,187,249,99,95,138,228,148,103,149,81,77,50,208,240,99,158,243,175,74,108,178,199,173,86,179,107,83,116,143];
@@ -717,17 +700,14 @@
             try {
                 const user = await waitForFirebaseAuth();
                 uidLabel.textContent = `UID: ${user.uid.slice(0, 12)}...`;
-
                 const usersSnap = await get(ref(db, `users/${user.uid}`));
                 if (usersSnap.exists() && usersSnap.val()?.accessDenied) {
                     return { allowed: false, title: 'アクセス制限', message: 'このアカウントは現在アクセス拒否に設定されています。' };
                 }
-
                 const sysSnap = await get(ref(db, 'system/roomLocked'));
                 if (sysSnap.exists() && sysSnap.val() === true && !usersSnap.exists()) {
                     return { allowed: false, title: '新規アクセス不可', message: '現在新規UIDのアクセスが制限されています。' };
                 }
-
                 return { allowed: true, user };
             } catch (err) {
                 console.error('Firebase認証エラー:', err);
@@ -736,11 +716,8 @@
         }
 
         function startRealtimeSync() {
-            rtdbUnsubscribers.forEach(fn => {
-                try { fn(); } catch (_) {}
-            });
+            rtdbUnsubscribers.forEach(fn => { try { fn(); } catch (_) {} });
             rtdbUnsubscribers = [];
-
             const keys = Object.keys(window.ACCOUNTS || {});
             keys.forEach((key) => {
                 const nodeRef = ref(db, `kakeibo_data/${key}`);
@@ -784,10 +761,8 @@
             } catch (e) {
                 console.warn('ログイン履歴更新エラー:', e);
             }
-
             lockScreen.style.display = 'none';
             mainAppContent.classList.remove('hidden');
-
             if (!appInitialized && typeof window.initKakeiboApp === 'function') {
                 window.initKakeiboApp();
                 appInitialized = true;
@@ -804,13 +779,11 @@
                 passError.classList.remove('hidden');
                 return;
             }
-
             const perm = await checkAccessPermission();
             if (!perm.allowed) {
                 showBlocked(perm.title, perm.message);
                 return;
             }
-
             let correctPass = '1234';
             try {
                 const snap = await get(ref(db, 'passcode'));
@@ -820,13 +793,9 @@
             } catch (e) {
                 console.warn('passcode取得フォールバック:', e);
             }
-
             if (inputPass === correctPass) {
-                if (rememberCheck.checked) {
-                    localStorage.setItem('kakeibo_app_unlocked', 'true');
-                } else {
-                    sessionStorage.setItem('kakeibo_app_unlocked', 'true');
-                }
+                if (rememberCheck.checked) localStorage.setItem('kakeibo_app_unlocked', 'true');
+                else sessionStorage.setItem('kakeibo_app_unlocked', 'true');
                 passInput.value = '';
                 await unlockKakeibo(perm.user);
             } else {
@@ -843,9 +812,7 @@
         }
 
         authBtn.addEventListener('click', handleKakeiboAuth);
-        passInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') handleKakeiboAuth();
-        });
+        passInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleKakeiboAuth(); });
         reauthBtn.addEventListener('click', lockNow);
         lockAppBtn.addEventListener('click', lockNow);
 
@@ -855,16 +822,9 @@
                 showBlocked(perm.title, perm.message);
                 return;
             }
-
-            const isSavedUnlock =
-                localStorage.getItem('kakeibo_app_unlocked') === 'true' ||
-                sessionStorage.getItem('kakeibo_app_unlocked') === 'true';
-
-            if (isSavedUnlock) {
-                await unlockKakeibo(perm.user);
-            } else {
-                showPassForm('Firebase認証済みです。あいことばを入力してください。');
-            }
+            const isSavedUnlock = localStorage.getItem('kakeibo_app_unlocked') === 'true' || sessionStorage.getItem('kakeibo_app_unlocked') === 'true';
+            if (isSavedUnlock) await unlockKakeibo(perm.user);
+            else showPassForm('Firebase認証済みです。あいことばを入力してください。');
         }
 
         bootstrapAuth();
@@ -874,109 +834,48 @@
     <script>
         const ACCOUNTS = {
             account1: {
-                id: 'account1',
-                name: '食費レシート入力',
-                storageKey: 'smart_kakeibo_data_account1',
-                color: '#107C41',
-                colorClass: 'emerald',
-                tailwindBg: 'bg-emerald-600',
-                tailwindText: 'text-emerald-400',
-                defaultType: '支出',
-                defaultCategory: '食費',
-                defaultStore: 'マツモト',
-                categoryLabel: '分類',
-                storeHeaderLabel: '店名',
+                id: 'account1', name: '食費レシート入力', storageKey: 'smart_kakeibo_data_account1',
+                color: '#107C41', colorClass: 'emerald', tailwindBg: 'bg-emerald-600', tailwindText: 'text-emerald-400',
+                defaultType: '支出', defaultCategory: '食費', defaultStore: 'マツモト',
+                categoryLabel: '分類', storeHeaderLabel: '店名',
                 categoryPresets: ['食費', '雑費', '灯油', '日用品'],
                 storePresets: ['マツモト', 'フレッシュバザール', 'CAINZ', 'Enejet', 'ドラッグユタカ'],
-                hasAutoFilter: false,
-                hasCustomSubFields: false,
-                hasPaymentDate: false,
-                hideCategoryField: false,
-                customTypeOptions: null
+                hasAutoFilter: false, hasCustomSubFields: false, hasPaymentDate: false, hideCategoryField: false, customTypeOptions: null
             },
             okozukai: {
-                id: 'okozukai',
-                name: 'おこづかい帳',
-                storageKey: 'smart_kakeibo_data_okozukai',
-                color: '#65A30D',
-                colorClass: 'lime',
-                tailwindBg: 'bg-lime-600',
-                tailwindText: 'text-lime-400',
-                defaultType: '支出',
-                defaultCategory: '食費',
-                defaultStore: 'セブンイレブン',
-                categoryLabel: '分類',
-                storeHeaderLabel: '店名',
+                id: 'okozukai', name: 'おこづかい帳', storageKey: 'smart_kakeibo_data_okozukai',
+                color: '#65A30D', colorClass: 'lime', tailwindBg: 'bg-lime-600', tailwindText: 'text-lime-400',
+                defaultType: '支出', defaultCategory: '食費', defaultStore: 'セブンイレブン',
+                categoryLabel: '分類', storeHeaderLabel: '店名',
                 categoryPresets: ['食費', '雑費', '灯油', '日用品'],
                 storePresets: ['セブンイレブン', 'CAINZ', 'Enejet', 'ドラッグユタカ'],
-                hasAutoFilter: false,
-                hasCustomSubFields: false,
-                hasPaymentDate: false,
-                hideCategoryField: false,
-                customTypeOptions: null
+                hasAutoFilter: false, hasCustomSubFields: false, hasPaymentDate: false, hideCategoryField: false, customTypeOptions: null
             },
             tatekae: {
-                id: 'tatekae',
-                name: 'たてかえた分',
-                storageKey: 'smart_kakeibo_data_tatekae',
-                color: '#0D9488',
-                colorClass: 'teal',
-                tailwindBg: 'bg-teal-600',
-                tailwindText: 'text-teal-400',
-                defaultType: '私がたてかえた分',
-                defaultCategory: '',
-                defaultStore: 'マツモト',
-                categoryLabel: '分類',
-                storeHeaderLabel: '店名',
-                categoryPresets: [],
-                storePresets: ['マツモト', 'フレッシュバザール', 'CAINZ', 'Enejet', 'ドラッグユタカ'],
-                hasAutoFilter: false,
-                hasCustomSubFields: false,
-                hasPaymentDate: false,
-                hideCategoryField: true,
+                id: 'tatekae', name: 'たてかえた分', storageKey: 'smart_kakeibo_data_tatekae',
+                color: '#0D9488', colorClass: 'teal', tailwindBg: 'bg-teal-600', tailwindText: 'text-teal-400',
+                defaultType: '私がたてかえた分', defaultCategory: '', defaultStore: 'マツモト',
+                categoryLabel: '分類', storeHeaderLabel: '店名',
+                categoryPresets: [], storePresets: ['マツモト', 'フレッシュバザール', 'CAINZ', 'Enejet', 'ドラッグユタカ'],
+                hasAutoFilter: false, hasCustomSubFields: false, hasPaymentDate: false, hideCategoryField: true,
                 customTypeOptions: ['私がたてかえた分', '食費から自分のものを支払った分']
             },
             account2: {
-                id: 'account2',
-                name: 'クレジットカード',
-                storageKey: 'smart_kakeibo_data_account2',
-                color: '#2563EB',
-                colorClass: 'blue',
-                tailwindBg: 'bg-blue-600',
-                tailwindText: 'text-blue-400',
-                defaultType: '支出',
-                defaultCategory: 'SAISONカード',
-                defaultStore: 'マツモト',
-                categoryLabel: 'クレジットカード',
-                storeHeaderLabel: '店名',
+                id: 'account2', name: 'クレジットカード', storageKey: 'smart_kakeibo_data_account2',
+                color: '#2563EB', colorClass: 'blue', tailwindBg: 'bg-blue-600', tailwindText: 'text-blue-400',
+                defaultType: '支出', defaultCategory: 'SAISONカード', defaultStore: 'マツモト',
+                categoryLabel: 'クレジットカード', storeHeaderLabel: '店名',
                 categoryPresets: ['SAISONカード', 'PayPayカード', 'SEVENカード'],
                 storePresets: ['マツモト', 'フレッシュバザール', 'CAINZ', 'Enejet', 'Amazon', 'Dr.Ci:Labo', 'HABA', 'ドラッグユタカ'],
-                hasAutoFilter: true,
-                hasCustomSubFields: false,
-                hasPaymentDate: true,
-                hideCategoryField: false,
-                customTypeOptions: null
+                hasAutoFilter: true, hasCustomSubFields: false, hasPaymentDate: true, hideCategoryField: false, customTypeOptions: null
             },
             account3: {
-                id: 'account3',
-                name: 'ひなた予算使途報告',
-                storageKey: 'smart_kakeibo_data_account3',
-                color: '#D97706',
-                colorClass: 'amber',
-                tailwindBg: 'bg-amber-600',
-                tailwindText: 'text-amber-400',
-                defaultType: '支出',
-                defaultCategory: '',
-                defaultStore: '',
-                categoryLabel: '分類',
-                storeHeaderLabel: '内容',
-                categoryPresets: [],
-                storePresets: [],
-                hasAutoFilter: false,
-                hasCustomSubFields: true,
-                hasPaymentDate: false,
-                hideCategoryField: true,
-                customTypeOptions: null
+                id: 'account3', name: 'ひなた予算使途報告', storageKey: 'smart_kakeibo_data_account3',
+                color: '#D97706', colorClass: 'amber', tailwindBg: 'bg-amber-600', tailwindText: 'text-amber-400',
+                defaultType: '支出', defaultCategory: '', defaultStore: '',
+                categoryLabel: '分類', storeHeaderLabel: '内容',
+                categoryPresets: [], storePresets: [],
+                hasAutoFilter: false, hasCustomSubFields: true, hasPaymentDate: false, hideCategoryField: true, customTypeOptions: null
             }
         };
         window.ACCOUNTS = ACCOUNTS;
@@ -1018,7 +917,6 @@
         const entryMonthDayInput = document.getElementById('entryMonthDay');
         const entryYearRecognition = document.getElementById('entryYearRecognition');
         const entryMonthDayRecognition = document.getElementById('entryMonthDayRecognition');
-        const entryStoreInput = document.getElementById('entryStore');
         const entryAmountInput = document.getElementById('entryAmount');
         const clearAmountBtn = document.getElementById('clearAmountBtn');
         const entryMemoInput = document.getElementById('entryMemo');
@@ -1089,8 +987,6 @@
 
         const thColHeaderCat = document.getElementById('thColHeaderCat');
         const thColHeaderStore = document.getElementById('thColHeaderStore');
-        const thColHeaderE = document.getElementById('thColHeaderE');
-        const thColHeaderF = document.getElementById('thColHeaderF');
         const thColHeaderSubStore = document.getElementById('thColHeaderSubStore');
         const thColHeaderPaymentDate = document.getElementById('thColHeaderPaymentDate');
         const thColHeaderMemo = document.getElementById('thColHeaderMemo');
@@ -1143,13 +1039,11 @@
                 const containerRect = targetContainer.getBoundingClientRect();
                 const availableHeight = Math.max(240, Math.floor(modalRect.bottom - containerRect.top - footerHeight - 4));
                 sheet1Container.style.height = sheet2Container.style.height = `${availableHeight}px`;
-                sheet1Container.style.maxHeight = sheet2Container.style.maxHeight = `${availableHeight}px`;
                 return;
             }
             const rect = targetContainer.getBoundingClientRect();
             const availableHeight = Math.max(220, Math.floor(window.innerHeight - rect.top - footerHeight - 16));
             sheet1Container.style.height = sheet2Container.style.height = `${availableHeight}px`;
-            sheet1Container.style.maxHeight = sheet2Container.style.maxHeight = `${availableHeight}px`;
         }
         window.adjustExcelPreviewHeight = adjustExcelPreviewHeight;
 
@@ -1165,11 +1059,6 @@
             el.setAttribute('lang', 'ja');
             el.setAttribute('inputmode', 'text');
             el.classList.add('ime-hiragana');
-            el.addEventListener('focus', () => {
-                el.setAttribute('lang', 'ja');
-                el.setAttribute('inputmode', 'text');
-                el.style.imeMode = 'active';
-            });
         }
 
         function updateBulkActionBar(filteredEntries) {
@@ -1204,7 +1093,6 @@
                 bulkActionBar.classList.remove('flex');
                 if (bulkPaymentDateInput) bulkPaymentDateInput.value = '';
             }
-            requestAnimationFrame(adjustExcelPreviewHeight);
         }
 
         window.applyRemoteAccountData = function(key, remoteData) {
@@ -1214,14 +1102,9 @@
                 if (key === 'tatekae' && nextEntry.type) nextEntry.type = normalizeTatekaeType(nextEntry.type);
                 return nextEntry;
             });
-            accountData[key] = {
-                entries: normalizedEntries,
-                customStores: remoteData.customStores || []
-            };
-            try {
-                localStorage.setItem(ACCOUNTS[key].storageKey, JSON.stringify(accountData[key]));
-            } catch (_) {}
-            renderAll();
+            accountData[key] = { entries: normalizedEntries, customStores: remoteData.customStores || [] };
+            try { localStorage.setItem(ACCOUNTS[key].storageKey, JSON.stringify(accountData[key])); } catch (_) {}
+            if (key === currentAccountKey) renderAll();
         };
 
         function initApp() {
@@ -1241,7 +1124,7 @@
                 }
             });
 
-            attachHiraganaFocusHandler(entryStoreInput);
+            attachHiraganaFocusHandler(document.getElementById('entryStore'));
             attachHiraganaFocusHandler(entryMemoInput);
             setDateInputs(getTodayString());
             applyAccountTheme(currentAccountKey);
@@ -1254,6 +1137,7 @@
         window.initKakeiboApp = initApp;
 
         function switchAccount(accountKey) {
+            if (!ACCOUNTS[accountKey]) return;
             currentAccountKey = accountKey;
             selectedRowIds.clear();
             currentFilterValue = '';
@@ -1261,6 +1145,7 @@
             applyAccountTheme(accountKey);
             resetForm();
             renderAll();
+            requestAnimationFrame(adjustExcelPreviewHeight);
         }
 
         function applyAccountTheme(key) {
@@ -1273,7 +1158,7 @@
                 const isTarget = btn.dataset.account === key;
                 btn.className = isTarget
                     ? `main-tab-btn px-4 py-1.5 text-xs sm:text-sm font-bold rounded-xl ${acc.tailwindBg} text-white shadow-md transition whitespace-nowrap cursor-pointer flex items-center gap-2`
-                    : `main-tab-btn px-4 py-1.5 text-xs sm:text-sm font-medium rounded-xl bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white transition whitespace-nowrap cursor-pointer flex items-center gap-2`;
+                    : 'main-tab-btn px-4 py-1.5 text-xs sm:text-sm font-medium rounded-xl bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white transition whitespace-nowrap cursor-pointer flex items-center gap-2';
             });
 
             headerLogoBg.className = `w-10 h-10 rounded-xl flex items-center justify-center shadow-lg transition-colors ${acc.tailwindBg}`;
@@ -1321,20 +1206,20 @@
             if (acc.hasCustomSubFields) {
                 storePresetsContainer.classList.add('hidden');
                 storePresetsContainer.innerHTML = '';
-                if (currentStoreNode.tagName.toLowerCase() !== 'textarea') {
+                if (!currentStoreNode || currentStoreNode.tagName.toLowerCase() !== 'textarea') {
                     const textarea = document.createElement('textarea');
                     textarea.id = 'entryStore';
                     textarea.required = true;
-                    textarea.className = 'ime-hiragana w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition';
+                    textarea.className = 'ime-hiragana w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500 transition';
                     textarea.style.minHeight = '5.5rem';
                     textarea.style.resize = 'vertical';
                     textarea.placeholder = '例: 〇〇購入費など詳細な内容を長めに記入';
-                    currentStoreNode.replaceWith(textarea);
+                    currentStoreNode?.replaceWith(textarea);
                     attachHiraganaFocusHandler(textarea);
                 }
             } else {
                 storePresetsContainer.classList.remove('hidden');
-                if (currentStoreNode.tagName.toLowerCase() !== 'input') {
+                if (!currentStoreNode || currentStoreNode.tagName.toLowerCase() !== 'input') {
                     const input = document.createElement('input');
                     input.type = 'text';
                     input.id = 'entryStore';
@@ -1342,7 +1227,7 @@
                     input.required = true;
                     input.className = 'ime-hiragana w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition';
                     input.placeholder = '例: マツモト';
-                    currentStoreNode.replaceWith(input);
+                    currentStoreNode?.replaceWith(input);
                     attachHiraganaFocusHandler(input);
                 }
             }
@@ -1353,7 +1238,7 @@
                 memoLabelText.textContent = '私のクレカで立て替えた額 (円)';
                 clearMemoBtn.classList.remove('hidden');
                 memoPrefixYen.classList.remove('hidden');
-                entryMemoInput.className = 'w-full pl-8 pr-4 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-lg font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition';
+                entryMemoInput.className = 'w-full pl-8 pr-4 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-lg font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500 transition';
                 entryMemoInput.placeholder = '0';
                 entryMemoInput.setAttribute('inputmode', 'numeric');
                 entryMemoInput.setAttribute('pattern', '[0-9]*');
@@ -1371,15 +1256,620 @@
             }
 
             if (key === 'account2') {
-                storePresetsContainer.innerHTML = `
-                    <button type="button" data-store="マツモト" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">マツモト</button>
-                    <button type="button" data-store="フレッシュバザール" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">フレッシュバザール</button>
-                    <button type="button" data-store="CAINZ" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">CAINZ</button>
-                    <button type="button" data-store="Enejet" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">Enejet</button>
-                    <button type="button" data-store="Amazon" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">Amazon</button>
-                    <button type="button" data-store="Dr.Ci:Labo" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">Dr.Ci:Labo</button>
-                    <button type="button" data-store="HABA" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">HABA</button>
-                    <button type="button" data-store="ドラッグユタカ" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">ドラッグユタカ</button>
-                `;
+                storePresetsContainer.innerHTML = ['マツモト', 'フレッシュバザール', 'CAINZ', 'Enejet', 'Amazon', 'Dr.Ci:Labo', 'HABA', 'ドラッグユタカ']
+                    .map(st => `<button type="button" data-store="${st}" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">${st}</button>`).join('');
             } else if (!acc.hasCustomSubFields) {
-                storePresetsContainer.innerHTML = acc.store
+                storePresetsContainer.innerHTML = acc.storePresets
+                    .map(st => `<button type="button" data-store="${st}" class="store-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">${st}</button>`).join('');
+            }
+
+            if (acc.hasCustomSubFields) {
+                thTableSubStore.textContent = '食費から立替';
+                thColHeaderSubStore.textContent = 'H';
+                thColHeaderSubStore.style.width = '76px';
+                thColHeaderPaymentDate.classList.add('hidden');
+                thTablePaymentDate.classList.add('hidden');
+                thTableMemo.textContent = '私がたてかえた分';
+                thTableMemo.className = 'excel-table-header py-1.5 px-1.5 text-right';
+                thTableMemo.style.backgroundColor = acc.color;
+                thColHeaderMemo.textContent = 'I';
+                thColHeaderMemo.style.width = '92px';
+                extraFieldsContainer.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="entrySubAmount" class="text-xs font-medium text-zinc-400">食費から立て替えた額 (円)</label>
+                            <button type="button" id="clearSubAmountBtn" class="text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer">クリア</button>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 font-semibold">¥</span>
+                            <input type="text" id="entrySubAmount" inputmode="numeric" pattern="[0-9]*" placeholder="0" class="w-full pl-8 pr-4 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 text-lg font-bold text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500 transition">
+                        </div>
+                    </div>
+                `;
+                document.getElementById('clearSubAmountBtn')?.addEventListener('click', () => {
+                    const sub = document.getElementById('entrySubAmount');
+                    if (sub) { sub.value = ''; sub.focus(); }
+                });
+            } else {
+                thTableSubStore.textContent = 'メモ';
+                thColHeaderSubStore.textContent = 'G';
+                thColHeaderSubStore.style.width = '96px';
+                if (acc.hasPaymentDate) {
+                    thColHeaderPaymentDate.classList.remove('hidden');
+                    thColHeaderPaymentDate.textContent = 'H';
+                    thColHeaderPaymentDate.style.width = '76px';
+                    thTablePaymentDate.classList.remove('hidden');
+                    thTablePaymentDate.textContent = '引落予定日';
+                } else {
+                    thColHeaderPaymentDate.classList.add('hidden');
+                    thTablePaymentDate.classList.add('hidden');
+                }
+                thTableMemo.textContent = '編集/削除';
+                thTableMemo.className = 'excel-table-header py-1.5 px-1 text-center';
+                thTableMemo.style.backgroundColor = acc.color;
+                thColHeaderMemo.textContent = '操作';
+                thColHeaderMemo.style.width = '74px';
+                extraFieldsContainer.innerHTML = '';
+            }
+
+            categoryPresetsContainer.innerHTML = acc.categoryPresets
+                .map(cat => `<button type="button" data-category="${cat}" class="category-preset-btn text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition">${cat}</button>`).join('');
+
+            if (!acc.hasCustomSubFields && currentStoreEl) currentStoreEl.value = acc.defaultStore;
+            bindPresetEvents();
+        }
+
+        function bindPresetEvents() {
+            document.querySelectorAll('.category-preset-btn').forEach(button => {
+                button.addEventListener('click', () => { entryCategoryInput.value = button.dataset.category; });
+            });
+            document.querySelectorAll('.store-preset-btn').forEach(button => {
+                button.addEventListener('click', () => {
+                    const stInput = document.getElementById('entryStore');
+                    if (stInput) stInput.value = button.dataset.store;
+                    entryAmountInput.focus();
+                    entryAmountInput.select();
+                });
+            });
+        }
+
+        function getTodayString() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function setDateInputs(dateString) {
+            const parts = String(dateString || getTodayString()).split('-');
+            entryYearInput.value = parts[0] || String(new Date().getFullYear());
+            entryMonthDayInput.value = parts.length === 3 ? `${parts[1]}${parts[2]}` : '';
+            updateDateRecognition();
+        }
+
+        function updateDateRecognition() {
+            const year = entryYearInput.value.trim();
+            const monthDay = entryMonthDayInput.value.trim();
+            entryYearRecognition.textContent = /^\d{4}$/.test(year) ? `認識：${year}年` : `認識：${year.length ? '入力途中' : '----'}`;
+            if (!/^\d{4}$/.test(monthDay)) {
+                entryMonthDayRecognition.textContent = `認識：${monthDay.length ? '入力途中' : '----'}`;
+                return;
+            }
+            const month = Number(monthDay.slice(0, 2));
+            const day = Number(monthDay.slice(2, 4));
+            const date = new Date(Number(year || 2026), month - 1, day);
+            if (month < 1 || month > 12 || day < 1 || date.getMonth() !== month - 1 || date.getDate() !== day) {
+                entryMonthDayRecognition.textContent = '日付として不正';
+                return;
+            }
+            entryMonthDayRecognition.textContent = `認識：${String(month).padStart(2, '0')}月${String(day).padStart(2, '0')}日`;
+        }
+
+        function getDateFromInputs() {
+            const year = entryYearInput.value.trim();
+            const monthDay = entryMonthDayInput.value.trim();
+            if (!/^\d{4}$/.test(year) || !/^\d{4}$/.test(monthDay)) return '';
+            const month = Number(monthDay.slice(0, 2));
+            const day = Number(monthDay.slice(2, 4));
+            const date = new Date(Number(year), month - 1, day);
+            if (month < 1 || month > 12 || day < 1 || date.getFullYear() !== Number(year) || date.getMonth() !== month - 1 || date.getDate() !== day) return '';
+            return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+
+        function formatJPY(amount) { return '¥' + Number(amount).toLocaleString('ja-JP'); }
+        function formatNumber(amount) { return Number(amount).toLocaleString('ja-JP'); }
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600/95 border-rose-400/30 text-white' : 'bg-zinc-800/95 border-white/15 text-white';
+            toast.className = `toast-enter px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-2 ${bgClass}`;
+            toast.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-white' : 'bg-emerald-400'}"></span><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 220); }, 2600);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            pendingModalAction = onConfirm;
+            confirmModal.style.display = 'flex';
+        }
+        function closeConfirmModal() {
+            confirmModal.style.display = 'none';
+            pendingModalAction = null;
+        }
+
+        function persistLocalData() {
+            const acc = ACCOUNTS[currentAccountKey];
+            const payload = accountData[currentAccountKey];
+            try { localStorage.setItem(acc.storageKey, JSON.stringify(payload)); } catch (_) {}
+            window.syncAccountToFirebase?.(currentAccountKey, payload);
+        }
+
+        function saveEntryLocally(entryData) {
+            const currentEntries = accountData[currentAccountKey].entries;
+            const normalizedEntry = currentAccountKey === 'tatekae' && entryData.type
+                ? { ...entryData, type: normalizeTatekaeType(entryData.type) }
+                : entryData;
+
+            if (normalizedEntry.id) {
+                const index = currentEntries.findIndex(item => item.id === normalizedEntry.id);
+                if (index !== -1) currentEntries[index] = { ...currentEntries[index], ...normalizedEntry };
+            } else {
+                currentEntries.push({
+                    ...normalizedEntry,
+                    paymentDate: currentAccountKey === 'account2' ? (normalizedEntry.paymentDate || '') : '',
+                    id: `entry_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+                    createdAt: Date.now()
+                });
+            }
+            persistLocalData();
+            renderAll();
+        }
+
+        function removeEntryLocally(id) {
+            accountData[currentAccountKey].entries = accountData[currentAccountKey].entries.filter(item => item.id !== id);
+            selectedRowIds.delete(id);
+            persistLocalData();
+            renderAll();
+        }
+
+        function setEntryType(type) {
+            const acc = ACCOUNTS[currentAccountKey];
+            const resolvedType = normalizeTatekaeType(type || acc.defaultType);
+            entryTypeInput.value = resolvedType;
+            if (acc.customTypeOptions) {
+                const isMine = isTatekaeMineType(resolvedType);
+                tatekaeTypeMineBtn.className = isMine
+                    ? 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center text-center bg-teal-500/20 text-teal-300 border border-teal-500/30 shadow-sm cursor-pointer'
+                    : 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center text-center text-zinc-400 hover:text-zinc-200 cursor-pointer';
+                tatekaeTypeFoodBtn.className = !isMine
+                    ? 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center text-center bg-teal-500/20 text-teal-300 border border-teal-500/30 shadow-sm cursor-pointer'
+                    : 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center text-center text-zinc-400 hover:text-zinc-200 cursor-pointer';
+                return;
+            }
+            if (resolvedType === '支出') {
+                typeExpenseBtn.className = 'py-2.5 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-rose-500/20 text-rose-400 border border-rose-500/30 shadow-sm cursor-pointer';
+                typeIncomeBtn.className = 'py-2.5 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-zinc-200 cursor-pointer';
+            } else {
+                typeIncomeBtn.className = `py-2.5 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 ${acc.tailwindBg}/20 ${acc.tailwindText} border ${acc.tailwindText.replace('text-', 'border-')}/30 shadow-sm cursor-pointer`;
+                typeExpenseBtn.className = 'py-2.5 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-zinc-200 cursor-pointer';
+            }
+        }
+
+        function resetForm() {
+            editEntryIdInput.value = '';
+            const acc = ACCOUNTS[currentAccountKey];
+            setEntryType(acc.defaultType);
+            setDateInputs(getTodayString());
+            if (currentAccountKey !== 'account2') entryCategoryInput.value = acc.defaultCategory;
+            const stInput = document.getElementById('entryStore');
+            if (stInput) stInput.value = acc.defaultStore;
+            entryAmountInput.value = '';
+            const subAmt = document.getElementById('entrySubAmount');
+            if (subAmt) subAmt.value = '';
+            entryMemoInput.value = '';
+            formTitle.innerHTML = `<span id="formTitleIndicator" class="w-1.5 h-5 rounded-full ${acc.tailwindBg}"></span>収支の入力`;
+            submitBtnText.textContent = 'Excelシートに追加・保存';
+            cancelEditBtn.classList.add('hidden');
+        }
+
+        window.startEditEntry = function(id) {
+            const target = accountData[currentAccountKey].entries.find(item => item.id === id);
+            if (!target) return;
+            editEntryIdInput.value = target.id;
+            setEntryType(target.type);
+            setDateInputs(target.date);
+            entryCategoryInput.value = target.category || ACCOUNTS[currentAccountKey].defaultCategory;
+            const stInput = document.getElementById('entryStore');
+            if (stInput) stInput.value = target.store || '';
+            entryAmountInput.value = target.amount;
+            const subAmt = document.getElementById('entrySubAmount');
+            if (subAmt) subAmt.value = target.subAmount || '';
+            entryMemoInput.value = target.memo || '';
+            formTitle.innerHTML = `<span class="w-1.5 h-5 rounded-full bg-amber-500"></span>明細の編集`;
+            submitBtnText.textContent = '変更をExcelに反映する';
+            cancelEditBtn.classList.remove('hidden');
+        };
+
+        window.confirmDeleteEntry = function(id) {
+            const target = accountData[currentAccountKey].entries.find(e => e.id === id);
+            if (!target) return;
+            openConfirmModal('明細行の削除', `「${target.date} / ${target.store} (${formatJPY(target.amount)})」を削除しますか？`, () => {
+                removeEntryLocally(id);
+                if (editEntryIdInput.value === id) resetForm();
+                showToast('明細を削除しました');
+            });
+        };
+
+        function getSortedFilteredEntries() {
+            return accountData[currentAccountKey].entries
+                .filter(item => {
+                    if (selectedMonth && !item.date.startsWith(selectedMonth)) return false;
+                    if (currentAccountKey === 'account2' && currentFilterValue && item.category !== currentFilterValue) return false;
+                    return true;
+                })
+                .sort((a, b) => a.date !== b.date ? a.date.localeCompare(b.date) : (a.createdAt || 0) - (b.createdAt || 0));
+        }
+
+        function buildStoreSummaryData(filteredEntries) {
+            let totalIncome = 0, totalExpense = 0;
+            const map = {};
+            if (currentAccountKey === 'tatekae') {
+                let colETotal = 0, colFNegativeTotal = 0;
+                filteredEntries.forEach(item => {
+                    const amt = Number(item.amount) || 0;
+                    const normalizedType = normalizeTatekaeType(item.type);
+                    const isMine = isTatekaeMineType(normalizedType);
+                    const isFoodPay = isTatekaeFoodPayType(normalizedType);
+                    if (isMine) colETotal += amt;
+                    else if (isFoodPay) colFNegativeTotal += -amt;
+                    const storeName = (item.store || '未指定').trim();
+                    const key = `${normalizedType}__${storeName}`;
+                    if (!map[key]) map[key] = { type: normalizedType, store: storeName, count: 0, amount: 0, isIncome: isMine };
+                    map[key].count += 1;
+                    map[key].amount += isFoodPay ? -amt : amt;
+                });
+                totalIncome = colETotal;
+                totalExpense = colFNegativeTotal;
+                const rows = Object.values(map).sort((a, b) => a.isIncome !== b.isIncome ? (a.isIncome ? -1 : 1) : Math.abs(b.amount) - Math.abs(a.amount)).map(row => {
+                    const baseTotal = row.isIncome ? Math.abs(colETotal) : Math.abs(colFNegativeTotal);
+                    return { ...row, ratio: baseTotal > 0 ? ((Math.abs(row.amount) / baseTotal) * 100).toFixed(1) + '%' : '0.0%' };
+                });
+                return { rows, totalIncome, totalExpense, balance: totalIncome + totalExpense };
+            }
+            filteredEntries.forEach(item => {
+                const amt = Number(item.amount) || 0;
+                const isInc = item.type === '収入';
+                if (isInc) totalIncome += amt; else totalExpense += amt;
+                const storeName = (item.store || '未指定').trim();
+                const key = `${item.type}__${storeName}`;
+                if (!map[key]) map[key] = { type: item.type, store: storeName, count: 0, amount: 0, isIncome: isInc };
+                map[key].count += 1;
+                map[key].amount += amt;
+            });
+            const rows = Object.values(map).sort((a, b) => a.isIncome !== b.isIncome ? (a.isIncome ? -1 : 1) : b.amount - a.amount).map(row => {
+                const baseTotal = row.isIncome ? totalIncome : totalExpense;
+                return { ...row, ratio: baseTotal > 0 ? ((row.amount / baseTotal) * 100).toFixed(1) + '%' : '0.0%' };
+            });
+            return { rows, totalIncome, totalExpense, balance: totalIncome - totalExpense };
+        }
+
+        window.inspectCell = function(cellRef, formulaValue) {
+            activeCellRef.textContent = cellRef;
+            formulaBarText.textContent = formulaValue;
+        };
+
+        function renderAll() {
+            const acc = ACCOUNTS[currentAccountKey];
+            const periodText = selectedMonth ? `${selectedMonth.replace('-', '年')}月` : '全期間';
+            periodLabels.forEach(el => { el.textContent = periodText; });
+            excelFileNamePreview.textContent = `${acc.name}_${selectedMonth || '全期間'}.xlsx`;
+            showAllMonthsBtn.className = !selectedMonth
+                ? `text-xs px-2.5 py-1 rounded-lg ${acc.tailwindBg} text-white transition whitespace-nowrap cursor-pointer`
+                : 'text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition whitespace-nowrap cursor-pointer';
+
+            const filteredEntries = getSortedFilteredEntries();
+            const summary = buildStoreSummaryData(filteredEntries);
+
+            if (currentAccountKey === 'tatekae') {
+                totalIncomeDisplay.textContent = (summary.totalIncome < 0 ? '-' : '') + formatJPY(Math.abs(summary.totalIncome));
+                totalExpenseDisplay.textContent = (summary.totalExpense < 0 ? '-' : '') + formatJPY(Math.abs(summary.totalExpense));
+            } else {
+                totalIncomeDisplay.textContent = formatJPY(summary.totalIncome);
+                totalExpenseDisplay.textContent = formatJPY(summary.totalExpense);
+            }
+            balanceDisplay.textContent = (summary.balance < 0 ? '-' : '') + formatJPY(Math.abs(summary.balance));
+            balanceDisplay.className = `text-lg sm:text-xl font-bold tracking-tight ${summary.balance > 0 ? acc.tailwindText : summary.balance < 0 ? 'text-rose-400' : 'text-white'}`;
+
+            renderSheet1(filteredEntries, summary);
+            renderSheet2(summary);
+            updateBulkActionBar(filteredEntries);
+            sheetStatusInfo.textContent = `表示件数: ${filteredEntries.length}件 | 収入: ${totalIncomeDisplay.textContent} | 支出: ${totalExpenseDisplay.textContent}`;
+        }
+
+        function renderSheet1(filteredEntries, summary) {
+            const acc = ACCOUNTS[currentAccountKey];
+            const emptyColSpan = acc.hasPaymentDate ? '9' : '8';
+            const footRightSpan = acc.hasPaymentDate ? '3' : '2';
+            if (filteredEntries.length === 0) {
+                excelSheet1Body.innerHTML = `<tr><td class="excel-row-num py-6"></td><td colspan="${emptyColSpan}" class="py-8 px-4 text-center text-gray-400 bg-white">データがありません。右側から入力するか「サンプル読込」を押してください。</td></tr>`;
+                excelSheet1Foot.innerHTML = `<tr class="bg-gray-100 font-bold text-gray-800"><td class="excel-row-num"></td><td colspan="${acc.hideCategoryField ? '3' : '4'}" class="py-1.5 px-2 text-right">合計</td><td class="py-1.5 px-1.5 text-right text-emerald-700">0</td><td class="py-1.5 px-1.5 text-right text-rose-700">0</td><td colspan="${footRightSpan}"></td></tr>`;
+                return;
+            }
+            excelSheet1Body.innerHTML = filteredEntries.map((item, idx) => {
+                const no = idx + 1, excelRow = idx + 2;
+                const normalizedType = normalizeTatekaeType(item.type);
+                const isTatekae = currentAccountKey === 'tatekae';
+                const isIncome = isTatekae ? isTatekaeMineType(normalizedType) : item.type === '収入';
+                const isTatekaeFood = isTatekae && isTatekaeFoodPayType(normalizedType);
+                const isEditing = editEntryIdInput.value === item.id;
+                const isChecked = selectedRowIds.has(item.id);
+                const paymentDateText = acc.hasPaymentDate ? (item.paymentDate || '') : '';
+                const subColContent = acc.hasCustomSubFields ? (item.subAmount ? formatNumber(item.subAmount) : '') : escapeHtml((acc.customTypeOptions ? `[${normalizedType}] ` : '') + (item.memo || ''));
+                const memoColContent = acc.hasCustomSubFields ? (item.memo ? formatNumber(item.memo) : '') : '';
+                const colEValue = isIncome ? Number(item.amount) || 0 : '';
+                const colFValue = isTatekae ? (isTatekaeFood ? -(Number(item.amount) || 0) : '') : (!isIncome ? (Number(item.amount) || 0) : '');
+                return `
+                    <tr class="${isEditing ? 'bg-amber-50' : isChecked ? 'bg-emerald-50/50' : 'bg-white hover:bg-gray-50'} transition group">
+                        <td class="excel-row-num text-center"><input type="checkbox" class="row-checkbox cursor-pointer" data-id="${item.id}" ${isChecked ? 'checked' : ''}></td>
+                        <td onclick="inspectCell('A${excelRow}', '${no}')" class="excel-cell-hover py-1.5 px-1 text-center text-gray-500 cursor-cell">${no}</td>
+                        <td onclick="inspectCell('B${excelRow}', '${escapeHtml(item.date)}')" class="excel-cell-hover py-1.5 px-1.5 text-gray-800 cursor-cell">${escapeHtml(item.date)}</td>
+                        ${!acc.hideCategoryField ? `<td onclick="inspectCell('C${excelRow}', '${escapeHtml(item.category || acc.defaultCategory)}')" class="excel-cell-hover py-1.5 px-1.5 text-gray-800 cursor-cell">${escapeHtml(item.category || acc.defaultCategory)}</td>` : ''}
+                        <td onclick="inspectCell('D${excelRow}', '${escapeHtml(item.store || '')}')" class="excel-cell-hover py-1.5 px-1.5 text-gray-800 cursor-cell">${escapeHtml(item.store || '')}</td>
+                        <td onclick="inspectCell('E${excelRow}', '${colEValue}')" class="excel-cell-hover py-1.5 px-1.5 text-right font-semibold text-emerald-700 cursor-cell">${colEValue !== '' ? formatNumber(colEValue) : ''}</td>
+                        <td onclick="inspectCell('F${excelRow}', '${colFValue}')" class="excel-cell-hover py-1.5 px-1.5 text-right font-semibold ${isTatekaeFood ? 'text-rose-700' : 'text-gray-900'} cursor-cell">${colFValue !== '' ? (colFValue < 0 ? '-' + formatNumber(Math.abs(colFValue)) : formatNumber(colFValue)) : ''}</td>
+                        <td onclick="inspectCell('G${excelRow}', '${subColContent}')" class="excel-cell-hover py-1.5 px-1.5 ${acc.hasCustomSubFields ? 'text-right font-semibold text-amber-800' : 'text-gray-600'} cursor-cell">${subColContent}</td>
+                        ${acc.hasCustomSubFields ? `<td onclick="inspectCell('I${excelRow}', '${memoColContent}')" class="excel-cell-hover py-1.5 px-1.5 text-right font-semibold text-amber-800 cursor-cell">${memoColContent}</td>` : ''}
+                        ${acc.hasPaymentDate ? `<td onclick="inspectCell('H${excelRow}', '${escapeHtml(paymentDateText)}')" class="excel-cell-hover py-1.5 px-1.5 text-gray-800 cursor-cell">${escapeHtml(paymentDateText)}</td>` : ''}
+                        <td class="py-1 px-1 text-center bg-gray-50/80">
+                            <div class="inline-flex items-center gap-0.5">
+                                <button type="button" onclick="startEditEntry('${item.id}')" class="px-1 py-0.5 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 cursor-pointer">編集</button>
+                                <button type="button" onclick="confirmDeleteEntry('${item.id}')" class="px-1 py-0.5 rounded text-[10px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 cursor-pointer">削除</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            const footEDisplay = currentAccountKey === 'tatekae' && summary.totalIncome < 0 ? `-${formatNumber(Math.abs(summary.totalIncome))}` : formatNumber(summary.totalIncome);
+            const footFDisplay = currentAccountKey === 'tatekae' && summary.totalExpense < 0 ? `-${formatNumber(Math.abs(summary.totalExpense))}` : formatNumber(summary.totalExpense);
+            excelSheet1Foot.innerHTML = `
+                <tr class="bg-gray-100 font-bold text-gray-900 border-t-2 border-gray-300">
+                    <td class="excel-row-num"></td>
+                    <td colspan="${acc.hideCategoryField ? '3' : '4'}" class="py-1.5 px-2 text-right" style="color: ${acc.color};">合計</td>
+                    <td class="py-1.5 px-1.5 text-right text-emerald-800">${footEDisplay}</td>
+                    <td class="py-1.5 px-1.5 text-right text-rose-700">${footFDisplay}</td>
+                    <td colspan="${footRightSpan}" class="py-1.5 px-2 text-[10.5px] text-gray-600">差額: ${summary.balance < 0 ? '-' : ''}${formatNumber(Math.abs(summary.balance))}円</td>
+                </tr>
+            `;
+
+            document.querySelectorAll('.row-checkbox').forEach(chk => {
+                chk.addEventListener('change', (e) => {
+                    const id = e.target.dataset.id;
+                    if (e.target.checked) selectedRowIds.add(id); else selectedRowIds.delete(id);
+                    updateBulkActionBar(filteredEntries);
+                });
+            });
+        }
+
+        function renderSheet2(summary) {
+            if (summary.rows.length === 0) {
+                excelSheet2Body.innerHTML = `<tr><td class="excel-row-num py-6">2</td><td colspan="5" class="py-8 px-4 text-center text-gray-400">データがありません</td></tr>`;
+                return;
+            }
+            excelSheet2Body.innerHTML = summary.rows.map((row, idx) => `
+                <tr class="bg-white hover:bg-gray-50">
+                    <td class="excel-row-num">${idx + 2}</td>
+                    <td class="py-1.5 px-2 text-center"><span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${row.isIncome ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${escapeHtml(row.type)}</span></td>
+                    <td class="py-1.5 px-2 font-medium text-gray-800">${escapeHtml(row.store)}</td>
+                    <td class="py-1.5 px-2 text-right text-gray-600">${row.count}件</td>
+                    <td class="py-1.5 px-2 text-right font-semibold ${row.isIncome ? 'text-emerald-700' : row.amount < 0 ? 'text-rose-700' : 'text-gray-900'}">${row.amount < 0 ? '-' + formatNumber(Math.abs(row.amount)) : formatNumber(row.amount)}</td>
+                    <td class="py-1.5 px-2 text-right text-gray-600">${row.ratio}</td>
+                </tr>
+            `).join('');
+        }
+
+        function switchSheetTab(sheetName) {
+            activeSheet = sheetName;
+            const acc = ACCOUNTS[currentAccountKey];
+            const isS1 = sheetName === 'sheet1';
+            sheet1Container.classList.toggle('hidden', !isS1);
+            sheet2Container.classList.toggle('hidden', isS1);
+            (isS1 ? tabSheet1Btn : tabSheet2Btn).style.color = (isS1 ? tabSheet1Btn : tabSheet2Btn).style.borderColor = acc.color;
+            tabSheet1Btn.className = isS1 ? 'px-3 py-1 text-xs font-bold rounded-t-md bg-white border-b-2 shadow-sm transition cursor-pointer' : 'px-3 py-1 text-xs font-medium rounded-t-md bg-gray-200/80 hover:bg-gray-100 text-gray-600 transition cursor-pointer';
+            tabSheet2Btn.className = !isS1 ? 'px-3 py-1 text-xs font-bold rounded-t-md bg-white border-b-2 shadow-sm transition cursor-pointer' : 'px-3 py-1 text-xs font-medium rounded-t-md bg-gray-200/80 hover:bg-gray-100 text-gray-600 transition cursor-pointer';
+            requestAnimationFrame(adjustExcelPreviewHeight);
+        }
+
+        toggleFullscreenPreviewBtn.addEventListener('click', () => setPreviewFullscreen(!isPreviewFullscreen));
+        previewFullscreenModal.addEventListener('click', (e) => { if (e.target === previewFullscreenModal && isPreviewFullscreen) setPreviewFullscreen(false); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isPreviewFullscreen) setPreviewFullscreen(false); });
+        document.querySelectorAll('.main-tab-btn').forEach(btn => btn.addEventListener('click', () => switchAccount(btn.dataset.account)));
+        typeExpenseBtn.addEventListener('click', () => setEntryType('支出'));
+        typeIncomeBtn.addEventListener('click', () => setEntryType('収入'));
+        tatekaeTypeMineBtn.addEventListener('click', () => setEntryType('私がたてかえた分'));
+        tatekaeTypeFoodBtn.addEventListener('click', () => setEntryType('食費から自分のものを支払った分'));
+        cancelEditBtn.addEventListener('click', resetForm);
+        clearAmountBtn.addEventListener('click', () => { entryAmountInput.value = ''; entryAmountInput.focus(); });
+        clearMemoBtn.addEventListener('click', () => { entryMemoInput.value = ''; entryMemoInput.focus(); });
+        autoFilterSelect.addEventListener('change', (e) => { currentFilterValue = e.target.value; renderAll(); });
+
+        selectAllCheckbox.addEventListener('change', (e) => {
+            const filtered = getSortedFilteredEntries();
+            if (e.target.checked) filtered.forEach(item => selectedRowIds.add(item.id));
+            else filtered.forEach(item => selectedRowIds.delete(item.id));
+            renderAll();
+        });
+
+        bulkApplyPaymentDateBtn.addEventListener('click', () => {
+            if (currentAccountKey !== 'account2') return;
+            const targetIds = new Set(getSortedFilteredEntries().filter(item => selectedRowIds.has(item.id)).map(item => item.id));
+            if (!targetIds.size) return;
+            const paymentDateVal = bulkPaymentDateInput.value.trim();
+            accountData.account2.entries = accountData.account2.entries.map(item => targetIds.has(item.id) ? { ...item, paymentDate: paymentDateVal } : item);
+            persistLocalData();
+            renderAll();
+            showToast(paymentDateVal ? `選択中${targetIds.size}件に引落予定日「${paymentDateVal}」を反映しました` : `選択中${targetIds.size}件の引落予定日をクリアしました`);
+        });
+
+        bulkDeleteBtn.addEventListener('click', () => {
+            const targetIds = new Set(getSortedFilteredEntries().filter(item => selectedRowIds.has(item.id)).map(item => item.id));
+            if (!targetIds.size) return;
+            openConfirmModal('一括削除', `選択された${targetIds.size}件の明細をすべて削除しますか？`, () => {
+                if (targetIds.has(editEntryIdInput.value)) resetForm();
+                accountData[currentAccountKey].entries = accountData[currentAccountKey].entries.filter(item => !targetIds.has(item.id));
+                targetIds.forEach(id => selectedRowIds.delete(id));
+                persistLocalData();
+                renderAll();
+                showToast('選択項目を一括削除しました');
+            });
+        });
+
+        entryMonthDayInput.addEventListener('input', () => { entryMonthDayInput.value = entryMonthDayInput.value.replace(/\D/g, '').slice(0, 4); updateDateRecognition(); });
+        entryYearInput.addEventListener('input', () => { entryYearInput.value = entryYearInput.value.replace(/\D/g, '').slice(0, 4); updateDateRecognition(); });
+
+        entryForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const dateVal = getDateFromInputs();
+            const acc = ACCOUNTS[currentAccountKey];
+            const categoryVal = acc.hideCategoryField ? '' : entryCategoryInput.value.trim();
+            const typeVal = normalizeTatekaeType(entryTypeInput.value);
+            const stInput = document.getElementById('entryStore');
+            const storeVal = stInput ? stInput.value.trim() : '';
+            const amountVal = parseInt(entryAmountInput.value.replace(/\D/g, ''), 10);
+            const subAmountInputEl = document.getElementById('entrySubAmount');
+            const subAmountVal = subAmountInputEl ? parseInt(subAmountInputEl.value.replace(/\D/g, ''), 10) || 0 : 0;
+            const memoVal = acc.hasCustomSubFields ? parseInt(entryMemoInput.value.replace(/\D/g, ''), 10) || 0 : entryMemoInput.value.trim();
+
+            if (!dateVal || (!acc.hideCategoryField && !categoryVal) || !storeVal || isNaN(amountVal) || amountVal <= 0) {
+                showToast(`日付、${!acc.hideCategoryField ? acc.categoryLabel + '、' : ''}${acc.storeHeaderLabel}、金額を正しく入力してください`, 'error');
+                return;
+            }
+            const editId = editEntryIdInput.value;
+            const existingEntry = editId ? accountData[currentAccountKey].entries.find(item => item.id === editId) : null;
+            saveEntryLocally({
+                id: editId || undefined,
+                date: dateVal,
+                category: categoryVal,
+                type: typeVal,
+                store: storeVal,
+                amount: amountVal,
+                subAmount: acc.hasCustomSubFields ? subAmountVal : undefined,
+                memo: memoVal,
+                paymentDate: acc.hasPaymentDate ? (existingEntry ? (existingEntry.paymentDate || '') : '') : ''
+            });
+            showToast(editId ? '明細を更新しました' : '明細を追加しました');
+            resetForm();
+            entryMonthDayInput.focus();
+            entryMonthDayInput.select();
+        });
+
+        monthFilterInput.addEventListener('change', (e) => { selectedMonth = e.target.value; renderAll(); });
+        showAllMonthsBtn.addEventListener('click', () => { selectedMonth = ''; monthFilterInput.value = ''; renderAll(); });
+        tabSheet1Btn.addEventListener('click', () => switchSheetTab('sheet1'));
+        tabSheet2Btn.addEventListener('click', () => switchSheetTab('sheet2'));
+
+        loadSampleBtn.addEventListener('click', () => {
+            const baseMonth = selectedMonth || getTodayString().slice(0, 7);
+            const acc = ACCOUNTS[currentAccountKey];
+            const samples = acc.hasCustomSubFields ? [
+                { date: `${baseMonth}-02`, type: '支出', category: '', store: 'ノート・ペンまとめ買い', amount: 1500, subAmount: 500, memo: 1000, paymentDate: '' },
+                { date: `${baseMonth}-10`, type: '支出', category: '', store: '参考書購入', amount: 2200, subAmount: 2200, memo: 0, paymentDate: '' }
+            ] : acc.customTypeOptions ? [
+                { date: `${baseMonth}-02`, type: '私がたてかえた分', category: '', store: 'マツモト', memo: '立て替えサンプル1', amount: 1850, paymentDate: '' },
+                { date: `${baseMonth}-08`, type: '食費から自分のものを支払った分', category: '', store: 'フレッシュバザール', memo: '自分用おやつ', amount: 640, paymentDate: '' }
+            ] : [
+                { date: `${baseMonth}-01`, type: '支出', category: acc.categoryPresets[0] || '食費', store: acc.storePresets[0] || '店舗A', memo: 'サンプル1', amount: 3420, paymentDate: '' },
+                { date: `${baseMonth}-03`, type: '支出', category: acc.categoryPresets[1] || '雑費', store: acc.storePresets[1] || '店舗B', memo: 'サンプル2', amount: 6200, paymentDate: '' },
+                { date: `${baseMonth}-15`, type: '収入', category: acc.categoryPresets[0] || '食費', store: '調整金', memo: 'キャッシュバック', amount: 5000, paymentDate: '' }
+            ];
+            samples.forEach(s => saveEntryLocally(s));
+            showToast('サンプルデータを追加しました');
+        });
+
+        clearAllBtn.addEventListener('click', () => {
+            const acc = ACCOUNTS[currentAccountKey];
+            openConfirmModal('全データ削除', `「${acc.name}」のすべてのデータを削除しますか？`, () => {
+                accountData[currentAccountKey].entries = [];
+                selectedRowIds.clear();
+                persistLocalData();
+                renderAll();
+                showToast('データを削除しました');
+            });
+        });
+
+        exportExcelBtn.addEventListener('click', () => {
+            const filtered = getSortedFilteredEntries();
+            const acc = ACCOUNTS[currentAccountKey];
+            if (!filtered.length) return showToast('データがありません', 'error');
+            const exportData = filtered.map((item, index) => {
+                const normalizedType = normalizeTatekaeType(item.type);
+                const isIncome = item.type === '収入';
+                if (acc.hasCustomSubFields) {
+                    return { '№': index + 1, '日付': item.date, '内容': item.store || '', '食費から立て替えた額': Number(item.subAmount) || 0, '私のクレカで立て替えた額': Number(item.memo) || 0 };
+                }
+                if (acc.customTypeOptions) {
+                    return { '№': index + 1, '日付': item.date, '区分': normalizedType, '店名': item.store || '', '私がたてかえた分': isTatekaeMineType(normalizedType) ? Number(item.amount) : '', '食費から自分のものを支払った分': isTatekaeFoodPayType(normalizedType) ? -(Number(item.amount) || 0) : '', 'メモ': item.memo || '' };
+                }
+                if (acc.hasPaymentDate) {
+                    return { '№': index + 1, '日付': item.date, [acc.categoryLabel]: item.category || acc.defaultCategory, '店名': item.store || '', '収入（円）': isIncome ? Number(item.amount) : '', '支出（円）': !isIncome ? Number(item.amount) : '', 'メモ': item.memo || '', '引落予定日': item.paymentDate || '' };
+                }
+                return { '№': index + 1, '日付': item.date, [acc.categoryLabel]: item.category || acc.defaultCategory, '店名': item.store || '', '収入（円）': isIncome ? Number(item.amount) : '', '支出（円）': !isIncome ? Number(item.amount) : '', 'メモ': item.memo || '' };
+            });
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, acc.name);
+            XLSX.writeFile(wb, `${acc.name}_${getTimestampString()}.xlsx`);
+        });
+
+        exportCsvBtn.addEventListener('click', () => {
+            const filtered = getSortedFilteredEntries();
+            const acc = ACCOUNTS[currentAccountKey];
+            if (!filtered.length) return showToast('データがありません', 'error');
+            const csv = `No,日付,${acc.categoryLabel},店名,種類,金額,メモ\n` + filtered.map((e, i) => `${i+1},${e.date},${e.category || ''},"${e.store || ''}",${e.type},${e.amount},"${e.memo || ''}"`).join('\n');
+            const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `${acc.name}_${getTimestampString()}.csv`;
+            link.click();
+        });
+
+        const loadJsonBtn = document.getElementById('loadJsonBtn');
+        const loadDataFile = document.getElementById('loadDataFile');
+        loadJsonBtn.addEventListener('click', () => loadDataFile.click());
+        loadDataFile.addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            try {
+                const content = await file.text();
+                const data = JSON.parse(content);
+                const importedEntries = Array.isArray(data) ? data : data.entries;
+                if (!Array.isArray(importedEntries)) throw new Error('invalid format');
+                openConfirmModal('データの読み込み', `現在の${ACCOUNTS[currentAccountKey].name}のデータを${importedEntries.length}件で置き換えますか？`, () => {
+                    accountData[currentAccountKey].entries = importedEntries;
+                    selectedRowIds.clear();
+                    persistLocalData();
+                    resetForm();
+                    renderAll();
+                    showToast('データを読み込みました');
+                });
+            } catch (_) {
+                showToast('JSONファイルを読み込めませんでした', 'error');
+            } finally {
+                event.target.value = '';
+            }
+        });
+
+        modalCancelBtn.addEventListener('click', closeConfirmModal);
+        modalCancelBtn2.addEventListener('click', closeConfirmModal);
+        modalConfirmBtn.addEventListener('click', () => {
+            if (typeof pendingModalAction === 'function') pendingModalAction();
+            closeConfirmModal();
+        });
+    </script>
+</body>
+</html>
