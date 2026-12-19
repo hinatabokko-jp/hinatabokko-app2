@@ -932,7 +932,7 @@ if (typeof tabSheet2Btn !== 'undefined' && tabSheet2Btn) {
             type: row.type || ACCOUNTS[currentAccountKey].defaultType,
             category: row.category || ACCOUNTS[currentAccountKey].defaultCategory,
             store: String(row.store || '').trim(),
-            amount: parseNumberLoose(row.amount),
+            amount: parseNumberLoose(row.amount ?? row['金額'] ?? row['支出'] ?? row['収入'] ?? 0),
             subAmount: row.subAmount ? parseNumberLoose(row.subAmount) : 0,
             memo: String(row.memo || ''),
             paymentDate: String(row.paymentDate || ''),
@@ -1025,13 +1025,15 @@ if (typeof tabSheet2Btn !== 'undefined' && tabSheet2Btn) {
                     } else {
                         const inc = parseNumberLoose(row['収入'] || row['入金'] || row['私がたてかえた分']);
                         const exp = parseNumberLoose(row['支出'] || row['出金'] || row['食費から自分のものを支払った分']);
-                        const type = row['区分'] || (inc > 0 ? '収入' : '支出');
+                        const directAmount = parseNumberLoose(row['金額'] || row['利用金額'] || row['額']);
+                        const type = row['種類'] || row['区分'] || (inc > 0 ? '収入' : '支出');
+                        const resolvedAmount = directAmount > 0 ? directAmount : (inc > 0 ? inc : exp);
                         entries.push({
                             date: row['日付'] || cols[0] || '',
                             type,
-                            category: row['分類'] || row['クレジットカード'] || cols[1] || ACCOUNTS[currentAccountKey].defaultCategory,
+                            category: row['クレジットカード'] || row['分類'] || cols[1] || ACCOUNTS[currentAccountKey].defaultCategory,
                             store: row['店名'] || row['内容'] || cols[2] || '',
-                            amount: inc > 0 ? inc : exp,
+                            amount: resolvedAmount,
                             memo: row['メモ'] || row['備考'] || '',
                             paymentDate: row['引落予定日'] || ''
                         });
