@@ -873,3 +873,193 @@ if (typeof tabSheet2Btn !== 'undefined' && tabSheet2Btn) {
     tabSheet2Btn.addEventListener('click', () => switchSheetTab('sheet2'));
 }
 
+// JSON / CSV 読み込みボタンとファイル選択処理
+(function() {
+    const loadJsonBtnEl = document.getElementById('loadJsonBtn');
+    const loadDataFileEl = document.getElementById('loadDataFile');
+    const loadSampleBtnEl = document.getElementById('loadSampleBtn');
+
+    function parseCsvLine(line) {
+        const result = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inQuotes) {
+                if (ch === '"' && line[i + 1] === '"') {
+                    cur += '"';
+                    i++;
+                } else if (ch === '"') {
+                    inQuotes = false;
+                } else {
+                    cur += ch;
+                }
+            } else {
+                if (ch === '"') {
+                    inQuotes = true;
+                } else if (ch === ',') {
+                    result.push(cur);
+                    cur = '';
+                } else {
+                    cur += ch;
+                }
+            }
+        }
+        result.push(cur);
+        return result;
+    }
+
+    function normalizeDateStr(val) {
+        const s = String(val || '').trim().replace(/\//g, '-');
+        const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (!m) return getTodayString();
+        return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    }
+
+    function parseNumberLoose(val) {
+        const n = Number(String(val || '').replace(/[^\d.-]/g, ''));
+        return Number.isFinite(n) ? Math.abs(n) : 0;
+    }
+
+    function importEntriesToCurrentAccount(newEntries, mode = 'merge') {
+        if (!Array.isArray(newEntries) || newEntries.length === 0) {
+            showToast('読み込める明細データが見つかりませんでした', 'error');
+            return;
+        }
+        const normalized = newEntries.map((row, idx) => ({
+            id: row.id || `imp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            date: normalizeDateStr(row.date),
+            type: row.type || ACCOUNTS[currentAccountKey].defaultType,
+            category: row.category || ACCOUNTS[currentAccountKey].defaultCategory,
+            store: String(row.store || '').trim(),
+            amount: parseNumberLoose(row.amount),
+            subAmount: row.subAmount ? parseNumberLoose(row.subAmount) : 0,
+            memo: String(row.memo || ''),
+            paymentDate: String(row.paymentDate || ''),
+            createdAt: Date.now() + idx
+        }));
+
+        if (mode === 'replace') {
+            accountData[currentAccountKey].entries = normalized;
+        } else {
+            accountData[currentAccountKey].entries.push(...normalized);
+        }
+        persistLocalData();
+        renderAll();
+        showToast(`${normalized.length}件のデータを読み込みました`);
+    }
+
+    if (loadJsonBtnEl && loadDataFileEl) {
+        loadJsonBtnEl.addEventListener('click', () => {
+            loadDataFileEl.value = '';
+            loadDataFileEl.click();
+        });
+
+        loadDataFileEl.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const text = String(reader.result || '').replace(/^\uFEFF/, '');
+                const lowerName = file.name.toLowerCase();
+
+                if (lowerName.endsWith('.json') || text.trim().startsWith('{') || text.trim().startsWith('[')) {
+                    try {
+                        const parsed = JSON.parse(text);
+                        if (parsed && parsed.accounts && typeof parsed.accounts === 'object') {
+                            let count = 0;
+                            Object.keys(ACCOUNTS).forEach(k => {
+                                if (parsed.accounts[k] && Array.isArray(parsed.accounts[k].entries)) {
+                                    accountData[k].entries = parsed.accounts[k].entries;
+                                    accountData[k].customStores = Array.isArray(parsed.accounts[k].customStores) ? parsed.accounts[k].customStores : [];
+                                    try { localStorage.setItem(ACCOUNTS[k].storageKey, JSON.stringify(accountData[k])); } catch (_) {}
+                                    window.syncAccountToFirebase?.(k, accountData[k]);
+                                    count += parsed.accounts[k].entries.length;
+                                }
+                            });
+                            renderAll();
+                            showToast(`JSONから全アカウント（${count}件）を復元しました`);
+                            return;
+                        }
+                        if (Array.isArray(parsed)) {
+                            importEntriesToCurrentAccount(parsed, 'merge');
+                            return;
+                        }
+                        if (parsed && Array.isArray(parsed.entries)) {
+                            importEntriesToCurrentAccount(parsed.entries, 'merge');
+                            return;
+                        }
+                        showToast('JSONの形式が対応していません', 'error');
+                    } catch (err) {
+                        console.error(err);
+                        showToast('JSONの読み込みに失敗しました', 'error');
+                    }
+                    return;
+                }
+
+                // CSV 読み込み（家計簿CSV / クレカ明細CSV両対応）
+                const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                if (lines.length <= 1) {
+                    showToast('CSVデータが空です', 'error');
+                    return;
+                }
+                const headers = parseCsvLine(lines[0]).map(h => h.trim());
+                const entries = [];
+                for (let i = 1; i < lines.length; i++) {
+                    const cols = parseCsvLine(lines[i]);
+                    if (cols.every(c => !c.trim())) continue;
+                    const row = {};
+                    headers.forEach((h, idx) => { row[h] = cols[idx] ?? ''; });
+
+                    // クレカ明細CSV形式（利用日, 利用先, 利用金額, 支払区分...）の判定
+                    if ('利用日' in row || '利用金額' in row) {
+                        entries.push({
+                            date: row['利用日'] || row['日付'] || '',
+                            type: '支出',
+                            category: row['カード'] || row['分類'] || ACCOUNTS[currentAccountKey].defaultCategory,
+                            store: row['利用先'] || row['店名'] || '',
+                            amount: row['利用金額'] || row['金額'] || 0,
+                            memo: row['備考'] || row['メモ'] || '',
+                            paymentDate: row['支払日'] || row['引落予定日'] || ''
+                        });
+                    } else {
+                        const inc = parseNumberLoose(row['収入'] || row['入金'] || row['私がたてかえた分']);
+                        const exp = parseNumberLoose(row['支出'] || row['出金'] || row['食費から自分のものを支払った分']);
+                        const type = row['区分'] || (inc > 0 ? '収入' : '支出');
+                        entries.push({
+                            date: row['日付'] || cols[0] || '',
+                            type,
+                            category: row['分類'] || row['クレジットカード'] || cols[1] || ACCOUNTS[currentAccountKey].defaultCategory,
+                            store: row['店名'] || row['内容'] || cols[2] || '',
+                            amount: inc > 0 ? inc : exp,
+                            memo: row['メモ'] || row['備考'] || '',
+                            paymentDate: row['引落予定日'] || ''
+                        });
+                    }
+                }
+                importEntriesToCurrentAccount(entries, 'merge');
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+    }
+
+    if (loadSampleBtnEl) {
+        loadSampleBtnEl.addEventListener('click', () => {
+            const today = getTodayString();
+            const ym = today.slice(0, 7);
+            const samples = [
+                { date: `${ym}-01`, type: '支出', category: ACCOUNTS[currentAccountKey].defaultCategory, store: 'マツモト', amount: 2480, memo: 'サンプル食料品' },
+                { date: `${ym}-03`, type: '支出', category: ACCOUNTS[currentAccountKey].defaultCategory, store: 'CAINZ', amount: 1580, memo: 'サンプル日用品' },
+                { date: `${ym}-05`, type: '収入', category: ACCOUNTS[currentAccountKey].defaultCategory, store: '給与・補填', amount: 50000, memo: 'サンプル入金' }
+            ];
+            openConfirmModal(
+                'サンプルデータの読み込み',
+                `現在のタブ（${ACCOUNTS[currentAccountKey].name}）にサンプル明細3件を追加しますか？`,
+                () => {
+                    importEntriesToCurrentAccount(samples, 'merge');
+                }
+            );
+        });
+    }
+})();
+
