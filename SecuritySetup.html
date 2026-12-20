@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Firebase Security Setup Wizard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.16), transparent 45%),
+        radial-gradient(circle at 85% 20%, rgba(236, 72, 153, 0.12), transparent 40%),
+        #0b0f17;
+      color: #f3f4f6;
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(22, 27, 38, 0.78);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .code-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .console-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e0e7ff;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(168, 85, 247, 0.22));
+      border: 1px solid rgba(129, 140, 248, 0.45);
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.18);
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+    .console-btn:hover {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.45), rgba(168, 85, 247, 0.35));
+      border-color: rgba(165, 180, 252, 0.75);
+      transform: translateY(-1px);
+    }
+    .console-btn:active {
+      transform: translateY(0) scale(0.98);
+    }
+  </style>
+</head>
+<body class="p-4 sm:p-6">
+  <div class="max-w-5xl mx-auto space-y-6">
+    <!-- ヘッダー -->
+    <header class="glass rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-2xl">
+      <div>
+        <div class="inline-flex items-center gap-2 text-xs px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/25 mb-2">
+          <span>Vibe Coding Utility</span>
+          <span>•</span>
+          <span>Local Storage Only</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Firebase Security Setup Wizard</h1>
+        <p class="text-sm text-gray-400 mt-1">
+          認証済みドメイン・APIリファラ制限・Realtime Database ルールをまとめて生成＆チェック
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="btn-export-json" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/25 transition">
+          プリセット書出
+        </button>
+        <label class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30 hover:bg-amber-500/25 transition cursor-pointer">
+          プリセット読込
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btn-reset-all" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/5 text-gray-300 border border-white/10 hover:bg-white/10 transition">
+          初期化
+        </button>
+      </div>
+    </header>
+
+    <!-- 入力フォーム -->
+    <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl space-y-5">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <h2 class="text-base font-bold text-indigo-300">1. プロジェクト情報（config.js から貼るだけ）</h2>
+        <button id="btn-paste-config" type="button" class="text-xs px-3 py-1.5 rounded-xl bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 hover:bg-indigo-500/30 transition">
+          firebaseConfig テキストから自動抽出
+        </button>
+      </div>
+
+      <div id="config-paste-area" class="hidden space-y-2">
+        <textarea id="config-raw-input" rows="4" placeholder='const firebaseConfig = { projectId: "your-project", authDomain: "your-project.firebaseapp.com" };' class="w-full rounded-2xl bg-black/40 border border-white/10 p-3 text-xs code-box text-gray-200 focus:outline-none focus:border-indigo-400"></textarea>
+        <div class="flex justify-end gap-2">
+          <button id="btn-apply-config" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">反映する</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1.5">自分のサイトURL（またはドメイン）</label>
+          <input id="site-url" type="text" placeholder="https://your-username.github.io/your-app/" class="w-full rounded-2xl bg-black/35 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1.5">Firebase authDomain</label>
+          <input id="auth-domain" type="text" placeholder="your-project.firebaseapp.com" class="w-full rounded-2xl bg-black/35 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1.5">対象DBノード名（カンマ区切り可・空欄可）</label>
+          <input id="db-nodes" type="text" placeholder="items, users" class="w-full rounded-2xl bg-black/35 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 text-xs text-gray-300">
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input id="include-localhost" type="checkbox" class="rounded accent-indigo-500" checked />
+          <span>開発用に localhost パターンも併記する</span>
+        </label>
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input id="include-wildcard-sub" type="checkbox" class="rounded accent-indigo-500" />
+          <span>サブドメインワイルドカード（*.domain）も追加</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 3ステップ生成エリア -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- ① 認証済みドメイン -->
+      <section class="glass rounded-3xl p-5 shadow-xl flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" data-step="domains" class="step-check w-4 h-4 accent-emerald-400" />
+              <h2 class="text-base font-bold text-white">① 認証済みドメインに追加</h2>
+            </label>
+            <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" class="console-btn">
+              <i class="fa-solid fa-fire text-amber-300"></i>
+              <span>Firebase Console</span>
+              <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-80"></i>
+            </a>
+          </div>
+          <p class="text-xs text-gray-400">Authentication → Settings → Authorized domains に追加するホスト名</p>
+          <pre id="out-domains" class="code-box rounded-2xl bg-black/50 border border-white/10 p-3.5 text-emerald-200 overflow-x-auto"></pre>
+        </div>
+        <button data-copy="out-domains" type="button" class="copy-btn w-full py-2.5 rounded-2xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/10 transition">
+          ドメイン一覧をコピー
+        </button>
+      </section>
+
+      <!-- ② APIキーのリファラ制限 -->
+      <section class="glass rounded-3xl p-5 shadow-xl flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" data-step="referrers" class="step-check w-4 h-4 accent-emerald-400" />
+              <h2 class="text-base font-bold text-white">② Google Cloud API リファラ制限</h2>
+            </label>
+            <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" class="console-btn">
+              <i class="fa-solid fa-shield-halved text-sky-300"></i>
+              <span>Cloud Credentials</span>
+              <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-80"></i>
+            </a>
+          </div>
+          <p class="text-xs text-gray-400">HTTP リファラ（ウェブサイト）に「自分のドメイン」と「authDomain」を設定</p>
+          <pre id="out-referrers" class="code-box rounded-2xl bg-black/50 border border-white/10 p-3.5 text-sky-200 overflow-x-auto"></pre>
+        </div>
+        <button data-copy="out-referrers" type="button" class="copy-btn w-full py-2.5 rounded-2xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/10 transition">
+          リファラ制限パターンをコピー
+        </button>
+      </section>
+    </div>
+
+    <!-- ③ Realtime Database ルール -->
+    <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <label class="inline-flex items-center gap-2.5 cursor-pointer">
+          <input type="checkbox" data-step="rules" class="step-check w-4 h-4 accent-emerald-400" />
+          <h2 class="text-base font-bold text-white">③ Realtime Database ルール（認証済み限定）</h2>
+        </label>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-rule-mode="auth_all" class="rule-mode-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white">ログイン済み全員</button>
+          <button type="button" data-rule-mode="owner_uid" class="rule-mode-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 text-gray-300">本人UIDのみ</button>
+          <button type="button" data-rule-mode="allowlist" class="rule-mode-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 text-gray-300">許可ユーザー制限</button>
+        </div>
+      </div>
+      <p id="rule-desc" class="text-xs text-gray-400">
+        Googleログインなどで認証済みのユーザー（auth != null）のみ読み書きを許可します。
+      </p>
+      <pre id="out-rules" class="code-box rounded-2xl bg-black/55 border border-white/10 p-4 text-fuchsia-200 overflow-x-auto"></pre>
+      <div class="flex flex-wrap gap-2.5">
+        <button data-copy="out-rules" type="button" class="copy-btn px-4 py-2.5 rounded-2xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+          ルールJSONをコピー
+        </button>
+        <button id="btn-download-rules" type="button" class="px-4 py-2.5 rounded-2xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/10 transition">
+          database.rules.json を保存
+        </button>
+      </div>
+    </section>
+
+    <!-- 進捗バー -->
+    <footer class="glass rounded-2xl px-5 py-3.5 flex items-center justify-between gap-4 text-xs">
+      <span id="progress-text" class="text-gray-300 font-medium">完了: 0 / 3 ステップ</span>
+      <div class="w-40 h-2 rounded-full bg-white/10 overflow-hidden">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-400 via-pink-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 right-5 px-4 py-2.5 rounded-2xl bg-gray-900/95 text-white text-xs font-bold border border-white/15 shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const STORAGE_KEY = 'fb_security_wizard_v1';
+    const els = {
+      siteUrl: document.getElementById('site-url'),
+      authDomain: document.getElementById('auth-domain'),
+      dbNodes: document.getElementById('db-nodes'),
+      includeLocalhost: document.getElementById('include-localhost'),
+      includeWildcardSub: document.getElementById('include-wildcard-sub'),
+      outDomains: document.getElementById('out-domains'),
+      outReferrers: document.getElementById('out-referrers'),
+      outRules: document.getElementById('out-rules'),
+      ruleDesc: document.getElementById('rule-desc'),
+      progressText: document.getElementById('progress-text'),
+      progressBar: document.getElementById('progress-bar'),
+      toast: document.getElementById('toast'),
+      configPasteArea: document.getElementById('config-paste-area'),
+      configRawInput: document.getElementById('config-raw-input'),
+    };
+
+    function createDefaultState() {
+      return {
+        siteUrl: '',
+        authDomain: '',
+        dbNodes: '',
+        includeLocalhost: true,
+        includeWildcardSub: false,
+        ruleMode: 'auth_all',
+        checks: { domains: false, referrers: false, rules: false },
+      };
+    }
+
+    let state = createDefaultState();
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.remove('opacity-0');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => els.toast.classList.add('opacity-0'), 1800);
+    }
+
+    function parseHost(raw) {
+      const trimmed = (raw || '').trim();
+      if (!trimmed) return '';
+      try {
+        const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+        return new URL(withProto).hostname.toLowerCase();
+      } catch {
+        return trimmed.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
+      }
+    }
+
+    function buildOutputs() {
+      const siteHost = parseHost(state.siteUrl);
+      const authHost = parseHost(state.authDomain);
+
+      const domains = [];
+      if (siteHost) domains.push(siteHost);
+      if (authHost && authHost !== siteHost) domains.push(authHost);
+      if (state.includeLocalhost) {
+        domains.push('localhost');
+        domains.push('127.0.0.1');
+      }
+      els.outDomains.textContent = domains.length ? domains.join('\n') : '（サイトURL または authDomain を入力してください）';
+
+      const referrers = [];
+      if (siteHost) {
+        referrers.push(`https://${siteHost}/*`);
+        if (state.includeWildcardSub) referrers.push(`https://*.${siteHost}/*`);
+      }
+      if (authHost) {
+        const authRef = `https://${authHost}/*`;
+        if (!referrers.includes(authRef)) referrers.push(authRef);
+      }
+      if (state.includeLocalhost) {
+        referrers.push('http://localhost:*/*');
+        referrers.push('http://127.0.0.1:*/*');
+      }
+      els.outReferrers.textContent = referrers.length ? referrers.join('\n') : '（サイトURL または authDomain を入力してください）';
+
+      const nodes = (state.dbNodes || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const targetNodes = nodes.length ? nodes : ['items'];
+
+      const rulesObj = { rules: {} };
+      if (state.ruleMode === 'auth_all') {
+        els.ruleDesc.textContent = 'Googleログインなどで認証済みのユーザー（auth != null）のみ読み書きを許可します。';
+        targetNodes.forEach(node => {
+          rulesObj.rules[node] = {
+            '.read': 'auth != null',
+            '.write': 'auth != null',
+          };
+        });
+      } else if (state.ruleMode === 'owner_uid') {
+        els.ruleDesc.textContent = '各ノードの $uid 配下を本人のみ読み書き可能にします（ユーザー別データ向け）。';
+        targetNodes.forEach(node => {
+          rulesObj.rules[node] = {
+            '$uid': {
+              '.read': 'auth != null && auth.uid === $uid',
+              '.write': 'auth != null && auth.uid === $uid',
+            },
+          };
+        });
+      } else {
+        els.ruleDesc.textContent = 'users/$uid の accessDenied が false（または登録済み）の認証ユーザーのみ許可します。';
+        rulesObj.rules['users'] = {
+          '$uid': {
+            '.read': 'auth != null && auth.uid === $uid',
+            '.write': 'auth != null && auth.uid === $uid',
+          },
+        };
+        targetNodes.filter(n => n !== 'users').forEach(node => {
+          rulesObj.rules[node] = {
+            '.read': "auth != null && root.child('users/' + auth.uid + '/accessDenied').val() !== true",
+            '.write': "auth != null && root.child('users/' + auth.uid + '/accessDenied').val() !== true",
+          };
+        });
+      }
+      els.outRules.textContent = JSON.stringify(rulesObj, null, 2);
+
+      const done = Object.values(state.checks).filter(Boolean).length;
+      els.progressText.textContent = `完了: ${done} / 3 ステップ`;
+      els.progressBar.style.width = `${(done / 3) * 100}%`;
+
+      document.querySelectorAll('.rule-mode-btn').forEach(btn => {
+        const active = btn.dataset.ruleMode === state.ruleMode;
+        btn.className = active
+          ? 'rule-mode-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white'
+          : 'rule-mode-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 text-gray-300 hover:bg-white/15';
+      });
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function syncInputsFromState() {
+      els.siteUrl.value = state.siteUrl;
+      els.authDomain.value = state.authDomain;
+      els.dbNodes.value = state.dbNodes;
+      els.includeLocalhost.checked = state.includeLocalhost;
+      els.includeWildcardSub.checked = state.includeWildcardSub;
+      document.querySelectorAll('.step-check').forEach(cb => {
+        cb.checked = Boolean(state.checks[cb.dataset.step]);
+      });
+    }
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && typeof saved === 'object') {
+          state = { ...createDefaultState(), ...saved, checks: { ...createDefaultState().checks, ...(saved.checks || {}) } };
+        }
+      } catch {}
+    }
+
+    [els.siteUrl, els.authDomain, els.dbNodes].forEach(input => {
+      input.addEventListener('input', () => {
+        state.siteUrl = els.siteUrl.value;
+        state.authDomain = els.authDomain.value;
+        state.dbNodes = els.dbNodes.value;
+        saveState();
+        buildOutputs();
+      });
+    });
+
+    [els.includeLocalhost, els.includeWildcardSub].forEach(cb => {
+      cb.addEventListener('change', () => {
+        state.includeLocalhost = els.includeLocalhost.checked;
+        state.includeWildcardSub = els.includeWildcardSub.checked;
+        saveState();
+        buildOutputs();
+      });
+    });
+
+    document.querySelectorAll('.step-check').forEach(cb => {
+      cb.addEventListener('change', () => {
+        state.checks[cb.dataset.step] = cb.checked;
+        saveState();
+        buildOutputs();
+      });
+    });
+
+    document.querySelectorAll('.rule-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.ruleMode = btn.dataset.ruleMode;
+        saveState();
+        buildOutputs();
+      });
+    });
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const target = document.getElementById(btn.dataset.copy);
+        if (!target) return;
+        await navigator.clipboard.writeText(target.textContent);
+        showToast('クリップボードにコピーしました');
+      });
+    });
+
+    document.getElementById('btn-download-rules').addEventListener('click', () => {
+      const blob = new Blob([els.outRules.textContent], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'database.rules.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('database.rules.json を保存しました');
+    });
+
+    document.getElementById('btn-paste-config').addEventListener('click', () => {
+      els.configPasteArea.classList.toggle('hidden');
+    });
+
+    document.getElementById('btn-apply-config').addEventListener('click', () => {
+      const raw = els.configRawInput.value;
+      const authMatch = raw.match(/authDomain\s*[:=]\s*["']([^"']+)["']/i);
+      const projMatch = raw.match(/projectId\s*[:=]\s*["']([^"']+)["']/i);
+      if (authMatch) state.authDomain = authMatch[1];
+      if (!state.authDomain && projMatch) state.authDomain = `${projMatch[1]}.firebaseapp.com`;
+      syncInputsFromState();
+      saveState();
+      buildOutputs();
+      els.configPasteArea.classList.add('hidden');
+      showToast('authDomain を反映しました');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'firebase-security-preset.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('プリセットを書き出しました');
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        state = { ...createDefaultState(), ...parsed, checks: { ...createDefaultState().checks, ...(parsed.checks || {}) } };
+        syncInputsFromState();
+        saveState();
+        buildOutputs();
+        showToast('プリセットを読み込みました');
+      } catch {
+        showToast('JSONの読み込みに失敗しました');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-all').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = createDefaultState();
+      syncInputsFromState();
+      buildOutputs();
+      showToast('初期化しました');
+    });
+
+    loadState();
+    syncInputsFromState();
+    buildOutputs();
+  </script>
+</body>
+</html>
