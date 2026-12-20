@@ -94,8 +94,13 @@
                         <button id="logoutAppBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 border border-white/10 text-zinc-300 text-xs sm:text-sm font-medium transition cursor-pointer">
                             <span>ログアウト</span>
                         </button>
-                        <button id="loadJsonBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer">読み込み</button>
+                        <button id="loadJsonBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer" title="JSON/CSVファイルを読み込む">
+                            <span>JSON読込</span>
+                        </button>
                         <input id="loadDataFile" type="file" accept=".json,.csv,application/json,text/csv" class="hidden">
+                        <button id="exportJsonBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer" title="JSON形式でバックアップ書き出し">
+                            <span>JSON書き出し</span>
+                        </button>
                         <button id="exportCsvBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-white/10 text-zinc-200 text-xs sm:text-sm font-medium transition cursor-pointer" title="CSV形式でダウンロード">
                             <span>CSV保存</span>
                         </button>
@@ -179,7 +184,7 @@
                                     <span class="px-2 py-0.5 rounded bg-white/20 text-[11px] font-bold tracking-wider">EXCEL PREVIEW</span>
                                     <span id="excelFileNamePreview" class="text-xs sm:text-sm font-semibold truncate">食費レシート入力_全期間.xlsx</span>
                                 </div>
-                                <div class="flex items-center gap-3 text-[11px]">
+                                <div class="flex flex-wrap items-center gap-2 text-[11px]">
                                     <div id="autoFilterWrapper" class="hidden items-center gap-1.5 bg-black/20 px-2 py-1 rounded-lg">
                                         <label for="autoFilterSelect" class="font-semibold text-white/90">フィルタ:</label>
                                         <select id="autoFilterSelect" class="bg-zinc-900 text-white text-xs px-2 py-0.5 rounded border border-white/20 focus:outline-none">
@@ -189,7 +194,10 @@
                                             <option value="SEVENカード">SEVENカード</option>
                                         </select>
                                     </div>
-                                    <span>※ Firebase同期＆端末キャッシュ</span>
+                                    <span class="hidden md:inline">※ Firebase同期＆端末キャッシュ</span>
+                                    <button type="button" id="resetAccountPreviewBtn" class="px-2.5 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white font-semibold border border-white/20 transition cursor-pointer" title="現在開いているタブのプレビュー・データをリセット">
+                                        このタブをリセット
+                                    </button>
                                     <button type="button" id="toggleFullscreenPreviewBtn" class="px-2.5 py-1 rounded-lg bg-black/25 hover:bg-black/40 text-white font-semibold border border-white/20 transition cursor-pointer flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9V5.25A1.5 1.5 0 015.25 3.75H9m6 0h3.75a1.5 1.5 0 011.5 1.5V9m0 6v3.75a1.5 1.5 0 01-1.5 1.5H15m-6 0H5.25a1.5 1.5 0 01-1.5-1.5V15"></path>
@@ -386,7 +394,7 @@
                             <span class="text-[11px] text-zinc-500">Firebase同期 (<span id="activeAccountNameLabel">食費レシート入力</span>)</span>
                             <div class="flex items-center gap-2">
                                 <button type="button" id="loadSampleBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 border border-white/10 transition cursor-pointer">サンプル読込</button>
-                                <button type="button" id="clearAllBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition cursor-pointer">全削除</button>
+                                <button type="button" id="clearAllBtn" class="text-[11px] px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition cursor-pointer">このタブを全削除</button>
                             </div>
                         </div>
                     </section>
@@ -406,14 +414,14 @@
         <div class="modal-container" style="max-width: 380px;">
             <div class="modal-header">
                 <h3 id="modalTitle" class="modal-title">確認</h3>
-                <button id="modalCancelBtn" class="modal-close-btn">✕</button>
+                <button type="button" id="modalCancelBtn" class="modal-close-btn">✕</button>
             </div>
             <div class="modal-body">
                 <p id="modalMessage" class="text-sm text-zinc-300">本当に実行しますか？</p>
             </div>
             <div class="modal-footer">
-                <button id="modalCancelBtn2" class="secondary-btn">キャンセル</button>
-                <button id="modalConfirmBtn" class="send-btn-style" style="background: #e11d48;">実行する</button>
+                <button type="button" id="modalCancelBtn2" class="secondary-btn">キャンセル</button>
+                <button type="button" id="modalConfirmBtn" class="send-btn-style" style="background: #e11d48;">実行する</button>
             </div>
         </div>
     </div>
@@ -437,6 +445,6 @@
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <script type="module" src="./kakeibo-firebase.js"></script>
-<script src="./kakeibo.js"></script>
+    <script src="./kakeibo.js"></script>
 </body>
 </html>
