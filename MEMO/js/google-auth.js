@@ -1,6 +1,6 @@
 (() => {
   // Google Cloud Console で発行した OAuth 2.0 クライアントIDを設定してください
-  const GOOGLE_CLIENT_ID = window.GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+  const GOOGLE_CLIENT_ID = window.GOOGLE_CLIENT_ID || '798457900857-h76rto7ghvbv462ejoljttbsh1moa1ek.apps.googleusercontent.com';
   const SESSION_KEY = 'memo_google_user_v1';
 
   const lockScreen = document.getElementById('lock-screen');
@@ -118,7 +118,7 @@
   }
 
   function initGoogleAuth() {
-    if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('YOUR_GOOGLE_CLIENT_ID')) {
+    if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('798457900857-h76rto7ghvbv462ejoljttbsh1moa1ek.apps.googleusercontent.com')) {
       showAuthError('GOOGLE_CLIENT_ID が未設定です。本番利用前にクライアントIDを設定してください。');
     }
 
