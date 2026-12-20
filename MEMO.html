@@ -10,19 +10,19 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- PDF.js Library for Gallery PDF support -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Google Identity Services (Google認証) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
-      // 確実なワーカーの設定
-      if (typeof pdfjsLib !== 'undefined') {
-          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      }
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
   </script>
   <style>
     :root {
       --bg-color: #0b0f19;
       --surface-color: #131b2e;
-      --surface-glass: rgba(19, 27, 46, 0.75);
+      --surface-glass: rgba(19, 27, 46, 0.78);
       --primary-gradient: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
-      --primary-hover-gradient: linear-gradient(135deg, #9333ea 0%, #db2777 50%, #2563eb 100%);
       --accent-purple: #a855f7;
       --accent-pink: #ec4899;
       --accent-blue: #3b82f6;
@@ -30,15 +30,13 @@
       --text-color: #f1f5f9;
       --text-muted: #94a3b8;
       --border-color: rgba(255, 255, 255, 0.08);
-      --border-glow: rgba(168, 85, 247, 0.3);
-      --chat-bg: #0b0f19;
-      --my-msg-gradient: linear-gradient(135deg, #9333ea 0%, #db2777 100%);
+      --border-glow: rgba(168, 85, 247, 0.35);
       --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.3);
-      --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(168, 85, 247, 0.15);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.52), 0 0 22px rgba(168, 85, 247, 0.16);
       --radius-sm: 8px;
       --radius-md: 14px;
       --radius-lg: 20px;
-      --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     * {
@@ -55,7 +53,6 @@
       flex-direction: column;
       height: 100vh;
       height: 100dvh;
-      position: relative;
       overflow: hidden;
     }
 
@@ -66,16 +63,15 @@
       width: 100%;
     }
 
-    /* あいことばロック画面 */
+    /* Google認証ロック画面 */
     #lock-screen {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background: #0D0D0F;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(168, 85, 247, 0.16), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.14), transparent 45%),
+        #0d0d0f;
       display: flex;
-      flex-direction: column;
       justify-content: center;
       align-items: center;
       z-index: 9999;
@@ -86,39 +82,31 @@
     .login-card {
       width: 100%;
       max-width: 420px;
-      background-color: #1C1C20;
+      background-color: #1c1c20;
       border-radius: 24px;
       padding: 32px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
-      border: 1px solid rgba(255, 255, 255, 0.05);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.07);
       display: flex;
       flex-direction: column;
       align-items: center;
-      position: relative;
-      transition: all 0.3s ease;
     }
 
     .login-icon-wrapper {
-      width: 80px;
-      height: 80px;
-      border-radius: 24px;
+      width: 78px;
+      height: 78px;
+      border-radius: 22px;
       background: var(--primary-gradient);
       padding: 2px;
-      box-shadow: 0 10px 20px rgba(168, 85, 247, 0.2);
-      margin-bottom: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.3s ease;
+      box-shadow: 0 10px 24px rgba(168, 85, 247, 0.25);
+      margin-bottom: 20px;
     }
-    .login-icon-wrapper:hover {
-      transform: scale(1.05);
-    }
+
     .login-icon-inner {
       width: 100%;
       height: 100%;
-      background-color: #1C1C20;
-      border-radius: 22px;
+      background-color: #1c1c20;
+      border-radius: 20px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -126,143 +114,109 @@
 
     .login-title {
       font-size: 1.75rem;
-      font-weight: 700;
+      font-weight: 800;
       color: #ffffff;
-      letter-spacing: -0.025em;
-      margin-bottom: 8px;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
     }
 
     .login-subtitle {
-      font-size: 0.95rem;
-      color: #A1A1AA;
+      font-size: 0.92rem;
+      color: #a1a1aa;
       text-align: center;
-      margin-bottom: 32px;
+      margin-bottom: 24px;
       line-height: 1.5;
     }
 
-    .login-form {
+    .google-auth-box {
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      align-items: center;
+      gap: 14px;
     }
 
-    .input-group {
+    #google-signin-button {
+      min-height: 44px;
       display: flex;
-      flex-direction: column;
-      gap: 8px;
+      justify-content: center;
+      align-items: center;
       width: 100%;
     }
 
-    .input-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: #A1A1AA;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding-left: 4px;
-    }
-
-    #pass-input {
+    .google-fallback-btn {
       width: 100%;
-      padding: 16px 20px;
-      background-color: #292930;
-      color: #ffffff;
-      border: 1px solid transparent;
-      border-radius: 16px;
-      font-size: 1rem;
-      outline: none;
-      transition: all 0.25s ease;
-      box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+      padding: 13px 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #ffffff;
+      color: #111827;
+      font-weight: 700;
+      font-size: 0.92rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: var(--transition);
     }
 
-    #pass-input::placeholder {
-      color: rgba(161, 161, 170, 0.5);
-    }
-
-    #pass-input:focus {
-      border-color: #ec4899;
-      box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.2), inset 0 2px 4px rgba(0,0,0,0.2);
+    .google-fallback-btn:hover {
+      background: #f3f4f6;
+      transform: translateY(-1px);
     }
 
     .remember-container {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 0.9rem;
-      color: #A1A1AA;
+      font-size: 0.88rem;
+      color: #a1a1aa;
       cursor: pointer;
       user-select: none;
-      transition: var(--transition);
-      padding-left: 4px;
+      margin-top: 4px;
     }
-    .remember-container:hover {
-      color: #ffffff;
-    }
+
     .remember-container input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       accent-color: #ec4899;
       cursor: pointer;
-      border-radius: 4px;
     }
 
-    #pass-btn {
-      width: 100%;
-      margin-top: 8px;
-      padding: 16px 24px;
-      border-radius: 16px;
-      background: var(--primary-gradient);
-      color: #ffffff;
-      border: none;
-      font-weight: 700;
-      font-size: 1rem;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      box-shadow: 0 4px 12px rgba(236, 72, 153, 0.3);
-      letter-spacing: 0.03em;
-    }
-    #pass-btn:hover {
-      opacity: 0.95;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(236, 72, 153, 0.4);
-    }
-    #pass-btn:active {
-      transform: translateY(0);
-    }
-
-    #pass-error {
-      color: var(--danger-color);
-      font-size: 0.85rem;
+    #auth-error {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
       display: none;
-      font-weight: 500;
+      width: 100%;
       text-align: center;
-      margin-top: 4px;
+      line-height: 1.45;
     }
 
     .login-footer {
       width: 100%;
-      margin-top: 32px;
+      margin-top: 26px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       font-size: 0.75rem;
-      color: rgba(161, 161, 170, 0.6);
+      color: rgba(161, 161, 170, 0.7);
     }
 
     .admin-link {
       background: none;
       border: none;
-      color: #A1A1AA;
+      color: #a1a1aa;
       font-size: 0.8rem;
       cursor: pointer;
       text-decoration: underline;
-      transition: var(--transition);
     }
-    .admin-link:hover {
-      color: #ffffff;
-    }
+    .admin-link:hover { color: #ffffff; }
 
     /* アプリ本体 */
     #app-content {
@@ -285,7 +239,7 @@
       flex-direction: column;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at bottom right, rgba(168, 85, 247, 0.03), transparent 60%);
+      background: radial-gradient(circle at bottom right, rgba(168, 85, 247, 0.05), transparent 60%);
     }
 
     header {
@@ -301,54 +255,78 @@
       z-index: 10;
       box-shadow: var(--shadow-sm);
     }
+
     .header-left {
       display: flex;
       align-items: center;
       gap: 14px;
     }
-    .header-title-container {
-      display: flex;
-      flex-direction: column;
-    }
+
     .header-title {
       font-size: 1.15rem;
       font-weight: 800;
       background: var(--primary-gradient);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      line-height: 1.2;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
     }
+
     .header-right-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
+
+    .user-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-color);
+      font-size: 0.78rem;
+      color: #e2e8f0;
+      max-width: 210px;
+    }
+
+    .user-badge img {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .user-badge span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .btn-logout {
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border-color);
       color: var(--text-muted);
-      padding: 7px 14px;
+      padding: 7px 12px;
       border-radius: var(--radius-sm);
       cursor: pointer;
       font-size: 0.8rem;
-      font-weight: 500;
+      font-weight: 600;
       transition: var(--transition);
     }
+
     .btn-logout:hover {
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.12);
       color: var(--text-color);
-      border-color: rgba(255, 255, 255, 0.2);
     }
 
     .hamburger-btn {
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border-color);
       color: var(--accent-purple);
-      font-size: 1.3rem;
+      font-size: 1.25rem;
       cursor: pointer;
       width: 38px;
       height: 38px;
@@ -358,28 +336,19 @@
       border-radius: var(--radius-sm);
       transition: var(--transition);
     }
-    .hamburger-btn:hover {
-      background: rgba(168, 85, 247, 0.15);
-      border-color: var(--border-glow);
-    }
+
     .overlay {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
+      inset: 0;
       background-color: rgba(0, 0, 0, 0.7);
       backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
       z-index: 1000;
       opacity: 0;
       visibility: hidden;
-      transition: opacity 0.3s ease, visibility 0.3s ease;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
     }
-    .overlay.active {
-      opacity: 1;
-      visibility: visible;
-    }
+    .overlay.active { opacity: 1; visibility: visible; }
+
     .sidebar {
       position: fixed;
       top: 0;
@@ -389,14 +358,12 @@
       background-color: #111827;
       border-right: 1px solid var(--border-color);
       z-index: 1001;
-      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
       display: flex;
       flex-direction: column;
-      box-shadow: 5px 0 25px rgba(0,0,0,0.6);
     }
-    .sidebar.open {
-      transform: translateX(280px);
-    }
+    .sidebar.open { transform: translateX(280px); }
+
     .sidebar-header {
       padding: 20px;
       background-color: #1f293d;
@@ -406,48 +373,46 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       font-size: 1.05rem;
-      letter-spacing: 0.03em;
     }
+
     .sidebar-menu {
       list-style: none;
       padding: 12px 0;
-      margin: 0;
       overflow-y: auto;
     }
+
     .sidebar-menu li a {
       display: block;
-      padding: 13px 22px;
+      padding: 12px 22px;
       color: var(--text-muted);
       text-decoration: none;
-      font-size: 0.93rem;
+      font-size: 0.92rem;
       border-left: 3px solid transparent;
       transition: var(--transition);
-      font-weight: 500;
     }
-    .sidebar-menu li a:hover,
-    .sidebar-menu li a:active {
+    .sidebar-menu li a:hover {
       background-color: rgba(255, 255, 255, 0.04);
       color: var(--text-color);
     }
-    .sidebar-menu li a.sidebar-link.current {
-      background: linear-gradient(90deg, rgba(168, 85, 247, 0.15) 0%, transparent 100%);
+    .sidebar-menu li a.current {
+      background: linear-gradient(90deg, rgba(168, 85, 247, 0.16) 0%, transparent 100%);
       color: var(--accent-purple);
       border-left-color: var(--accent-purple);
       font-weight: 700;
     }
 
-    /* 並び替えバー */
     .memo-sort-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       padding: 10px 20px;
-      background-color: rgba(19, 27, 46, 0.55);
+      background-color: rgba(19, 27, 46, 0.58);
       border-bottom: 1px solid var(--border-color);
       flex-shrink: 0;
       flex-wrap: wrap;
     }
+
     .memo-sort-label {
       font-size: 0.78rem;
       font-weight: 600;
@@ -456,12 +421,14 @@
       align-items: center;
       gap: 6px;
     }
+
     .memo-sort-controls {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
     }
+
     .sort-mode-btn {
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border-color);
@@ -472,21 +439,14 @@
       font-weight: 600;
       cursor: pointer;
       transition: var(--transition);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .sort-mode-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-color);
     }
     .sort-mode-btn.active {
-      background: rgba(168, 85, 247, 0.18);
-      border-color: rgba(168, 85, 247, 0.5);
+      background: rgba(168, 85, 247, 0.2);
+      border-color: rgba(168, 85, 247, 0.55);
       color: #e9d5ff;
     }
 
-   #chat-box {
+    #chat-box {
       flex: 1;
       padding: 18px 20px;
       overflow-y: auto;
@@ -497,17 +457,14 @@
       scroll-behavior: smooth;
     }
 
-    /* PCなど横幅が広い画面では3列表示 */
     @media (min-width: 900px) {
       #chat-box {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
     }
 
-    /* タイルのメモカード表示 */
     .message {
       width: 100%;
-      max-width: 100%;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -517,151 +474,47 @@
       padding: 14px 16px;
       box-shadow: var(--shadow-sm);
       transition: var(--transition);
-      animation: fadeIn 0.25s ease-out;
     }
     .message:hover {
-      border-color: rgba(168, 85, 247, 0.35);
+      border-color: var(--border-glow);
       box-shadow: var(--shadow-lg);
     }
-    .message.dragging {
-      opacity: 0.55;
-      border-color: var(--accent-purple);
-    }
-    .message.drag-over {
-      border-top: 2px solid var(--accent-pink);
-    }
+    .message.dragging { opacity: 0.55; border-color: var(--accent-purple); }
+    .message.drag-over { border-top: 2px solid var(--accent-pink); }
 
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* 内側の角丸枠・背景・余白をなくしてタイルに直接テキスト表示 */
     .bubble {
       width: 100%;
-      padding: 0;
-      border-radius: 0;
       font-size: 0.95rem;
       line-height: 1.55;
       word-break: break-word;
       white-space: pre-wrap;
-      background: transparent;
-      color: var(--text-color);
-      border: none;
-      box-shadow: none;
     }
-    .bubble.stamp-bubble {
-      background: transparent !important;
-      padding: 6px 2px;
-      box-shadow: none !important;
-      border: none !important;
-    }
+    .bubble.stamp-bubble { padding: 6px 2px; }
 
     .meta-info {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       margin-top: 10px;
       padding: 6px 4px 0;
       border-top: 1px solid rgba(255, 255, 255, 0.05);
       justify-content: flex-end;
       flex-wrap: wrap;
     }
-    .timestamp {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      font-weight: 500;
-      margin-right: auto;
-    }
+    .timestamp { font-size: 0.72rem; color: var(--text-muted); margin-right: auto; }
+
     .delete-btn, .edit-btn, .copy-btn, .move-up-btn, .move-down-btn, .drag-handle-btn {
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.08);
       color: var(--text-muted);
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       cursor: pointer;
       padding: 3px 9px;
       border-radius: 6px;
-      text-decoration: none;
-      font-weight: 500;
-      transition: var(--transition);
-      opacity: 0.9;
-    }
-    .drag-handle-btn {
-      cursor: grab;
-    }
-    .drag-handle-btn:active {
-      cursor: grabbing;
-    }
-    .delete-btn:hover, .edit-btn:hover, .copy-btn:hover, .move-up-btn:hover, .move-down-btn:hover, .drag-handle-btn:hover {
-      opacity: 1;
-      color: #fff;
-      background: rgba(168, 85, 247, 0.16);
-      border-color: rgba(168, 85, 247, 0.4);
-    }
-    .delete-btn:hover {
-      color: #fda4af;
-      background: rgba(244, 63, 94, 0.18);
-      border-color: rgba(244, 63, 94, 0.4);
-    }
-
-    .edit-container {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      width: 100%;
-    }
-    .edit-textarea {
-      background-color: rgba(0, 0, 0, 0.25);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: var(--radius-sm);
-      padding: 10px;
-      color: #fff;
-      font-size: 0.95rem;
-      resize: vertical;
-      outline: none;
-      font-family: inherit;
-      line-height: 1.4;
-      min-height: 70px;
-      width: 100%;
       transition: var(--transition);
     }
-    .edit-textarea:focus {
-      border-color: #fff;
-      box-shadow: 0 0 10px rgba(255,255,255,0.2);
-    }
-    .edit-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-    }
-    .edit-save-btn {
-      background: #ffffff;
-      color: #0b0f19;
-      border: none;
-      border-radius: 6px;
-      padding: 5px 12px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: var(--transition);
-    }
-    .edit-save-btn:hover {
-      background: #f1f5f9;
-      transform: translateY(-1px);
-    }
-    .edit-cancel-btn {
-      background: rgba(255, 255, 255, 0.1);
-      color: var(--text-color);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 6px;
-      padding: 5px 12px;
-      font-size: 0.8rem;
-      cursor: pointer;
-      transition: var(--transition);
-    }
-    .edit-cancel-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
-    }
+    .drag-handle-btn { cursor: grab; }
+    .drag-handle-btn:active { cursor: grabbing; }
 
     .chat-image {
       max-width: 100%;
@@ -670,56 +523,31 @@
       margin-bottom: 6px;
       display: block;
       object-fit: contain;
-      box-shadow: var(--shadow-sm);
     }
-    .chat-stamp {
-      max-width: 170px;
-      max-height: 170px;
-      display: block;
-      user-select: none;
-      pointer-events: none;
-      object-fit: contain;
-      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3));
-    }
-    .chat-link {
-      color: #c084fc;
-      text-decoration: underline;
-      word-break: break-all;
-      font-weight: 500;
-    }
-    .chat-link:hover {
-      color: #f0abfc;
-    }
+    .chat-stamp { max-width: 170px; max-height: 170px; object-fit: contain; user-select: none; }
+    .chat-link { color: #c084fc; text-decoration: underline; word-break: break-all; }
+
     .file-attachment {
       display: flex;
       align-items: center;
       gap: 10px;
-      background-color: rgba(0, 0, 0, 0.2);
+      background-color: rgba(0, 0, 0, 0.22);
       padding: 10px 14px;
       border-radius: var(--radius-sm);
       margin-bottom: 6px;
-      border: 1px solid rgba(255,255,255,0.08);
-    }
-    .file-name {
-      font-size: 0.88rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 100%;
-      font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     footer {
       background-color: var(--surface-glass);
       backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
       padding: 14px 20px;
       border-top: 1px solid var(--border-color);
       display: flex;
       align-items: flex-end;
       gap: 10px;
-      box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
     }
+
     textarea {
       flex: 1;
       background-color: rgba(255, 255, 255, 0.05);
@@ -734,13 +562,9 @@
       max-height: 120px;
       font-family: inherit;
       line-height: 1.4;
-      transition: var(--transition);
     }
-    textarea:focus {
-      border-color: var(--accent-purple);
-      background-color: rgba(255, 255, 255, 0.08);
-      box-shadow: 0 0 12px rgba(168, 85, 247, 0.2);
-    }
+    textarea:focus { border-color: var(--accent-purple); }
+
     button.send-btn-style {
       background: var(--primary-gradient);
       color: #fff;
@@ -749,20 +573,10 @@
       padding: 0 20px;
       height: 42px;
       font-weight: 700;
-      font-size: 0.95rem;
       cursor: pointer;
-      transition: var(--transition);
       flex-shrink: 0;
-      box-shadow: var(--shadow-sm);
     }
-    button.send-btn-style:hover {
-      opacity: 0.95;
-      transform: translateY(-1px);
-      box-shadow: var(--shadow-lg);
-    }
-    button.send-btn-style:active {
-      transform: translateY(0);
-    }
+
     button.icon-btn-style, label.icon-btn-style {
       background-color: rgba(255, 255, 255, 0.05);
       color: var(--accent-purple);
@@ -770,30 +584,19 @@
       border-radius: var(--radius-md);
       width: 42px;
       height: 42px;
-      font-size: 1.15rem;
+      font-size: 1.1rem;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      transition: var(--transition);
-    }
-    button.icon-btn-style:hover, label.icon-btn-style:hover {
-      background-color: rgba(168, 85, 247, 0.15);
-      border-color: var(--border-glow);
-      color: #d8b4fe;
-      transform: translateY(-1px);
     }
 
     .modal-overlay {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
+      inset: 0;
       background-color: rgba(0, 0, 0, 0.75);
       backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
       z-index: 10000;
       display: flex;
       justify-content: center;
@@ -801,12 +604,10 @@
       padding: 16px;
       opacity: 0;
       visibility: hidden;
-      transition: opacity 0.3s ease, visibility 0.3s ease;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
     }
-    .modal-overlay.active {
-      opacity: 1;
-      visibility: visible;
-    }
+    .modal-overlay.active { opacity: 1; visibility: visible; }
+
     .modal-container {
       background-color: #131b2e;
       border: 1px solid var(--border-color);
@@ -816,14 +617,7 @@
       max-height: 90vh;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(168, 85, 247, 0.1);
       overflow: hidden;
-      animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    @keyframes modalSlideUp {
-      from { opacity: 0; transform: scale(0.95) translateY(15px); }
-      to { opacity: 1; transform: scale(1) translateY(0); }
     }
 
     .modal-header {
@@ -835,101 +629,31 @@
       align-items: center;
     }
     .modal-title {
-      font-size: 1.1rem;
+      font-size: 1.08rem;
       font-weight: 700;
       background: var(--primary-gradient);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      letter-spacing: 0.03em;
     }
     .modal-close-btn {
-      background: rgba(255,255,255,0.05);
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border-color);
       color: var(--text-muted);
       width: 32px;
       height: 32px;
       border-radius: 50%;
-      font-size: 1rem;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: var(--transition);
     }
-    .modal-close-btn:hover {
-      background: rgba(255,255,255,0.1);
-      color: #fff;
-    }
-    .modal-body {
-      padding: 20px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .section-title {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-    .palette-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .palette-btn {
-      background-color: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-sm);
-      height: 40px;
-      padding: 0 12px;
-      font-size: 1.15rem;
-      color: var(--text-color);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: var(--transition);
-    }
-    .palette-btn:hover {
-      background-color: rgba(168, 85, 247, 0.15);
-      border-color: var(--border-glow);
-      transform: translateY(-2px);
-    }
-    .kaimoji-btn {
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
-    .modal-textarea {
-      width: 100%;
-      height: 130px;
-      background-color: rgba(0, 0, 0, 0.25);
-      color: #fff;
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-md);
-      padding: 12px 14px;
-      font-size: 0.95rem;
-      resize: vertical;
-      outline: none;
-      line-height: 1.4;
-      font-family: inherit;
-    }
+    .modal-body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
     .modal-footer {
       padding: 14px 20px;
       border-top: 1px solid var(--border-color);
       background-color: #131b2e;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      justify-content: flex-end;
       gap: 10px;
     }
-    .modal-footer-right {
-      display: flex;
-      gap: 10px;
-    }
+
     .secondary-btn {
       background-color: rgba(255, 255, 255, 0.05);
       color: var(--text-color);
@@ -939,99 +663,65 @@
       font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
-      transition: var(--transition);
-    }
-    .secondary-btn:hover {
-      background-color: rgba(255, 255, 255, 0.1);
     }
 
-    .stamp-nav-btn {
-      background: var(--primary-gradient);
-      color: #fff;
-      border: none;
+    .section-title { font-size: 0.82rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+    .palette-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .palette-btn {
+      background-color: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-color);
       border-radius: var(--radius-sm);
-      padding: 8px 14px;
-      font-weight: 700;
-      font-size: 0.85rem;
+      height: 38px;
+      padding: 0 12px;
+      color: var(--text-color);
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: var(--transition);
-      box-shadow: var(--shadow-sm);
     }
-    .stamp-nav-btn:hover {
-      opacity: 0.95;
+    .modal-textarea {
+      width: 100%;
+      height: 120px;
+      background-color: rgba(0, 0, 0, 0.25);
+      color: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      resize: vertical;
     }
-    .history-header-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
+
     .history-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-      gap: 14px;
-      max-height: 380px;
+      gap: 12px;
+      max-height: 360px;
       overflow-y: auto;
-      padding: 6px;
     }
     .history-card {
       border: 1px solid var(--border-color);
       border-radius: var(--radius-md);
       padding: 10px;
-      background-color: rgba(255, 255, 255, 0.02);
       display: flex;
       flex-direction: column;
-      align-items: center;
       gap: 8px;
     }
     .history-img-wrapper {
-      width: 100%;
-      height: 90px;
+      height: 88px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background-color: #0b0f19;
+      background: #0b0f19;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--border-color);
     }
-    .history-img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-    }
-    .history-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      width: 100%;
-    }
+    .history-img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .history-action-btn {
-      background-color: rgba(255, 255, 255, 0.05);
-      color: var(--text-color);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
       border: 1px solid var(--border-color);
       border-radius: 6px;
-      padding: 6px 8px;
+      padding: 6px;
       font-size: 0.75rem;
-      font-weight: 600;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
     }
-    .history-action-btn.send { 
-      background: var(--primary-gradient); 
-      border: none; 
-      color: #fff; 
-    }
-    .history-action-btn.del { 
-      background-color: rgba(244, 63, 94, 0.15); 
-      border-color: rgba(244, 63, 94, 0.3); 
-      color: #fb7185; 
-    }
+    .history-action-btn.send { background: var(--primary-gradient); border: none; }
+    .history-action-btn.del { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
 
     .stamp-canvas-container {
       position: relative;
@@ -1042,173 +732,83 @@
       border: 1px solid var(--border-color);
       border-radius: var(--radius-md);
       overflow: hidden;
-      box-shadow: var(--shadow-sm);
     }
-    .stamp-canvas-layer {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      cursor: crosshair;
-    }
+    .stamp-canvas-layer { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+
     .layer-panel-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 8px 12px;
-      background: rgba(255,255,255,0.03);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-sm);
-      cursor: pointer;
-      transition: var(--transition);
-    }
-    .layer-panel-item.active {
-      border-color: var(--accent-purple);
-      background: rgba(168, 85, 247, 0.1);
-    }
-    
-    .admin-user-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px;
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-sm);
-      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .layer-panel-item.active { border-color: var(--accent-purple); background: rgba(168, 85, 247, 0.12); }
+
+    .calendar-cell {
+      background-color: rgba(19, 27, 46, 0.45);
+      border: 1px solid var(--border-color);
+      overflow-y: auto;
+      min-height: 130px;
+      height: 130px;
+    }
+    .calendar-cell.other-month { opacity: 0.35; }
+    .calendar-cell.today { border: 1.5px solid rgba(168, 85, 247, 0.7); }
+    .event-pill { font-size: 0.72rem; padding: 3px 6px; border-radius: 6px; margin-bottom: 2px; cursor: pointer; white-space: pre-wrap; }
+    .color-blue { background: rgba(59, 130, 246, 0.25); color: #93c5fd; border-left: 3px solid #3b82f6; }
+    .color-yellow { background: rgba(234, 179, 8, 0.25); color: #fde047; border-left: 3px solid #eab308; }
+    .color-red { background: rgba(244, 63, 94, 0.25); color: #fecdd3; border-left: 3px solid #f43f5e; }
+    .color-select-btn { opacity: 0.55; border: 2px solid transparent; }
+    .color-select-btn.selected { opacity: 1; border-color: #ffffff; }
+    .view-btn { padding: 6px 14px; font-size: 0.85rem; border-radius: 10px; color: var(--text-muted); cursor: pointer; background: transparent; border: none; }
+    .view-btn.active { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; font-weight: 600; }
+    .input-field-cal {
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #fff;
+      font-size: 0.95rem;
+      width: 100%;
     }
     .admin-setting-card {
       background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-sm);
-      padding: 16px;
-      margin-bottom: 16px;
+      padding: 14px 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
     }
-    
-    .toggle-switch-label {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      cursor: pointer;
-    }
-    .toggle-switch-input {
-      position: absolute;
-      opacity: 0;
-      width: 0;
-      height: 0;
-      cursor: pointer;
-    }
-    .toggle-switch-slider {
-      width: 40px;
-      height: 22px;
-      background: #292930;
-      border-radius: 999px;
-      position: relative;
-      transition: background-color 0.2s;
-    }
+    .toggle-switch-label { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+    .toggle-switch-input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .toggle-switch-slider { width: 40px; height: 22px; background: #292930; border-radius: 999px; position: relative; }
     .toggle-switch-slider::after {
       content: '';
       position: absolute;
       top: 2px;
       left: 2px;
-      background: #ffffff;
-      border-radius: 50%;
-      height: 18px;
       width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
       transition: transform 0.2s;
     }
-    .toggle-switch-input:checked + .toggle-switch-slider {
-      background: #9333ea;
-    }
-    .toggle-switch-input:checked + .toggle-switch-slider::after {
-      transform: translateX(18px);
-    }
-
-    .calendar-cell {
-      background-color: rgba(19, 27, 46, 0.4);
-      border: 1px solid var(--border-color);
-      transition: all 0.15s ease;
-      position: relative;
-      overflow-y: auto;
-      min-height: 135px;
-      height: 135px;
-    }
-    .calendar-cell:hover {
-      background-color: rgba(30, 41, 59, 0.6);
-      border-color: rgba(168, 85, 247, 0.3);
-    }
-    .calendar-cell.other-month {
-      opacity: 0.35;
-      background-color: rgba(11, 15, 25, 0.6);
-    }
-    .calendar-cell.today {
-      background-color: rgba(168, 85, 247, 0.08);
-      border: 1.5px solid rgba(168, 85, 247, 0.6);
-    }
-    .calendar-cell.today .day-number {
-      background: var(--primary-gradient);
-      color: #fff;
-      border-radius: 50%;
-      width: 28px;
-      height: 28px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: bold;
-      box-shadow: 0 2px 8px rgba(168, 85, 247, 0.4);
-    }
-    .event-pill {
-      font-size: 0.72rem;
-      padding: 3px 6px;
-      border-radius: 6px;
-      margin-bottom: 2px;
-      cursor: pointer;
-      white-space: pre-wrap;
-      word-break: break-all;
-      transition: transform 0.15s, opacity 0.15s;
-      line-height: 1.2;
-    }
-    .event-pill:hover { opacity: 0.9; }
-    .event-card-full {
-      font-size: 0.78rem;
-      padding: 6px 10px;
-      border-radius: 8px;
-      margin-bottom: 4px;
-      cursor: pointer;
-      white-space: pre-wrap;
-      word-break: break-all;
-      transition: transform 0.15s, opacity 0.15s;
-      line-height: 1.3;
-    }
-    .event-card-full:hover { opacity: 0.9; }
-
-    .color-blue { background: rgba(59, 130, 246, 0.25); color: #93c5fd; border-left: 3px solid #3b82f6; }
-    .color-yellow { background: rgba(234, 179, 8, 0.25); color: #fde047; border-left: 3px solid #eab308; }
-    .color-red { background: rgba(244, 63, 94, 0.25); color: #fecdd3; border-left: 3px solid #f43f5e; }
-    .color-select-btn { transition: all 0.2s; opacity: 0.5; border: 2px solid transparent; }
-    .color-select-btn.selected { opacity: 1; border-color: #ffffff; box-shadow: 0 0 12px rgba(168, 85, 247, 0.4); transform: scale(1.05); }
-    .view-btn { padding: 6px 14px; font-size: 0.85rem; border-radius: 10px; color: var(--text-muted); cursor: pointer; transition: all 0.2s; background: transparent; border: none; }
-    .view-btn.active { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); font-weight: 600; }
-    .input-field-cal { background-color: var(--bg-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 14px; color: #fff; font-size: 0.95rem; outline: none; transition: all 0.2s; width: 100%; position: relative; }
-    .input-field-cal:focus { border-color: var(--accent-purple); box-shadow: 0 0 12px rgba(168, 85, 247, 0.3); }
-    .input-field-cal::-webkit-calendar-picker-indicator {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
-    }
+    .toggle-switch-input:checked + .toggle-switch-slider { background: #9333ea; }
+    .toggle-switch-input:checked + .toggle-switch-slider::after { transform: translateX(18px); }
   </style>
 </head>
 <body>
-
   <div class="app-container" id="app-container">
     <div id="overlay" class="overlay"></div>
-    <aside id="sidebar" class="sidebar">
+
+    <aside id="sidebar" class="sidebar" aria-label="ナビゲーションメニュー">
       <div class="sidebar-header">MENU</div>
       <ul class="sidebar-menu">
-        <li><a href="https://hinatabokko-jp.github.io/hinatabokko-app2/page30.html" class="sidebar-link current">MEMO</a></li>
+        <li><a href="https://hinatabokko-jp.github.io/hinatabokko-app2/page30.html" class="current">MEMO</a></li>
         <li><a href="https://hinatabokko-jp.github.io/hinatabokko-app2/Gallery/Gallery.html">Gallery</a></li>
         <li><a href="https://hinatabokko-jp.github.io/hinatabokko-app2/recipe.html">recipe</a></li>
         <li><a href="https://hinatabokko-jp.github.io/hinatabokko-app2/menu.html">menu</a></li>
@@ -1238,12 +838,12 @@
       </ul>
     </aside>
 
-    <!-- あいことばロック画面 -->
-    <div id="lock-screen">
+    <!-- Google認証ロック画面 -->
+    <div id="lock-screen" role="dialog" aria-modal="true" aria-labelledby="login-title">
       <div class="login-card">
         <div class="login-icon-wrapper">
           <div class="login-icon-inner">
-            <svg style="width: 36px; height: 36px;" fill="none" stroke="url(#icon-gradient)" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <svg style="width: 36px; height: 36px;" fill="none" stroke="url(#icon-gradient)" viewBox="0 0 24 24">
               <defs>
                 <linearGradient id="icon-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="#a855f7" />
@@ -1256,32 +856,27 @@
           </div>
         </div>
 
-        <h1 class="login-title">MEMO</h1>
-        <p class="login-subtitle">自分のメモの記録保管用</p>
+        <h1 id="login-title" class="login-title">MEMO</h1>
+        <p class="login-subtitle">Googleアカウントでログインして<br>自分のメモ・予定にアクセス</p>
 
-        <div class="login-form">
-          <div class="input-group">
-            <label for="pass-input" class="input-label">あいことば</label>
-            <input 
-              type="password" 
-              id="pass-input" 
-              placeholder="あいことばを入力" 
-              autocomplete="off"
-            />
-          </div>
+        <div class="google-auth-box">
+          <div id="google-signin-button"></div>
+          <button type="button" id="google-fallback-btn" class="google-fallback-btn">
+            <i class="fa-brands fa-google"></i>
+            <span>Googleでログイン</span>
+          </button>
 
           <label class="remember-container">
-            <input type="checkbox" id="remember-me-checkbox">
-            次回から自動でログインする
+            <input type="checkbox" id="remember-me-checkbox" checked>
+            次回からログイン状態を保持する
           </label>
 
-          <button id="pass-btn">入室する</button>
-          <div id="pass-error">あいことばが違います</div>
+          <div id="auth-error"></div>
         </div>
 
         <div class="login-footer">
-          <span>Secure Storage</span>
-          <button id="open-admin-login-modal" class="admin-link">管理画面へ</button>
+          <span>Google Identity Services Protected</span>
+          <button type="button" id="open-admin-login-modal" class="admin-link">管理画面へ</button>
         </div>
       </div>
     </div>
@@ -1291,21 +886,19 @@
       <header>
         <div class="header-left">
           <button id="hamburger-btn" class="hamburger-btn" aria-label="メニューを開く">☰</button>
-          <div class="header-title-container">
-            <div class="header-title">
-              MEMO
-            </div>
-          </div>
+          <div class="header-title">MEMO</div>
         </div>
+
         <div class="header-right-actions">
-          <!-- 生理の記録をするモーダルを表示するためのボタン（ウサギの絵文字） -->
-          <button id="period-modal-open-btn" class="btn-logout" title="生理管理" onclick="PeriodModal.open()" style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.4); color: #d8b4fe;">🐰</button>
-          <!-- ノートの絵文字ボタンを追加（月ごとの予定モーダルを開く） -->
-          <button id="monthly-checklist-modal-open-btn" class="btn-logout" title="ToDoList" style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.4); color: #d8b4fe;">📖</button>
-          <!-- ギャラリーを開くボタン -->
-          <a href="https://hinatabokko-jp.github.io/hinatabokko-app2/Gallery/Gallery.html" class="btn-logout" title="ギャラリーを開く" style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.4); color: #d8b4fe; text-decoration: none;">🖼️</a>
-          <button id="calendar-modal-open-btn" class="btn-logout" title="カレンダーを開く" style="display: inline-flex; align-items: center; justify-content: center; gap: 4px;">📅</button>
-          <button id="changeUserBtn" class="btn-logout">➡</button>
+          <div id="google-user-badge" class="user-badge" style="display: none;">
+            <img id="google-user-avatar" alt="ユーザーアイコン">
+            <span id="google-user-name"></span>
+          </div>
+          <button type="button" id="period-modal-open-btn" class="btn-logout" title="生理管理" onclick="PeriodModal?.open?.()">🐰</button>
+          <button type="button" id="monthly-checklist-modal-open-btn" class="btn-logout" title="ToDoList">📖</button>
+          <a href="https://hinatabokko-jp.github.io/hinatabokko-app2/Gallery/Gallery.html" class="btn-logout" title="ギャラリーを開く" style="text-decoration: none;">🖼️</a>
+          <button type="button" id="calendar-modal-open-btn" class="btn-logout" title="カレンダーを開く">📅</button>
+          <button type="button" id="changeUserBtn" class="btn-logout" title="Googleログアウト">ログアウト</button>
         </div>
       </header>
 
@@ -1326,55 +919,45 @@
             <label for="file-input" class="icon-btn-style" title="ファイルを添付">📎</label>
             <input type="file" id="file-input" style="display: none;">
             <textarea id="message-input" placeholder="メモを入力..." rows="1"></textarea>
-            <button id="footer-stamp-history-btn" class="icon-btn-style" title="スタンプ履歴">🕒</button>
-            <button id="footer-stamp-open-btn" class="icon-btn-style" title="手描きスタンプ作成">🎨</button>
-            <button id="modal-open-btn" class="icon-btn-style" title="改行・絵文字">⏎</button>
-            <button id="send-btn" class="send-btn-style">送信</button>
+            <button type="button" id="footer-stamp-history-btn" class="icon-btn-style" title="スタンプ履歴">🕒</button>
+            <button type="button" id="footer-stamp-open-btn" class="icon-btn-style" title="手描きスタンプ作成">🎨</button>
+            <button type="button" id="modal-open-btn" class="icon-btn-style" title="改行・絵文字">⏎</button>
+            <button type="button" id="send-btn" class="send-btn-style">送信</button>
           </footer>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ToDoList用モーダル -->
+  <!-- ToDoListモーダル -->
   <div id="monthly-checklist-modal-overlay" class="modal-overlay">
     <div class="modal-container" style="max-width: 560px;">
       <div class="modal-header">
-        <div class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-          <span>📖</span> ToDoList
-        </div>
-        <button id="monthly-checklist-modal-close-x" class="modal-close-btn">✕</button>
+        <div class="modal-title">📖 ToDoList</div>
+        <button type="button" id="monthly-checklist-modal-close-x" class="modal-close-btn">✕</button>
       </div>
-
-      <!-- タブ切り替えボタン -->
       <div style="display: flex; background: #1a233a; border-bottom: 1px solid var(--border-color); padding: 0 16px; gap: 8px;">
-        <button id="tab-btn-1" class="view-btn active" style="border-radius: 0; border-bottom: 2px solid var(--accent-purple); padding: 10px 16px;">ToDoList</button>
-        <button id="tab-btn-2" class="view-btn" style="border-radius: 0; padding: 10px 16px;">月ごとの予定</button>
+        <button type="button" id="tab-btn-1" class="view-btn active">ToDoList</button>
+        <button type="button" id="tab-btn-2" class="view-btn">月ごとの予定</button>
       </div>
-
-      <div class="modal-body" style="gap: 12px; max-height: 55vh; overflow-y: auto;">
-        <!-- タブ1コンテンツ -->
+      <div class="modal-body" style="max-height: 55vh;">
         <div id="tab-content-1" style="display: flex; flex-direction: column; gap: 12px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
             <div class="section-title" style="margin-bottom: 0;">今月の確認項目</div>
-            <button id="monthly-reset-btn" class="secondary-btn" style="font-size: 0.75rem; color: #fb7185; border-color: rgba(244, 63, 94, 0.3);">チェックをすべてはずす</button>
+            <button type="button" id="monthly-reset-btn" class="secondary-btn" style="font-size: 0.75rem; color: #fb7185;">チェックをすべてはずす</button>
           </div>
           <div id="monthly-checklist-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
         </div>
-
-        <!-- タブ2コンテンツ -->
         <div id="tab-content-2" style="display: none; flex-direction: column; gap: 10px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
             <div class="section-title" style="margin-bottom: 0;">各月の予定</div>
-            <button id="monthly-reset-tab2-btn" class="secondary-btn" style="font-size: 0.75rem; color: #fb7185; border-color: rgba(244, 63, 94, 0.3);">チェックをすべてはずす</button>
+            <button type="button" id="monthly-reset-tab2-btn" class="secondary-btn" style="font-size: 0.75rem; color: #fb7185;">チェックをすべてはずす</button>
           </div>
           <div id="monthly-accordion-container" style="display: flex; flex-direction: column; gap: 8px;"></div>
         </div>
       </div>
-
       <div class="modal-footer">
-        <div></div>
-        <button id="monthly-checklist-close-btn" class="secondary-btn">閉じる</button>
+        <button type="button" id="monthly-checklist-close-btn" class="secondary-btn">閉じる</button>
       </div>
     </div>
   </div>
@@ -1384,7 +967,7 @@
     <div class="modal-container">
       <div class="modal-header">
         <div class="modal-title">改行・絵文字メモ作成</div>
-        <button id="modal-close-x" class="modal-close-btn">✕</button>
+        <button type="button" id="modal-close-x" class="modal-close-btn">✕</button>
       </div>
       <div class="modal-body">
         <div>
@@ -1401,12 +984,9 @@
         </div>
       </div>
       <div class="modal-footer">
-        <div></div>
-        <div class="modal-footer-right">
-          <button id="modal-clear-btn" class="secondary-btn">クリア</button>
-          <button id="modal-close-btn" class="secondary-btn">キャンセル</button>
-          <button id="modal-submit-btn" class="send-btn-style">送信</button>
-        </div>
+        <button type="button" id="modal-clear-btn" class="secondary-btn">クリア</button>
+        <button type="button" id="modal-close-btn" class="secondary-btn">キャンセル</button>
+        <button type="button" id="modal-submit-btn" class="send-btn-style">送信</button>
       </div>
     </div>
   </div>
@@ -1416,19 +996,18 @@
     <div class="modal-container">
       <div class="modal-header">
         <div class="modal-title">スタンプ履歴</div>
-        <button id="history-modal-close-x" class="modal-close-btn">✕</button>
+        <button type="button" id="history-modal-close-x" class="modal-close-btn">✕</button>
       </div>
       <div class="modal-body">
-        <div class="history-header-bar">
-          <button id="back-to-stamp-draw-btn" class="stamp-nav-btn">🎨 スタンプ作成へ</button>
-          <label for="stamp-upload-input" class="stamp-nav-btn" style="cursor: pointer;">📁 PNGを追加</label>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <button type="button" id="back-to-stamp-draw-btn" class="send-btn-style" style="padding: 0 14px; font-size: 0.85rem;">🎨 スタンプ作成へ</button>
+          <label for="stamp-upload-input" class="secondary-btn" style="cursor: pointer;">📁 PNGを追加</label>
           <input type="file" id="stamp-upload-input" accept="image/png,image/jpeg,image/webp" style="display: none;">
         </div>
         <div id="history-grid" class="history-grid"></div>
       </div>
       <div class="modal-footer">
-        <div></div>
-        <button id="history-modal-close-btn" class="secondary-btn">閉じる</button>
+        <button type="button" id="history-modal-close-btn" class="secondary-btn">閉じる</button>
       </div>
     </div>
   </div>
@@ -1438,32 +1017,26 @@
     <div class="modal-container" style="max-width: 480px;">
       <div class="modal-header">
         <div class="modal-title">手描きスタンプ作成</div>
-        <button id="stamp-modal-close-x" class="modal-close-btn">✕</button>
+        <button type="button" id="stamp-modal-close-x" class="modal-close-btn">✕</button>
       </div>
-      <div class="modal-body" style="gap: 12px;">
+      <div class="modal-body">
         <div class="stamp-canvas-container">
           <canvas id="layer-bottom" class="stamp-canvas-layer" width="250" height="250" style="z-index: 5;"></canvas>
           <canvas id="layer-top" class="stamp-canvas-layer" width="250" height="250" style="z-index: 10;"></canvas>
         </div>
-
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
           <div id="layer-item-1" class="layer-panel-item">
             <span style="font-size: 0.8rem; font-weight: 600;">レイヤー 1</span>
-            <div style="width: 32px; height: 32px; background: #0b0f19; border-radius: 4px; overflow: hidden; border: 1px solid var(--border-color);">
-              <img id="ps-preview-1" style="width: 100%; height: 100%; object-fit: contain;">
-            </div>
+            <img id="ps-preview-1" style="width: 32px; height: 32px; object-fit: contain; background: #0b0f19; border-radius: 4px;">
           </div>
           <div id="layer-item-2" class="layer-panel-item active">
             <span style="font-size: 0.8rem; font-weight: 600;">レイヤー 2</span>
-            <div style="width: 32px; height: 32px; background: #0b0f19; border-radius: 4px; overflow: hidden; border: 1px solid var(--border-color);">
-              <img id="ps-preview-2" style="width: 100%; height: 100%; object-fit: contain;">
-            </div>
+            <img id="ps-preview-2" style="width: 32px; height: 32px; object-fit: contain; background: #0b0f19; border-radius: 4px;">
           </div>
         </div>
-
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: center;">
-          <input type="color" id="stamp-color" value="#ffffff" style="width: 100%; height: 38px; background: none; border: 1px solid var(--border-color); border-radius: var(--radius-sm); cursor: pointer;">
-          <select id="brush-select" class="secondary-btn" style="height: 38px; font-size: 0.75rem; background-color: #000000; color: #ffffff;">
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+          <input type="color" id="stamp-color" value="#ffffff" style="width: 100%; height: 38px; background: none; border: 1px solid var(--border-color); border-radius: 8px;">
+          <select id="brush-select" class="secondary-btn" style="height: 38px; font-size: 0.75rem; background: #000; color: #fff;">
             <option value="pen">ペン</option>
             <option value="calligraphy-brush">カリグラフィ ブラシ</option>
             <option value="calligraphy-pen">カリグラフィ ペン</option>
@@ -1474,100 +1047,69 @@
             <option value="pencil">鉛筆</option>
             <option value="watercolor">水彩ブラシ</option>
           </select>
-          <button type="button" id="tool-fill" class="secondary-btn" style="height: 38px; font-size: 0.75rem;">塗り</button>
-          <button type="button" id="tool-eraser" class="secondary-btn" style="height: 38px; font-size: 0.75rem;">消しゴム</button>
+          <button type="button" id="tool-fill" class="secondary-btn">塗り</button>
+          <button type="button" id="tool-eraser" class="secondary-btn">消しゴム</button>
         </div>
-
         <div style="display: flex; gap: 12px; align-items: center;">
-          <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-            <span style="font-size: 0.7rem; color: var(--text-muted);">サイズ</span>
-            <input type="range" id="stamp-size" min="1" max="40" value="5" style="accent-color: var(--accent-purple);">
-          </div>
-          <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-            <span style="font-size: 0.7rem; color: var(--text-muted);">不透明度</span>
-            <input type="range" id="stamp-opacity" min="0.05" max="1" step="0.05" value="1" style="accent-color: var(--accent-purple);">
-          </div>
-          <button type="button" id="tool-clear" class="secondary-btn" style="height: 34px; font-size: 0.75rem; margin-top: auto;">クリア</button>
+          <label style="flex: 1; font-size: 0.72rem; color: var(--text-muted);">サイズ
+            <input type="range" id="stamp-size" min="1" max="40" value="5" style="width: 100%; accent-color: var(--accent-purple);">
+          </label>
+          <label style="flex: 1; font-size: 0.72rem; color: var(--text-muted);">不透明度
+            <input type="range" id="stamp-opacity" min="0.05" max="1" step="0.05" value="1" style="width: 100%; accent-color: var(--accent-purple);">
+          </label>
+          <button type="button" id="tool-clear" class="secondary-btn">クリア</button>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" id="back-to-comment-btn" class="secondary-btn" style="font-size: 0.75rem;">コメントへ</button>
-        <div class="modal-footer-right">
-          <button type="button" id="stamp-cancel-btn" class="secondary-btn">キャンセル</button>
-          <button type="button" id="stamp-submit-btn" class="send-btn-style">送信</button>
-        </div>
+        <button type="button" id="back-to-comment-btn" class="secondary-btn">コメントへ</button>
+        <button type="button" id="stamp-cancel-btn" class="secondary-btn">キャンセル</button>
+        <button type="button" id="stamp-submit-btn" class="send-btn-style">送信</button>
       </div>
     </div>
   </div>
 
   <!-- カレンダーモーダル -->
-  <div id="calendar-modal-overlay" class="modal-overlay" style="padding: 16px;">
-    <div class="modal-container" style="max-width: 900px; height: 85vh; width: calc(100% - 32px); margin: 0 auto;">
-      <div style="padding: 16px 24px; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; shrink: 0;">
-        <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
-          <div style="width: 32px; height: 32px; border-radius: 12px; padding: 2px; background: var(--primary-gradient);">
-            <div style="width: 100%; height: 100%; background: #131b2e; border-radius: 10px; display: flex; align-items: center; justify-content: center;">
-              <i class="fa-solid fa-calendar-days" style="color: #c084fc; font-size: 0.85rem;"></i>
-            </div>
-          </div>
-          <div style="font-size: 1.1rem; font-weight: 700; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Calendar</div>
+  <div id="calendar-modal-overlay" class="modal-overlay">
+    <div class="modal-container" style="max-width: 900px; height: 85vh;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <span class="modal-title">Calendar</span>
+          <button type="button" id="cal-todayBtn" class="btn-logout">今日</button>
+          <button type="button" id="cal-prevBtn" class="btn-logout"><i class="fa-solid fa-chevron-left"></i></button>
+          <button type="button" id="cal-nextBtn" class="btn-logout"><i class="fa-solid fa-chevron-right"></i></button>
+          <span id="cal-currentDateDisplay" style="font-size: 0.9rem; font-weight: 700;">----年 --月</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <button id="cal-todayBtn" class="btn-logout" style="font-size: 0.75rem; padding: 6px 12px;">今日</button>
-          <div style="display: flex; align-items: center; background: #131b2e; border-radius: 10px; border: 1px solid var(--border-color); padding: 2px;">
-            <button id="cal-prevBtn" style="padding: 6px 10px; background: none; border: none; color: var(--text-muted); cursor: pointer;" title="前へ"><i class="fa-solid fa-chevron-left text-xs"></i></button>
-            <button id="cal-nextBtn" style="padding: 6px 10px; background: none; border: none; color: var(--text-muted); cursor: pointer;" title="次へ"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+          <div style="display: flex; background: #0b0f19; padding: 2px; border-radius: 10px;">
+            <button type="button" class="view-btn active" data-view="month">月</button>
+            <button type="button" class="view-btn" data-view="week">週</button>
+            <button type="button" class="view-btn" data-view="day">日</button>
           </div>
-          <span id="cal-currentDateDisplay" style="font-size: 0.9rem; font-weight: 700; margin-left: 4px; color: #f1f5f9;">----年 --月</span>
-        </div>
-        <div style="display: flex; align-items: center; gap: 12px; margin-left: auto;">
-          <div style="display: flex; background: #0b0f19; padding: 2px; border-radius: 10px; border: 1px solid var(--border-color);">
-            <button class="view-btn active" data-view="month">月</button>
-            <button class="view-btn" data-view="week">週</button>
-            <button class="view-btn" data-view="day">日</button>
-          </div>
-          <button id="cal-addEventBtn" class="secondary-btn" style="font-size: 0.75rem;"><i class="fa-solid fa-plus"></i> 予定を追加</button>
-          <button id="calendar-modal-close-btn" class="modal-close-btn" style="margin-left: 8px;">✕</button>
+          <button type="button" id="cal-addEventBtn" class="secondary-btn"><i class="fa-solid fa-plus"></i> 予定を追加</button>
+          <button type="button" id="calendar-modal-close-btn" class="modal-close-btn">✕</button>
         </div>
       </div>
-
-      <div style="display: flex; flex: 1; overflow: hidden;">
-        <main style="flex: 1; display: flex; flex-direction: column; background: rgba(11, 15, 25, 0.2); overflow: hidden;">
-          <div style="display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border-color); text-align: center; padding: 6px 0; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); background: rgba(19, 27, 46, 0.5); flex-shrink: 0;">
-            <div style="color: #f43f5e;">日</div>
-            <div>月</div>
-            <div>火</div>
-            <div>水</div>
-            <div>木</div>
-            <div>金</div>
-            <div>土</div>
-          </div>
-          <div id="cal-calendarGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); flex: 1; overflow-y: auto;"></div>
-        </main>
+      <div style="display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border-color); text-align: center; padding: 6px 0; font-size: 0.75rem; color: var(--text-muted);">
+        <div style="color: #f43f5e;">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
       </div>
+      <div id="cal-calendarGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); flex: 1; overflow-y: auto;"></div>
     </div>
   </div>
 
-  <!-- カレンダー予定閲覧用モーダル -->
+  <!-- カレンダー予定閲覧モーダル -->
   <div id="cal-viewModal" class="modal-overlay" style="z-index: 10001;">
     <div class="modal-container" style="max-width: 480px;">
-      <div style="padding: 16px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between;">
-        <h2 style="font-size: 1.1rem; font-weight: 700; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">予定の確認</h2>
-        <button id="cal-closeViewModalBtn" style="background: none; border: none; color: var(--text-muted); font-size: 1.2rem; cursor: pointer;">✕</button>
+      <div class="modal-header">
+        <div class="modal-title">予定の確認</div>
+        <button type="button" id="cal-closeViewModalBtn" class="modal-close-btn">✕</button>
       </div>
-      <div style="padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto;">
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">日付</label>
-          <div id="cal-viewDate" style="font-weight: 700; color: #f1f5f9; font-size: 1rem;"></div>
-        </div>
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">予定</label>
-          <div id="cal-viewDescriptionList" style="display: flex; flex-direction: column; gap: 8px;"></div>
-        </div>
-        <div style="display: flex; align-items: center; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--border-color); margin-top: 8px; gap: 8px;">
-          <button type="button" id="cal-viewEditBtn" class="secondary-btn" style="font-size: 0.75rem;">追加</button>
-          <button type="button" id="cal-viewCloseBtn" class="secondary-btn" style="font-size: 0.75rem;">閉じる</button>
-        </div>
+      <div class="modal-body">
+        <div id="cal-viewDate" style="font-weight: 700;"></div>
+        <div id="cal-viewDescriptionList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cal-viewEditBtn" class="secondary-btn">追加</button>
+        <button type="button" id="cal-viewCloseBtn" class="secondary-btn">閉じる</button>
       </div>
     </div>
   </div>
@@ -1575,68 +1117,45 @@
   <!-- カレンダー個別予定編集モーダル -->
   <div id="cal-eventModal" class="modal-overlay" style="z-index: 10002;">
     <div class="modal-container" style="max-width: 480px;">
-      <div style="padding: 16px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between;">
-        <h2 id="cal-modalTitle" style="font-size: 1.1rem; font-weight: 700; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">予定の新規追加</h2>
-        <button id="cal-closeModalBtn" style="background: none; border: none; color: var(--text-muted); font-size: 1.2rem; cursor: pointer;">✕</button>
+      <div class="modal-header">
+        <div id="cal-modalTitle" class="modal-title">予定の新規追加</div>
+        <button type="button" id="cal-closeModalBtn" class="modal-close-btn">✕</button>
       </div>
-
-      <form id="cal-eventForm" style="padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto;">
+      <form id="cal-eventForm" class="modal-body">
         <input type="hidden" id="cal-eventId">
-
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">日付 <span style="color: var(--danger-color);">*</span></label>
-          <input type="date" id="cal-eventDate" required class="input-field-cal">
+        <input type="date" id="cal-eventDate" required class="input-field-cal">
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;" id="cal-colorSelectContainer">
+          <button type="button" data-color="color-blue" class="color-select-btn selected p-2.5 rounded-xl color-blue text-xs">blue</button>
+          <button type="button" data-color="color-yellow" class="color-select-btn p-2.5 rounded-xl color-yellow text-xs">yellow</button>
+          <button type="button" data-color="color-red" class="color-select-btn p-2.5 rounded-xl color-red text-xs">red</button>
         </div>
-
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px;">カラー選択</label>
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;" id="cal-colorSelectContainer">
-            <button type="button" data-color="color-blue" class="color-select-btn selected p-2.5 rounded-xl color-blue font-semibold text-xs flex flex-col items-center justify-center gap-0.5"><span class="text-[9px] text-slate-400 font-normal">blue</span></button>
-            <button type="button" data-color="color-yellow" class="color-select-btn p-2.5 rounded-xl color-yellow font-semibold text-xs flex flex-col items-center justify-center gap-0.5"><span class="text-[9px] text-slate-400 font-normal">yellow</span></button>
-            <button type="button" data-color="color-red" class="color-select-btn p-2.5 rounded-xl color-red font-semibold text-xs flex flex-col items-center justify-center gap-0.5"><span class="text-[9px] text-slate-400 font-normal">red</span></button>
-          </div>
-          <input type="hidden" id="cal-eventColor" value="color-blue">
-        </div>
-
-        <div>
-          <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">予定</label>
-          <textarea id="cal-eventDescription" rows="5" placeholder="予定の詳細・メモを入力（改行可能）..." class="input-field-cal resize-y" style="height: 120px;"></textarea>
-        </div>
-
-        <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--border-color); margin-top: 8px;">
-          <button type="button" id="cal-deleteEventBtn" style="padding: 8px 16px; background: rgba(244, 63, 94, 0.15); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.3); border-radius: 12px; font-size: 0.75rem; font-weight: 600; cursor: pointer;" class="hidden">
-            <i class="fa-solid fa-trash mr-1"></i> 削除
-          </button>
-          <div style="display: flex; align-items: center; gap: 8px; margin-left: auto;">
-            <button type="button" id="cal-cancelModalBtn" class="secondary-btn" style="font-size: 0.75rem;">キャンセル</button>
-            <button type="submit" class="send-btn-style" style="font-size: 0.75rem; height: 38px; padding: 0 16px;">保存する</button>
+        <input type="hidden" id="cal-eventColor" value="color-blue">
+        <textarea id="cal-eventDescription" rows="5" placeholder="予定の詳細・メモを入力..." class="input-field-cal"></textarea>
+        <div style="display: flex; justify-content: space-between; gap: 8px;">
+          <button type="button" id="cal-deleteEventBtn" class="secondary-btn hidden" style="color: #fda4af;">削除</button>
+          <div style="display: flex; gap: 8px; margin-left: auto;">
+            <button type="button" id="cal-cancelModalBtn" class="secondary-btn">キャンセル</button>
+            <button type="submit" class="send-btn-style">保存する</button>
           </div>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 管理ID確認用モーダル -->
+  <!-- 管理ID確認モーダル -->
   <div id="admin-login-modal" class="modal-overlay">
     <div class="modal-container" style="max-width: 380px;">
       <div class="modal-header">
         <div class="modal-title">管理画面入室確認</div>
-        <button id="admin-login-close-x" class="modal-close-btn">✕</button>
+        <button type="button" id="admin-login-close-x" class="modal-close-btn">✕</button>
       </div>
-      <div class="modal-body" style="gap: 14px;">
-        <div class="input-group">
-          <label class="input-label">管理ID</label>
-          <input type="text" id="admin-id-input" placeholder="管理IDを入力" style="width: 100%; padding: 12px; background: #292930; color: #fff; border: 1px solid var(--border-color); border-radius: 8px; outline: none;" />
-        </div>
-        <div class="input-group">
-          <label class="input-label">パスワード</label>
-          <input type="password" id="admin-pass-input" placeholder="パスワードを入力" style="width: 100%; padding: 12px; background: #292930; color: #fff; border: 1px solid var(--border-color); border-radius: 8px; outline: none;" />
-        </div>
+      <div class="modal-body">
+        <input type="text" id="admin-id-input" placeholder="管理IDを入力" class="input-field-cal">
+        <input type="password" id="admin-pass-input" placeholder="パスワードを入力" class="input-field-cal">
         <div id="admin-login-error" style="color: var(--danger-color); font-size: 0.85rem; display: none; text-align: center;">IDまたはパスワードが違います</div>
       </div>
       <div class="modal-footer">
-        <div></div>
-        <button id="admin-login-submit" class="send-btn-style">入室する</button>
+        <button type="button" id="admin-login-submit" class="send-btn-style">入室する</button>
       </div>
     </div>
   </div>
@@ -1646,41 +1165,29 @@
     <div class="modal-container">
       <div class="modal-header">
         <div class="modal-title">管理画面</div>
-        <button id="admin-panel-close-x" class="modal-close-btn">✕</button>
+        <button type="button" id="admin-panel-close-x" class="modal-close-btn">✕</button>
       </div>
-      <div class="modal-body" style="gap: 16px;">
-        <div class="admin-setting-card" style="margin-bottom: 0;">
-          <div>
-            <div style="font-weight: 700; font-size: 0.95rem;">あいことばの変更</div>
-            <div style="font-size: 0.75rem; color: var(--text-muted);">入室用のあいことばを新しく設定します</div>
-          </div>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <input type="text" id="new-passcode-input" placeholder="新しいあいことば" style="padding: 8px 12px; background: #292930; color: #fff; border: 1px solid var(--border-color); border-radius: 8px; outline: none; font-size: 0.9rem; width: 140px;" />
-            <button id="update-passcode-btn" class="send-btn-style" style="height: 38px; padding: 0 14px; font-size: 0.85rem;">変更</button>
-          </div>
-        </div>
-
+      <div class="modal-body">
         <div class="admin-setting-card">
           <div>
             <div style="font-weight: 700; font-size: 0.95rem;">新規ロック（ルームロック）</div>
-            <div style="font-size: 0.75rem; color: var(--text-muted);">未登録ユーザーの新規入室を拒否します</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">未許可Googleアカウントの入室を拒否します</div>
           </div>
           <label class="toggle-switch-label">
             <input type="checkbox" id="room-lock-toggle" class="toggle-switch-input">
             <div class="toggle-switch-slider"></div>
           </label>
         </div>
-        <div class="section-title">ユーザー一覧・アクセス管理</div>
+        <div class="section-title">許可ユーザー一覧</div>
         <div id="admin-users-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
       </div>
       <div class="modal-footer">
-        <div></div>
-        <button id="admin-panel-close-btn" class="secondary-btn">閉じる</button>
+        <button type="button" id="admin-panel-close-btn" class="secondary-btn">閉じる</button>
       </div>
     </div>
   </div>
 
-  <!-- モーダル汎用ポップアップ -->
+  <!-- 汎用アラートモーダル -->
   <div id="alert-modal" class="modal-overlay">
     <div class="modal-container" style="max-width: 360px;">
       <div class="modal-header">
@@ -1690,56 +1197,252 @@
         <p id="alert-modal-message" style="font-size: 0.95rem; line-height: 1.5;"></p>
       </div>
       <div class="modal-footer">
-        <div></div>
-        <button id="alert-modal-ok" class="send-btn-style" style="width: 100%;">OK</button>
+        <button type="button" id="alert-modal-ok" class="send-btn-style" style="width: 100%;">OK</button>
       </div>
     </div>
   </div>
 
-  <!-- PDFアップロード自動圧縮・サイズ制限処理（Firebase制限対策） -->
+  <!-- Google認証コントローラ -->
+  <script>
+    (() => {
+      // Google Cloud Console で発行した OAuth 2.0 クライアントIDを設定してください
+      const GOOGLE_CLIENT_ID = window.GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+      const SESSION_KEY = 'memo_google_user_v1';
+
+      const lockScreen = document.getElementById('lock-screen');
+      const appContent = document.getElementById('app-content');
+      const errorBox = document.getElementById('auth-error');
+      const rememberCheckbox = document.getElementById('remember-me-checkbox');
+      const badge = document.getElementById('google-user-badge');
+      const avatar = document.getElementById('google-user-avatar');
+      const userName = document.getElementById('google-user-name');
+
+      let tokenClient = null;
+
+      function decodeJwtPayload(token) {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(
+          atob(base64)
+            .split('')
+            .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+            .join('')
+        );
+        return JSON.parse(jsonPayload);
+      }
+
+      function showAuthError(message) {
+        if (!errorBox) return;
+        errorBox.textContent = message;
+        errorBox.style.display = 'block';
+      }
+
+      function clearAuthError() {
+        if (!errorBox) return;
+        errorBox.textContent = '';
+        errorBox.style.display = 'none';
+      }
+
+      function applyAuthenticatedState(user) {
+        if (!user) {
+          lockScreen.style.display = 'flex';
+          appContent.style.display = 'none';
+          badge.style.display = 'none';
+          return;
+        }
+        lockScreen.style.display = 'none';
+        appContent.style.display = 'flex';
+        badge.style.display = 'inline-flex';
+        userName.textContent = user.name || user.email || 'Google User';
+        if (user.picture) {
+          avatar.src = user.picture;
+          avatar.style.display = 'block';
+        } else {
+          avatar.style.display = 'none';
+        }
+        window.dispatchEvent(new CustomEvent('google-auth-success', { detail: user }));
+      }
+
+      function saveUserSession(user) {
+        const payload = JSON.stringify(user);
+        localStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(SESSION_KEY);
+        if (rememberCheckbox?.checked) {
+          localStorage.setItem(SESSION_KEY, payload);
+        } else {
+          sessionStorage.setItem(SESSION_KEY, payload);
+        }
+      }
+
+      function loadSavedSession() {
+        try {
+          const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function handleCredentialResponse(response) {
+        try {
+          clearAuthError();
+          const payload = decodeJwtPayload(response.credential);
+          const user = {
+            sub: payload.sub,
+            name: payload.name,
+            email: payload.email,
+            picture: payload.picture,
+            credential: response.credential,
+            loggedInAt: Date.now()
+          };
+          saveUserSession(user);
+          applyAuthenticatedState(user);
+        } catch (err) {
+          console.error('Google credential decode failed:', err);
+          showAuthError('Google認証情報の処理に失敗しました。');
+        }
+      }
+
+      async function fetchUserInfoWithAccessToken(accessToken) {
+        const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!res.ok) throw new Error('Failed to fetch Google userinfo');
+        const info = await res.json();
+        const user = {
+          sub: info.sub,
+          name: info.name,
+          email: info.email,
+          picture: info.picture,
+          accessToken,
+          loggedInAt: Date.now()
+        };
+        saveUserSession(user);
+        applyAuthenticatedState(user);
+      }
+
+      function initGoogleAuth() {
+        if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('YOUR_GOOGLE_CLIENT_ID')) {
+          showAuthError('GOOGLE_CLIENT_ID が未設定です。本番利用前にクライアントIDを設定してください。');
+        }
+
+        if (window.google?.accounts?.id) {
+          window.google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: handleCredentialResponse,
+            auto_select: false
+          });
+          const btnContainer = document.getElementById('google-signin-button');
+          if (btnContainer) {
+            window.google.accounts.id.renderButton(btnContainer, {
+              theme: 'filled_black',
+              size: 'large',
+              shape: 'pill',
+              text: 'signin_with',
+              width: 340
+            });
+          }
+        }
+
+        if (window.google?.accounts?.oauth2) {
+          tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: GOOGLE_CLIENT_ID,
+            scope: 'openid profile email',
+            callback: async (tokenResponse) => {
+              if (tokenResponse.error) {
+                showAuthError('Googleログインがキャンセルまたは失敗しました。');
+                return;
+              }
+              try {
+                clearAuthError();
+                await fetchUserInfoWithAccessToken(tokenResponse.access_token);
+              } catch (err) {
+                console.error(err);
+                showAuthError('Googleアカウント情報の取得に失敗しました。');
+              }
+            }
+          });
+        }
+      }
+
+      document.getElementById('google-fallback-btn')?.addEventListener('click', () => {
+        if (tokenClient) {
+          tokenClient.requestAccessToken({ prompt: 'select_account' });
+        } else {
+          initGoogleAuth();
+          if (tokenClient) {
+            tokenClient.requestAccessToken({ prompt: 'select_account' });
+          } else {
+            showAuthError('Google認証SDKの読み込みが完了していません。時間をおいて再試行してください。');
+          }
+        }
+      });
+
+      document.getElementById('changeUserBtn')?.addEventListener('click', () => {
+        localStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(SESSION_KEY);
+        if (window.google?.accounts?.id) {
+          window.google.accounts.id.disableAutoSelect();
+        }
+        applyAuthenticatedState(null);
+        window.dispatchEvent(new CustomEvent('google-auth-logout'));
+      });
+
+      window.GoogleAuthHelper = {
+        getUser: loadSavedSession,
+        logout: () => document.getElementById('changeUserBtn')?.click()
+      };
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const saved = loadSavedSession();
+        if (saved) {
+          applyAuthenticatedState(saved);
+        } else {
+          applyAuthenticatedState(null);
+        }
+        initGoogleAuth();
+        setTimeout(initGoogleAuth, 800);
+      });
+    })();
+  </script>
+
+  <!-- PDFアップロード自動圧縮処理 -->
   <script>
     window.addEventListener('DOMContentLoaded', () => {
       const fileInput = document.getElementById('file-input');
-      if (fileInput) {
-        fileInput.addEventListener('change', async (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
+      if (!fileInput) return;
 
-          if (file.type === 'application/pdf' && typeof pdfjsLib !== 'undefined') {
-            try {
-              const arrayBuffer = await file.arrayBuffer();
-              const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-              const pdfDoc = await loadingTask.promise;
-              const page = await pdfDoc.getPage(1);
-              
-              const scale = 1.0;
-              const viewport = page.getViewport({ scale });
-              const canvas = document.createElement('canvas');
-              const context = canvas.getContext('2d');
-              canvas.height = viewport.height;
-              canvas.width = viewport.width;
+      fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || file.type !== 'application/pdf' || typeof pdfjsLib === 'undefined') return;
 
-              await page.render({ canvasContext: context, viewport: viewport }).promise;
-              
-              const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.7);
-              
-              const res = await fetch(compressedDataUrl);
-              const blob = await res.blob();
-              const compressedFile = new File([blob], file.name.replace(/\.pdf$/i, '.jpg'), { type: 'image/jpeg' });
-              
-              const dataTransfer = new DataTransfer();
-              dataTransfer.items.add(compressedFile);
-              fileInput.files = dataTransfer.files;
-            } catch (err) {
-              console.error('PDF compression failed:', err);
-            }
-          }
-        }, true);
-      }
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          const page = await pdfDoc.getPage(1);
+          const viewport = page.getViewport({ scale: 1.0 });
+
+          const canvas = document.createElement('canvas');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const ctx = canvas.getContext('2d');
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.72));
+          if (!blob) return;
+
+          const compressedFile = new File([blob], file.name.replace(/\.pdf$/i, '.jpg'), { type: 'image/jpeg' });
+          const dt = new DataTransfer();
+          dt.items.add(compressedFile);
+          fileInput.files = dt.files;
+        } catch (err) {
+          console.error('PDF compression failed:', err);
+        }
+      }, true);
     });
   </script>
 
-  <!-- メモの並び替え状態管理スクリプト（ループなし・軽量） -->
+  <!-- メモの並び替え状態管理 -->
   <script>
     window.addEventListener('DOMContentLoaded', () => {
       const SORT_MODE_KEY = 'memo_sort_mode_v1';
@@ -1750,33 +1453,24 @@
       try {
         const parsed = JSON.parse(localStorage.getItem(CUSTOM_ORDER_KEY) || '[]');
         if (Array.isArray(parsed)) customOrder = parsed;
-      } catch (_) {
-        customOrder = [];
-      }
+      } catch (_) {}
 
-      function saveState() {
+      const saveState = () => {
         localStorage.setItem(SORT_MODE_KEY, sortMode);
         localStorage.setItem(CUSTOM_ORDER_KEY, JSON.stringify(customOrder));
-      }
+      };
 
-      function updateSortButtons() {
+      const updateSortButtons = () => {
         document.querySelectorAll('.sort-mode-btn[data-sort]').forEach((btn) => {
-          btn.classList.toggle('active', btn.getAttribute('data-sort') === sortMode);
+          btn.classList.toggle('active', btn.dataset.sort === sortMode);
         });
-      }
+      };
 
       window.MemoSortHelper = {
         getMode: () => sortMode,
-        setMode: (mode) => {
-          sortMode = mode || 'oldest';
-          saveState();
-          updateSortButtons();
-        },
+        setMode: (mode) => { sortMode = mode || 'oldest'; saveState(); updateSortButtons(); },
         getCustomOrder: () => [...customOrder],
-        setCustomOrder: (nextOrder) => {
-          customOrder = Array.isArray(nextOrder) ? [...nextOrder] : [];
-          saveState();
-        },
+        setCustomOrder: (nextOrder) => { customOrder = Array.isArray(nextOrder) ? [...nextOrder] : []; saveState(); },
         moveKey: (keys, key, delta) => {
           const idx = keys.indexOf(key);
           const nextIdx = idx + delta;
@@ -1807,20 +1501,24 @@
 
       document.querySelectorAll('.sort-mode-btn[data-sort]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          sortMode = btn.getAttribute('data-sort') || 'oldest';
+          sortMode = btn.dataset.sort || 'oldest';
           saveState();
           updateSortButtons();
-          if (typeof window.refreshMemoOrder === 'function') {
-            window.refreshMemoOrder();
-          }
+          window.refreshMemoOrder?.();
         });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          document.querySelectorAll('.modal-overlay.active').forEach((m) => m.classList.remove('active'));
+        }
       });
 
       updateSortButtons();
     });
   </script>
 
-  <!-- モジュールJavaScriptファイルの読み込み -->
+  <!-- モジュールJavaScript -->
   <script type="module" src="js/config.js"></script>
   <script type="module" src="js/auth.js"></script>
   <script type="module" src="js/memo.js"></script>
@@ -1828,19 +1526,12 @@
   <script type="module">
     import { db, messagesRef, stampHistoryRef } from "./js/config.js";
     import { initStampModal } from "./js/stamp-modal.js";
-    
-    const dummyUserSelect = { value: "ユーザー" };
-    
-    initStampModal({ 
-      db, 
-      messagesRef, 
-      stampHistoryRef, 
-      userSelect: document.getElementById('user-select') || dummyUserSelect 
-    });
+
+    const user = window.GoogleAuthHelper?.getUser?.();
+    const dummyUserSelect = { value: user?.name || user?.email || "Googleユーザー" };
+    initStampModal({ db, messagesRef, stampHistoryRef, userSelect: dummyUserSelect });
   </script>
-  <!-- 生理記録モーダル用スクリプト -->
   <script type="module" src="js/period-modal.js"></script>
-  <!-- 月ごとの予定（ToDoList）用分離モジュールスクリプト（Firebase同期対応） -->
   <script type="module" src="js/monthly-modal.js"></script>
 </body>
 </html>
