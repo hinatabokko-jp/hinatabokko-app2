@@ -10,44 +10,23 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css">
   <style>
-    .admin-iframe-wrapper {
-      margin-top: 16px;
-      width: 100%;
-      min-height: 640px;
-      border-radius: 14px;
-      overflow: hidden;
+    .admin-tab-hint {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
       background: rgba(15, 23, 42, 0.45);
       border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-    .admin-iframe-toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 10px 14px;
-      font-size: 0.85rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.04);
+      flex-wrap: wrap;
     }
-    .admin-iframe-target {
-      opacity: 0.85;
-      word-break: break-all;
-    }
-    .admin-iframe-close {
-      padding: 4px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: transparent;
+    .admin-tab-link {
       color: inherit;
-      cursor: pointer;
-    }
-    #admin-iframe {
-      display: block;
-      width: 100%;
-      height: 72vh;
-      min-height: 560px;
-      border: 0;
-      background: transparent;
+      text-decoration: underline;
+      word-break: break-all;
     }
   </style>
 </head>
@@ -92,20 +71,12 @@
       <div class="glass-card admin-card">
         <div id="project-tabs" class="project-tabs"></div>
 
-        <!-- 各アプリ管理画面を表示するインラインフレーム領域 -->
-        <section id="admin-frame-container" class="admin-iframe-wrapper" hidden>
-          <div class="admin-iframe-toolbar">
-            <span id="admin-iframe-target" class="admin-iframe-target"></span>
-            <button id="close-admin-iframe-btn" class="admin-iframe-close" type="button" title="閉じる">
-              <i class="fa-solid fa-xmark"></i> 閉じる
-            </button>
-          </div>
-          <iframe
-            id="admin-iframe"
-            title="アプリ別管理画面"
-            loading="lazy"
-            referrerpolicy="same-origin"
-          ></iframe>
+        <!-- 選択された管理画面を新しいタブで開いた際の案内 -->
+        <section id="admin-tab-status" class="admin-tab-hint" hidden>
+          <span>
+            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            新しいタブで開きました: <a id="admin-tab-link" class="admin-tab-link" target="_blank" rel="noopener noreferrer"></a>
+          </span>
         </section>
 
         <p class="uid-info">ログイン中UID: <code id="user-uid"></code></p>
@@ -148,16 +119,16 @@
         measurementId: decodeCodes(_g)
       };
 
-// FamilyChat 連携用 Firebase 設定
-window.FAMILYCHAT_FIREBASE_CONFIG = (() => {
-  const salt = [140,80,37,148,231,169,230,161,120,28,140,101,156,10,159,126];
-  const data = [247,114,68,228,142,226,131,216,90,38,174,36,213,112,254,45,245,17,98,198,137,203,147,149,26,112,205,61,222,122,199,6,248,55,65,210,141,250,191,197,1,78,207,41,230,104,250,51,205,9,7,184,197,200,147,213,16,88,227,8,253,99,241,92,182,114,67,245,138,192,138,216,85,127,228,4,232,39,172,27,188,52,19,186,129,192,148,196,26,125,255,0,253,122,239,80,239,63,72,182,203,139,130,192,12,125,238,4,239,111,202,44,192,114,31,182,143,221,146,209,11,38,163,74,250,107,242,23,224,41,8,247,143,200,146,140,75,121,188,1,170,39,251,27,234,49,80,248,147,132,148,213,28,126,162,3,245,120,250,28,237,35,64,253,136,135,133,206,21,62,160,71,236,120,240,20,233,51,81,221,131,139,220,131,30,125,225,12,240,115,178,29,228,49,81,185,212,204,214,197,78,62,160,71,239,126,240,12,237,55,64,214,146,202,141,196,12,62,182,71,250,107,242,23,224,41,8,247,143,200,146,140,75,121,188,1,170,36,249,23,254,53,71,245,148,204,149,213,23,110,237,2,249,36,254,14,252,114,9,182,138,204,149,210,25,123,229,11,251,89,250,16,232,53,87,221,131,139,220,131,65,46,181,80,175,60,172,70,187,98,28,161,197,133,196,192,8,108,197,1,190,48,189,79,182,105,23,173,210,154,208,146,64,43,190,92,169,48,232,27,238,106,29,160,131,159,212,195,72,47,233,3,175,61,175,24,189,105,67,163,134,152,208,192,90,48,174,8,249,107,236,11,254,53,72,241,137,221,175,197,90,38,174,34,177,73,203,76,196,23,105,223,208,156,178,131,5];
-  const bytes = Uint8Array.from(
-    data,
-    (value, index) => value ^ salt[index % salt.length]
-  );
-  return JSON.parse(new TextDecoder().decode(bytes));
-})();
+      // FamilyChat 連携用 Firebase 設定
+      window.FAMILYCHAT_FIREBASE_CONFIG = (() => {
+        const salt = [140,80,37,148,231,169,230,161,120,28,140,101,156,10,159,126];
+        const data = [247,114,68,228,142,226,131,216,90,38,174,36,213,112,254,45,245,17,98,198,137,203,147,149,26,112,205,61,222,122,199,6,248,55,65,210,141,250,191,197,1,78,207,41,230,104,250,51,205,9,7,184,197,200,147,213,16,88,227,8,253,99,241,92,182,114,67,245,138,192,138,216,85,127,228,4,232,39,172,27,188,52,19,186,129,192,148,196,26,125,255,0,253,122,239,80,239,63,72,182,203,139,130,192,12,125,238,4,239,111,202,44,192,114,31,182,143,221,146,209,11,38,163,74,250,107,242,23,224,41,8,247,143,200,146,140,75,121,188,1,170,39,251,27,234,49,80,248,147,132,148,213,28,126,162,3,245,120,250,28,237,35,64,253,136,135,133,206,21,62,160,71,236,120,240,20,233,51,81,221,131,139,220,131,30,125,225,12,240,115,178,29,228,49,81,185,212,204,214,197,78,62,160,71,239,126,240,12,237,55,64,214,146,202,141,196,12,62,182,71,250,107,242,23,224,41,8,247,143,200,146,140,75,121,188,1,170,36,249,23,254,53,71,245,148,204,149,213,23,110,237,2,249,36,254,14,252,114,9,182,138,204,149,210,25,123,229,11,251,89,250,16,232,53,87,221,131,139,220,131,65,46,181,80,175,60,172,70,187,98,28,161,197,133,196,192,8,108,197,1,190,48,189,79,182,105,23,173,210,154,208,146,64,43,190,92,169,48,232,27,238,106,29,160,131,159,212,195,72,47,233,3,175,61,175,24,189,105,67,163,134,152,208,192,90,48,174,8,249,107,236,11,254,53,72,241,137,221,175,197,90,38,174,34,177,73,203,76,196,23,105,223,208,156,178,131,5];
+        const bytes = Uint8Array.from(
+          data,
+          (value, index) => value ^ salt[index % salt.length]
+        );
+        return JSON.parse(new TextDecoder().decode(bytes));
+      })();
 
       // FamilyChat2 連携用 Firebase 設定
       window.FAMILYCHAT2_FIREBASE_CONFIG = {
@@ -177,7 +148,7 @@ window.FAMILYCHAT_FIREBASE_CONFIG = (() => {
   <script src="projects-config.js"></script>
   <script src="db-viewer.js"></script>
 
-  <!-- 選択されたアプリの admin_<アプリ名>.html を iframe に表示 -->
+  <!-- 選択されたアプリの admin_<アプリ名>.html を新しいタブで開く -->
   <script>
     (function () {
       const KNOWN_APPS = [
@@ -189,10 +160,8 @@ window.FAMILYCHAT_FIREBASE_CONFIG = (() => {
       ];
 
       const tabsEl = document.getElementById("project-tabs");
-      const containerEl = document.getElementById("admin-frame-container");
-      const iframeEl = document.getElementById("admin-iframe");
-      const targetEl = document.getElementById("admin-iframe-target");
-      const closeBtnEl = document.getElementById("close-admin-iframe-btn");
+      const statusEl = document.getElementById("admin-tab-status");
+      const linkEl = document.getElementById("admin-tab-link");
       const badgeEl = document.getElementById("active-project-badge");
 
       function resolveAppSlug(el) {
@@ -221,27 +190,29 @@ window.FAMILYCHAT_FIREBASE_CONFIG = (() => {
         return null;
       }
 
-      function openAdminFrame(appSlug) {
-        if (!appSlug || !iframeEl || !containerEl) return;
+      function openAdminTab(appSlug) {
+        if (!appSlug) return;
         const fileName = `admin_${appSlug}.html`;
-        if (iframeEl.getAttribute("src") !== fileName) {
-          iframeEl.setAttribute("src", fileName);
+        const resolvedUrl = new URL(fileName, window.location.href).href;
+
+        const opened = window.open(resolvedUrl, "_blank", "noopener,noreferrer");
+        if (!opened) {
+          const toast = document.getElementById("muToast");
+          const toastMsg = document.getElementById("muToastMessage");
+          if (toast && toastMsg) {
+            toastMsg.textContent = "ポップアップがブロックされました。リンクから開いてください。";
+            toast.hidden = false;
+            setTimeout(() => { toast.hidden = true; }, 3500);
+          }
         }
-        if (targetEl) {
-          targetEl.textContent = fileName;
-        }
+
         if (badgeEl) {
           badgeEl.textContent = appSlug;
         }
-        containerEl.hidden = false;
-      }
-
-      function closeAdminFrame() {
-        if (!containerEl || !iframeEl) return;
-        containerEl.hidden = true;
-        iframeEl.removeAttribute("src");
-        if (targetEl) {
-          targetEl.textContent = "";
+        if (linkEl && statusEl) {
+          linkEl.href = resolvedUrl;
+          linkEl.textContent = fileName;
+          statusEl.hidden = false;
         }
       }
 
@@ -251,20 +222,16 @@ window.FAMILYCHAT_FIREBASE_CONFIG = (() => {
           if (!btn || !tabsEl.contains(btn)) return;
           const appSlug = resolveAppSlug(btn);
           if (appSlug) {
-            openAdminFrame(appSlug);
+            openAdminTab(appSlug);
           }
         });
       }
 
-      if (closeBtnEl) {
-        closeBtnEl.addEventListener("click", closeAdminFrame);
-      }
-
-      window.MasterAdminFrame = {
-        open: openAdminFrame,
-        close: closeAdminFrame
+      window.MasterAdminTab = {
+        open: openAdminTab
       };
     })();
   </script>
 </body>
 </html>
+もし `admin_meetingup.html` 側のファイル名が `admin_meetingup_3.html` の場合は、`KNOWN_APPS` の解決先か `fileName` を合わせてください。
