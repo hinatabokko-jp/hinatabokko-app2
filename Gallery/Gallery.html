@@ -829,12 +829,16 @@
         </div>
     </div>
 
-    <!-- PDF変換中スピナーローディング overlay -->
-    <div id="loading-overlay" class="fixed inset-0 z-50 bg-black/80 hidden flex-col items-center justify-center backdrop-blur-sm">
+    <!-- PDF変換中 / 読み込み中スピナー＆ゲージ overlay -->
+    <div id="loading-overlay" class="fixed inset-0 z-[10001] bg-black/80 hidden flex-col items-center justify-center backdrop-blur-sm px-4">
         <div class="bg-cardBg border border-gray-800 rounded-2xl p-6 max-w-xs w-full text-center shadow-2xl flex flex-col items-center">
             <div class="w-12 h-12 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin mb-4"></div>
-            <h4 class="font-bold text-gray-100 text-sm mb-1" id="loading-title">PDFを画像に変換中...</h4>
-            <p class="text-xs text-gray-400" id="loading-desc">しばらくお待ちください。</p>
+            <h4 class="font-bold text-gray-100 text-sm mb-1" id="loading-title">処理中...</h4>
+            <p class="text-xs text-gray-400 mb-3" id="loading-desc">しばらくお待ちください。</p>
+            <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+                <div id="loading-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <span id="loading-percent" class="text-[11px] text-gray-400 mt-2 font-mono">0%</span>
         </div>
     </div>
 
@@ -995,6 +999,35 @@
 
         const roomConfigRef = ref(db, "settings/roomConfig");
         const usersRootRef = ref(db, "users");
+
+        function showLoadingProgress(title, desc, percent) {
+            const overlay = document.getElementById("loading-overlay");
+            const titleEl = document.getElementById("loading-title");
+            const descEl = document.getElementById("loading-desc");
+            const barEl = document.getElementById("loading-bar");
+            const pctEl = document.getElementById("loading-percent");
+            if (!overlay) return;
+
+            if (titleEl && title) titleEl.textContent = title;
+            if (descEl && desc !== undefined) descEl.textContent = desc;
+
+            const p = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
+            if (barEl) barEl.style.width = `${p}%`;
+            if (pctEl) pctEl.textContent = `${p}%`;
+
+            overlay.classList.remove("hidden");
+            overlay.classList.add("flex");
+        }
+
+        function hideLoadingProgress() {
+            const overlay = document.getElementById("loading-overlay");
+            if (!overlay) return;
+            overlay.classList.add("hidden");
+            overlay.classList.remove("flex");
+        }
+
+        window.showLoadingProgress = showLoadingProgress;
+        window.hideLoadingProgress = hideLoadingProgress;
 
         function showGalleryModal(title, msg) {
             const modal = document.getElementById("alert-modal");
@@ -1207,18 +1240,37 @@
 
         onAuthStateChanged(auth, async (user) => {
             if (!user || user.isAnonymous) {
+                hideLoadingProgress();
                 showLockScreen();
                 return;
             }
             try {
+                showLoadingProgress("ログイン処理中...", "アカウントを確認しています", 20);
                 const allowed = await verifyAndRegisterGoogleUser(user);
-                if (!allowed) return;
+                if (!allowed) {
+                    hideLoadingProgress();
+                    return;
+                }
                 hideAuthError();
                 updateUserBadge(user);
                 if (lockScreen) lockScreen.style.display = "none";
                 if (appContent) appContent.style.display = "flex";
+
+                showLoadingProgress("ギャラリーを読み込み中...", "保存データを確認しています", 50);
                 window.dispatchEvent(new CustomEvent("gallery:authenticated", { detail: { user } }));
+
+                // フィードが空のまま長引く場合のフェイルセーフ（8秒後に自動解除）
+                setTimeout(() => {
+                    const feed = document.getElementById("feed-container");
+                    if (feed && feed.children.length > 0) {
+                        hideLoadingProgress();
+                    }
+                }, 1500);
+                setTimeout(() => {
+                    hideLoadingProgress();
+                }, 8000);
             } catch (err) {
+                hideLoadingProgress();
                 console.error("Auth verification error:", err);
                 showLockScreen();
                 showAuthError(`認証情報の確認に失敗しました（${err?.code || err?.message || "DB error"}）`);
@@ -1387,6 +1439,7 @@
             const postId = editingPostId;
 
             editSaveBtn.disabled = true;
+            window.showLoadingProgress?.("保存中...", "投稿情報を更新しています", 50);
             try {
                 const payload = { name: title, category: categoryToSave };
                 try {
@@ -1399,13 +1452,14 @@
                 if (typeof window.syncGalleryWithDevice === "function") {
                     try { await window.syncGalleryWithDevice(true); } catch (_) {}
                 }
-                decorateFeedCards();
+                await decorateFeedCards();
                 if (storageModal && !storageModal.classList.contains("hidden")) {
                     await renderStorageStatusList();
                 }
                 closeEditPostModal();
             } finally {
                 editSaveBtn.disabled = false;
+                window.hideLoadingProgress?.();
             }
         });
 
@@ -1428,6 +1482,8 @@
         }
 
         let cachedItemsById = new Map();
+        let initialLoadDone = false;
+        let isDecorating = false;
 
         async function refreshItemCache() {
             const items = await fetchAllGalleryItems();
@@ -1436,39 +1492,58 @@
         }
 
         async function decorateFeedCards() {
-            if (!feedContainer) return;
-            const itemMap = await refreshItemCache();
-            const cards = Array.from(feedContainer.children).filter((el) => el.nodeType === 1);
+            if (!feedContainer || isDecorating) return;
+            isDecorating = true;
 
-            for (const card of cards) {
-                const postId = extractPostIdFromElement(card);
-                if (!postId) continue;
-                card.dataset.postId = postId;
-
-                const meta = itemMap.get(postId) || {};
-                const title = meta.name || meta.title || "無題の投稿";
-                const cat = normalizeCategory(meta.category);
-                const icon = CATEGORY_ICONS[cat] || "fa-tag";
-
-                let bar = card.querySelector(".gallery-post-meta-bar");
-                if (!bar) {
-                    bar = document.createElement("div");
-                    bar.className = "gallery-post-meta-bar";
-                    card.prepend(bar);
+            try {
+                if (!initialLoadDone) {
+                    window.showLoadingProgress?.("ギャラリーを読み込み中...", "保存データを確認しています", 65);
                 }
-                bar.innerHTML = `
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="gallery-category-badge cat-${escapeHtml(cat)}">
-                            <i class="fa-solid ${icon} text-[10px]"></i>
-                            <span>${escapeHtml(cat)}</span>
-                        </span>
-                        <span class="text-xs font-semibold text-gray-100 truncate" data-post-title>${escapeHtml(title)}</span>
-                    </div>
-                    <button type="button" class="gallery-edit-btn shrink-0" data-edit-post-id="${escapeHtml(postId)}">
-                        <i class="fa-solid fa-pen text-[10px]"></i>
-                        <span>編集</span>
-                    </button>
-                `;
+                const itemMap = await refreshItemCache();
+                const cards = Array.from(feedContainer.children).filter((el) => el.nodeType === 1);
+
+                if (!initialLoadDone) {
+                    window.showLoadingProgress?.("ギャラリーを読み込み中...", `${itemMap.size}件の投稿を反映中...`, 90);
+                }
+
+                for (const card of cards) {
+                    const postId = extractPostIdFromElement(card);
+                    if (!postId) continue;
+                    card.dataset.postId = postId;
+
+                    const meta = itemMap.get(postId) || {};
+                    const title = meta.name || meta.title || "無題の投稿";
+                    const cat = normalizeCategory(meta.category);
+                    const icon = CATEGORY_ICONS[cat] || "fa-tag";
+
+                    let bar = card.querySelector(".gallery-post-meta-bar");
+                    if (!bar) {
+                        bar = document.createElement("div");
+                        bar.className = "gallery-post-meta-bar";
+                        card.prepend(bar);
+                    }
+                    bar.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="gallery-category-badge cat-${escapeHtml(cat)}">
+                                <i class="fa-solid ${icon} text-[10px]"></i>
+                                <span>${escapeHtml(cat)}</span>
+                            </span>
+                            <span class="text-xs font-semibold text-gray-100 truncate" data-post-title>${escapeHtml(title)}</span>
+                        </div>
+                        <button type="button" class="gallery-edit-btn shrink-0" data-edit-post-id="${escapeHtml(postId)}">
+                            <i class="fa-solid fa-pen text-[10px]"></i>
+                            <span>編集</span>
+                        </button>
+                    `;
+                }
+
+                if (!initialLoadDone) {
+                    initialLoadDone = true;
+                    window.showLoadingProgress?.("完了", "表示の準備ができました", 100);
+                    setTimeout(() => window.hideLoadingProgress?.(), 250);
+                }
+            } finally {
+                isDecorating = false;
             }
         }
 
@@ -1480,13 +1555,18 @@
             openEditPostModal(btn.dataset.editPostId);
         });
 
+        let decorateTimer = null;
         if (feedContainer) {
             const observer = new MutationObserver(() => {
-                decorateFeedCards();
+                clearTimeout(decorateTimer);
+                decorateTimer = setTimeout(() => decorateFeedCards(), 150);
             });
             observer.observe(feedContainer, { childList: true });
         }
-        window.addEventListener("gallery:authenticated", () => setTimeout(decorateFeedCards, 400));
+        window.addEventListener("gallery:authenticated", () => {
+            initialLoadDone = false;
+            setTimeout(() => decorateFeedCards(), 250);
+        });
 
         // --- 「保存状況」モーダル：分類フィルター・一覧表示・タイトルクリックで該当投稿へジャンプ ---
         const storageModal = document.getElementById("storage-status-modal");
@@ -1645,29 +1725,36 @@
         }
 
         exportBtn?.addEventListener("click", async () => {
-            const items = await fetchAllGalleryItems();
-            const payload = {
-                app: "Gallery",
-                version: 2,
-                exportedAt: new Date().toISOString(),
-                count: items.length,
-                items
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-            a.href = url;
-            a.download = `gallery_backup_${stamp}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            window.showLoadingProgress?.("JSON出力中...", "データを集計しています", 30);
+            try {
+                const items = await fetchAllGalleryItems();
+                window.showLoadingProgress?.("JSON出力中...", "ファイルを作成しています", 80);
+                const payload = {
+                    app: "Gallery",
+                    version: 2,
+                    exportedAt: new Date().toISOString(),
+                    count: items.length,
+                    items
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+                a.href = url;
+                a.download = `gallery_backup_${stamp}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            } finally {
+                window.hideLoadingProgress?.();
+            }
         });
 
         importInput?.addEventListener("change", async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            window.showLoadingProgress?.("JSON読込中...", "ファイルを解析しています", 35);
             try {
                 const text = await file.text();
                 const parsed = JSON.parse(text);
@@ -1676,6 +1763,7 @@
                     .map((item, idx) => sanitizeItemForDb(item, idx))
                     .filter(item => item.src || (item.images && item.images.length > 0));
 
+                window.hideLoadingProgress?.();
                 if (normalized.length === 0) {
                     window.showModal("読み込みエラー", "有効なギャラリーデータが見つかりませんでした。");
                     return;
@@ -1686,6 +1774,7 @@
                 }
                 importModal?.classList.add("active");
             } catch (err) {
+                window.hideLoadingProgress?.();
                 console.error("JSON parse error:", err);
                 window.showModal("読み込みエラー", "JSONファイルの解析に失敗しました。");
             } finally {
@@ -1708,13 +1797,17 @@
             }
             const items = pendingImportItems;
             closeImportModal();
+            window.showLoadingProgress?.("JSON反映中...", "保存を開始しています", 10);
             try {
                 if (mode === "replace") {
                     await remove(ref(db, "gallery_images"));
                 }
-                for (const item of items) {
+                for (let i = 0; i < items.length; i++) {
+                    const item = items[i];
                     await set(ref(db, `gallery_images/${item.id}`), item);
                     await upsertIndexedDbItem(item);
+                    const pct = 15 + Math.round(((i + 1) / items.length) * 70);
+                    window.showLoadingProgress?.("JSON反映中...", `${i + 1} / ${items.length}件を保存中`, pct);
                 }
                 if (typeof window.syncGalleryWithDevice === "function") {
                     await window.syncGalleryWithDevice(true);
@@ -1724,6 +1817,8 @@
             } catch (err) {
                 console.error("JSON import error:", err);
                 window.showModal("保存エラー", "データの反映に失敗しました。");
+            } finally {
+                window.hideLoadingProgress?.();
             }
         }
         importMergeBtn?.addEventListener("click", () => applyImport("merge"));
@@ -1792,6 +1887,7 @@
             camModal.classList.add('hidden');
             camModal.classList.remove('flex');
 
+            window.showLoadingProgress?.("保存中...", "撮影した画像を保存しています", 50);
             try {
                 const now = new Date();
                 const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -1809,9 +1905,12 @@
 
                 await set(ref(db, 'gallery_images/' + newId), newItem);
                 await upsertIndexedDbItem(newItem);
+                window.showLoadingProgress?.("完了", "投稿しました", 100);
             } catch (err) {
                 console.error('Firebase保存エラー:', err);
                 alert('画像の保存に失敗しました。');
+            } finally {
+                setTimeout(() => window.hideLoadingProgress?.(), 250);
             }
         });
     </script>
