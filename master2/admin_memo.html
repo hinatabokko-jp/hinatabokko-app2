@@ -12,7 +12,7 @@
     :root {
       --bg-color: #0b0f19;
       --surface-color: #131b2e;
-      --surface-glass: rgba(19, 27, 46, 0.78);
+      --surface-glass: rgba(19, 27, 46, 0.82);
       --primary-gradient: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
       --accent-purple: #a855f7;
       --accent-pink: #ec4899;
@@ -20,11 +20,8 @@
       --danger-color: #f43f5e;
       --text-color: #f1f5f9;
       --text-muted: #94a3b8;
-      --border-color: rgba(255, 255, 255, 0.08);
-      --radius-sm: 8px;
-      --radius-md: 14px;
-      --radius-lg: 20px;
-      --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      --border-color: rgba(255, 255, 255, 0.09);
+      --transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     * {
@@ -36,6 +33,9 @@
     html, body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background-color: var(--bg-color);
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(168, 85, 247, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 90%, rgba(59, 130, 246, 0.12), transparent 42%);
       color: var(--text-color);
       min-height: 100vh;
       width: 100%;
@@ -44,8 +44,8 @@
 
     .glass-panel {
       background: var(--surface-glass);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--border-color);
     }
 
@@ -83,106 +83,120 @@
       cursor: pointer;
     }
     .toggle-switch-slider {
-      width: 44px;
-      height: 24px;
-      background: #292930;
+      width: 46px;
+      height: 25px;
+      background: #292935;
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 999px;
       position: relative;
-      transition: background-color 0.2s;
+      transition: var(--transition);
     }
     .toggle-switch-slider::after {
       content: '';
       position: absolute;
-      top: 3px;
-      left: 3px;
+      top: 2px;
+      left: 2px;
       background: #ffffff;
       border-radius: 50%;
-      height: 18px;
-      width: 18px;
-      transition: transform 0.2s;
+      height: 19px;
+      width: 19px;
+      transition: transform 0.2s ease;
     }
     .toggle-switch-input:checked + .toggle-switch-slider {
       background: #9333ea;
+      border-color: rgba(192, 132, 252, 0.5);
     }
     .toggle-switch-input:checked + .toggle-switch-slider::after {
-      transform: translateX(20px);
+      transform: translateX(21px);
     }
   </style>
 </head>
 <body class="min-h-screen w-full flex flex-col items-center justify-center p-3 sm:p-6">
 
-  <!-- 1. 管理画面入室確認（認証画面・bodyに直接表示） -->
+  <!-- 1. 管理画面入室確認（Googleログイン） -->
   <section id="admin-login-section" class="glass-panel w-full max-w-sm p-5 sm:p-6 rounded-2xl shadow-2xl space-y-5">
-    <div class="flex items-center space-x-3 border-b border-white/10 pb-3">
-      <div class="w-9 h-9 rounded-xl brand-gradient-bg flex items-center justify-center text-white shadow-lg shrink-0">
-        <i class="fa-solid fa-lock text-sm"></i>
+    <div class="flex items-center space-x-3 border-b border-white/10 pb-3.5">
+      <div class="w-10 h-10 rounded-xl brand-gradient-bg flex items-center justify-center text-white shadow-lg shrink-0">
+        <i class="fa-solid fa-shield-halved text-sm"></i>
       </div>
       <div>
         <h1 class="text-base font-bold text-slate-100 leading-tight">管理画面入室確認</h1>
-        <p class="text-[11px] font-extrabold tracking-wide brand-gradient-text">MEMO</p>
+        <p class="text-[11px] font-extrabold tracking-wide brand-gradient-text">MEMO ADMIN</p>
       </div>
     </div>
 
-    <div class="space-y-3.5">
-      <div class="space-y-1.5">
-        <label for="admin-id-input" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">管理ID</label>
-        <input
-          type="text"
-          id="admin-id-input"
-          placeholder="管理IDを入力"
-          autocomplete="off"
-          class="w-full px-3.5 py-2.5 bg-[#292930] text-white border border-white/10 rounded-xl text-sm outline-none focus:border-purple-500 transition"
-        />
+    <div class="space-y-4">
+      <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3.5 text-xs text-slate-300 space-y-1.5">
+        <div class="font-semibold text-slate-100 flex items-center gap-1.5">
+          <i class="fa-brands fa-google text-purple-400"></i>
+          <span>許可されたGoogleアカウントで認証</span>
+        </div>
+        <p class="text-slate-400 leading-relaxed">
+          管理者UIDが一致するアカウントのみ管理操作を実行できます。
+        </p>
       </div>
 
-      <div class="space-y-1.5">
-        <label for="admin-pass-input" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">パスワード</label>
-        <input
-          type="password"
-          id="admin-pass-input"
-          placeholder="パスワードを入力"
-          autocomplete="off"
-          class="w-full px-3.5 py-2.5 bg-[#292930] text-white border border-white/10 rounded-xl text-sm outline-none focus:border-purple-500 transition"
-        />
+      <div id="admin-auth-checking" class="flex items-center justify-center gap-2 text-xs text-slate-400 py-1">
+        <i class="fa-solid fa-circle-notch fa-spin text-purple-400"></i>
+        <span>認証状態を確認中...</span>
       </div>
 
-      <div id="admin-login-error" class="hidden text-rose-400 text-xs font-medium text-center py-1">
-        IDまたはパスワードが違います
-      </div>
+      <div id="admin-login-error" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium px-3 py-2.5 text-center leading-relaxed"></div>
 
       <button
-        id="admin-login-submit"
-        class="w-full brand-gradient-bg text-white font-bold py-2.5 rounded-xl text-sm shadow-lg hover:opacity-95 transition active:scale-[0.99]"
+        id="google-login-btn"
+        type="button"
+        class="w-full bg-white hover:bg-slate-100 text-slate-900 font-bold py-2.5 px-4 rounded-xl text-sm shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        入室する
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.1C3.23 21.31 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.26A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.26 5.38l4.02-3.1z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.23 2.69 1.26 6.62l4.02 3.1c.95-2.85 3.6-4.97 6.72-4.97z"/>
+        </svg>
+        <span>Googleでログイン</span>
       </button>
     </div>
   </section>
 
-  <!-- 2. 管理画面（bodyに直接表示・有効幅に応じて自動調整） -->
+  <!-- 2. 管理画面 -->
   <section id="admin-panel-section" class="hidden glass-panel w-full max-w-4xl p-4 sm:p-6 rounded-2xl shadow-2xl space-y-5">
     <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-      <div class="flex items-center space-x-3">
-        <div class="w-9 h-9 rounded-xl brand-gradient-bg flex items-center justify-center text-white shadow-lg shrink-0">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+      <div class="flex items-center space-x-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl brand-gradient-bg flex items-center justify-center text-white shadow-lg shrink-0">
           <i class="fa-solid fa-user-shield text-sm"></i>
         </div>
-        <div>
+        <div class="min-w-0">
           <h1 class="text-lg font-extrabold text-slate-100 leading-tight">管理画面</h1>
           <p class="text-[11px] font-bold tracking-wide brand-gradient-text">MEMO</p>
         </div>
       </div>
 
-      <button
-        id="btn-admin-logout"
-        class="bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5"
-      >
-        <i class="fa-solid fa-right-from-bracket"></i>
-        <span>ロック（認証画面へ戻る）</span>
-      </button>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div id="admin-account-badge" class="flex items-center gap-2 bg-white/[0.04] border border-white/10 rounded-xl px-2.5 py-1.5 max-w-[260px]">
+          <img id="admin-avatar" src="" alt="" class="hidden w-6 h-6 rounded-full object-cover shrink-0">
+          <div id="admin-avatar-fallback" class="w-6 h-6 rounded-full bg-purple-500/30 text-purple-200 flex items-center justify-center text-xs shrink-0">
+            <i class="fa-solid fa-user"></i>
+          </div>
+          <div class="min-w-0 leading-tight">
+            <div id="admin-display-name" class="text-xs font-bold text-slate-100 truncate">管理者</div>
+            <div id="admin-email" class="text-[10px] text-slate-400 truncate"></div>
+          </div>
+        </div>
+
+        <button
+          id="btn-admin-logout"
+          type="button"
+          class="bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0"
+        >
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>ログアウト</span>
+        </button>
+      </div>
     </div>
 
-    <!-- Settings Grid (幅が広い時は横並び、狭い時は縦並び) -->
+    <!-- Settings Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- あいことばの変更 -->
       <div class="bg-white/[0.03] border border-white/10 rounded-xl p-4 flex flex-col justify-between gap-3">
@@ -199,7 +213,8 @@
           />
           <button
             id="update-passcode-btn"
-            class="brand-gradient-bg text-white font-bold px-4 py-2 rounded-lg text-sm shrink-0 hover:opacity-95 transition"
+            type="button"
+            class="brand-gradient-bg text-white font-bold px-4 py-2 rounded-lg text-sm shrink-0 hover:opacity-95 transition active:scale-[0.98]"
           >
             変更
           </button>
@@ -209,7 +224,10 @@
       <!-- 新規ロック（ルームロック） -->
       <div class="bg-white/[0.03] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-4">
         <div>
-          <div class="font-bold text-sm text-slate-100">新規ロック（ルームロック）</div>
+          <div class="font-bold text-sm text-slate-100 flex items-center gap-2">
+            <span>新規ロック（ルームロック）</span>
+            <span id="room-lock-status" class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-slate-700/80 text-slate-300">OFF</span>
+          </div>
           <div class="text-xs text-slate-400 mt-0.5">未登録ユーザーの新規入室を拒否します</div>
         </div>
         <label class="toggle-switch-label">
@@ -221,12 +239,30 @@
 
     <!-- ユーザー一覧・アクセス管理 -->
     <div class="space-y-3 bg-white/[0.02] border border-white/10 rounded-xl p-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-          <i class="fa-solid fa-users text-purple-400"></i>
-          <span>ユーザー一覧・アクセス管理</span>
-        </h2>
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-users text-purple-400"></i>
+            <span>ユーザー一覧・アクセス管理</span>
+          </h2>
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold">
+            <span id="stat-total" class="px-2 py-0.5 rounded-full bg-white/10 text-slate-200">全 0</span>
+            <span id="stat-allowed" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">許可 0</span>
+            <span id="stat-denied" class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300">拒否 0</span>
+          </div>
+        </div>
+
+        <div class="relative w-full sm:w-60">
+          <i class="fa-solid fa-magnifying-glass text-slate-500 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            type="text"
+            id="user-search-input"
+            placeholder="名前・UIDで検索..."
+            class="w-full pl-8 pr-3 py-1.5 bg-[#292930] text-white border border-white/10 rounded-lg text-xs outline-none focus:border-purple-500 transition"
+          />
+        </div>
       </div>
+
       <div id="admin-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[55vh] overflow-y-auto no-scrollbar pr-0.5">
         <div class="text-slate-500 text-sm text-center py-4 col-span-full">読み込み中...</div>
       </div>
@@ -234,27 +270,44 @@
   </section>
 
   <!-- トースト通知 -->
-  <div id="toast" class="hidden fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 bg-slate-800 text-slate-100 border border-purple-500 px-4 py-2.5 rounded-full shadow-2xl text-sm font-semibold whitespace-nowrap">
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-800/95 text-slate-100 border border-purple-500/80 px-4 py-2.5 rounded-full shadow-2xl text-sm font-semibold whitespace-nowrap">
     <span id="toast-message"></span>
   </div>
 
-  <!-- 汎用アラートモーダル -->
+  <!-- 汎用アラート・確認モーダル -->
   <div id="alert-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="glass-panel w-full max-w-xs rounded-2xl p-5 space-y-4 border border-white/10 shadow-2xl">
       <div id="alert-modal-title" class="text-base font-bold brand-gradient-text">お知らせ</div>
       <p id="alert-modal-message" class="text-sm text-slate-200 leading-relaxed"></p>
-      <button id="alert-modal-ok" class="w-full brand-gradient-bg text-white font-bold py-2 rounded-xl text-sm">OK</button>
+      <div id="alert-modal-actions" class="flex items-center gap-2">
+        <button id="alert-modal-cancel" type="button" class="hidden flex-1 bg-white/10 hover:bg-white/15 text-slate-200 font-bold py-2 rounded-xl text-sm transition">
+          キャンセル
+        </button>
+        <button id="alert-modal-ok" type="button" class="flex-1 brand-gradient-bg text-white font-bold py-2 rounded-xl text-sm transition">
+          OK
+        </button>
+      </div>
     </div>
   </div>
 
   <!-- 単一HTML完結型 Firebase初期化 & 管理画面ロジック -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getDatabase, ref, onValue, update, remove, set, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getDatabase, ref, onValue, update, remove, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
     import { getFirestore } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      signInAnonymously,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
-    // 1. MEMO専用のFirebase設定（config.jsから統合）
+    const ALLOWED_ADMIN_UID = "SiGkMdvkykThewThsHnjelzCnXV2";
+
+    // 1. MEMO専用のFirebase設定
     const memoFirebaseConfig = {
       apiKey: "AIzaSyCPkZxnMh79D1OxIxYZbBbLLBi2wlyaa8Y",
       authDomain: "memo-32979.firebaseapp.com",
@@ -278,178 +331,283 @@
       databaseURL: "https://family-chat-2-bca6e-default-rtdb.firebaseio.com/"
     };
 
-    // それぞれのアプリインスタンスを初期化
     const memoApp = initializeApp(memoFirebaseConfig, "memoApp");
     const familyChatApp = initializeApp(familyChatFirebaseConfig, "familyChatApp");
 
-    // データベース参照の振り分け
     const db = getDatabase(memoApp);
     const calendarDb = getDatabase(familyChatApp);
     const firestore = getFirestore(memoApp);
     const auth = getAuth(memoApp);
     const calendarAuth = getAuth(familyChatApp);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
+
     const passcodeRef = ref(db, "settings/passcode");
 
-    // 両方のFirebaseプロジェクトで匿名認証を完了させる共通関数
-    function ensureAnonSignIn(authInstance) {
-      return new Promise((resolve) => {
-        const unsubscribe = onAuthStateChanged(authInstance, (user) => {
+    // カレンダー同期用DBは必要に応じて匿名認証を確保
+    let calendarAuthPromise = null;
+    function ensureCalendarAnonSignIn() {
+      if (calendarAuthPromise) return calendarAuthPromise;
+      calendarAuthPromise = new Promise((resolve) => {
+        const unsubscribe = onAuthStateChanged(calendarAuth, (user) => {
           if (user) {
             unsubscribe();
             resolve(user);
           } else {
-            signInAnonymously(authInstance)
+            signInAnonymously(calendarAuth)
               .then((cred) => {
                 unsubscribe();
                 resolve(cred.user);
               })
               .catch((err) => {
-                console.warn("匿名認証エラー:", err);
+                console.warn("カレンダー同期匿名認証エラー:", err);
                 unsubscribe();
                 resolve(null);
               });
           }
         });
       });
+      return calendarAuthPromise;
     }
 
-    let authReadyPromise = null;
-    function waitForFirebaseAuth() {
-      if (!authReadyPromise) {
-        authReadyPromise = Promise.all([
-          ensureAnonSignIn(auth),
-          ensureAnonSignIn(calendarAuth)
-        ]);
-      }
-      return authReadyPromise;
-    }
-
+    // DOM参照
     const loginSection = document.getElementById("admin-login-section");
     const panelSection = document.getElementById("admin-panel-section");
-    const adminIdInput = document.getElementById("admin-id-input");
-    const adminPassInput = document.getElementById("admin-pass-input");
+    const authCheckingEl = document.getElementById("admin-auth-checking");
     const loginError = document.getElementById("admin-login-error");
-    const loginSubmitBtn = document.getElementById("admin-login-submit");
+    const googleLoginBtn = document.getElementById("google-login-btn");
     const logoutBtn = document.getElementById("btn-admin-logout");
+
+    const adminAvatarEl = document.getElementById("admin-avatar");
+    const adminAvatarFallbackEl = document.getElementById("admin-avatar-fallback");
+    const adminDisplayNameEl = document.getElementById("admin-display-name");
+    const adminEmailEl = document.getElementById("admin-email");
 
     const newPasscodeInput = document.getElementById("new-passcode-input");
     const updatePasscodeBtn = document.getElementById("update-passcode-btn");
     const roomLockToggle = document.getElementById("room-lock-toggle");
+    const roomLockStatusEl = document.getElementById("room-lock-status");
+    const userSearchInput = document.getElementById("user-search-input");
     const usersListEl = document.getElementById("admin-users-list");
+
+    const statTotalEl = document.getElementById("stat-total");
+    const statAllowedEl = document.getElementById("stat-allowed");
+    const statDeniedEl = document.getElementById("stat-denied");
 
     const alertModal = document.getElementById("alert-modal");
     const alertTitle = document.getElementById("alert-modal-title");
     const alertMessage = document.getElementById("alert-modal-message");
     const alertOkBtn = document.getElementById("alert-modal-ok");
+    const alertCancelBtn = document.getElementById("alert-modal-cancel");
 
-    let isAuthenticated = false;
-    let dataSubscribed = false;
+    let toastTimer = null;
+    let latestUsers = {};
+    let unsubscribers = [];
+    let isSigningOutForUnauthorized = false;
 
     function showToast(msg) {
       const toast = document.getElementById("toast");
       document.getElementById("toast-message").textContent = msg;
       toast.classList.remove("hidden");
-      setTimeout(() => toast.classList.add("hidden"), 3000);
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add("hidden"), 3000);
+    }
+
+    function showError(msg) {
+      loginError.textContent = msg;
+      loginError.classList.remove("hidden");
+    }
+
+    function hideError() {
+      loginError.classList.add("hidden");
+      loginError.textContent = "";
     }
 
     function showAlert(msg, title = "お知らせ") {
-      alertTitle.textContent = title;
-      alertMessage.textContent = msg;
-      alertModal.classList.remove("hidden");
+      return new Promise((resolve) => {
+        alertTitle.textContent = title;
+        alertMessage.textContent = msg;
+        alertCancelBtn.classList.add("hidden");
+        alertModal.classList.remove("hidden");
+
+        const onOk = () => {
+          cleanup();
+          resolve(true);
+        };
+        const cleanup = () => {
+          alertOkBtn.removeEventListener("click", onOk);
+          alertModal.classList.add("hidden");
+        };
+        alertOkBtn.addEventListener("click", onOk);
+      });
     }
 
-    alertOkBtn.addEventListener("click", () => {
-      alertModal.classList.add("hidden");
-    });
+    function showConfirm(msg, title = "確認") {
+      return new Promise((resolve) => {
+        alertTitle.textContent = title;
+        alertMessage.textContent = msg;
+        alertCancelBtn.classList.remove("hidden");
+        alertModal.classList.remove("hidden");
 
-    function openAdminPanel() {
-      isAuthenticated = true;
-      loginError.classList.add("hidden");
+        const onOk = () => {
+          cleanup();
+          resolve(true);
+        };
+        const onCancel = () => {
+          cleanup();
+          resolve(false);
+        };
+        const cleanup = () => {
+          alertOkBtn.removeEventListener("click", onOk);
+          alertCancelBtn.removeEventListener("click", onCancel);
+          alertModal.classList.add("hidden");
+        };
+        alertOkBtn.addEventListener("click", onOk);
+        alertCancelBtn.addEventListener("click", onCancel);
+      });
+    }
+
+    function setRoomLockBadge(locked) {
+      roomLockStatusEl.textContent = locked ? "ON" : "OFF";
+      roomLockStatusEl.className = locked
+        ? "text-[10px] px-1.5 py-0.5 rounded font-semibold bg-rose-500/20 text-rose-300"
+        : "text-[10px] px-1.5 py-0.5 rounded font-semibold bg-slate-700/80 text-slate-300";
+    }
+
+    function updateAccountBadge(user) {
+      adminDisplayNameEl.textContent = user.displayName || "管理者";
+      adminEmailEl.textContent = user.email || user.uid;
+
+      if (user.photoURL) {
+        adminAvatarEl.src = user.photoURL;
+        adminAvatarEl.alt = user.displayName || "管理者";
+        adminAvatarEl.classList.remove("hidden");
+        adminAvatarFallbackEl.classList.add("hidden");
+      } else {
+        adminAvatarEl.classList.add("hidden");
+        adminAvatarFallbackEl.classList.remove("hidden");
+      }
+    }
+
+    function unsubscribeAdminData() {
+      unsubscribers.forEach((unsub) => {
+        try { unsub(); } catch (_) {}
+      });
+      unsubscribers = [];
+      latestUsers = {};
+    }
+
+    function subscribeAdminData() {
+      unsubscribeAdminData();
+
+      const unsubLock = onValue(
+        ref(db, "settings/roomLocked"),
+        (snapshot) => {
+          const locked = Boolean(snapshot.val());
+          roomLockToggle.checked = locked;
+          setRoomLockBadge(locked);
+        },
+        (err) => {
+          console.warn("roomLocked 購読エラー:", err);
+        }
+      );
+
+      const unsubUsers = onValue(
+        ref(db, "users"),
+        (snapshot) => {
+          latestUsers = snapshot.val() || {};
+          renderUsers(latestUsers, userSearchInput.value);
+          notifyParentResize();
+        },
+        (err) => {
+          console.warn("users 購読エラー:", err);
+          usersListEl.innerHTML =
+            '<div class="text-rose-300/80 text-xs text-center py-4 col-span-full">ユーザーデータの取得に失敗しました（DB権限や通信を確認してください）</div>';
+        }
+      );
+
+      unsubscribers.push(unsubLock, unsubUsers);
+    }
+
+    function openAdminPanel(user) {
+      hideError();
+      authCheckingEl.classList.add("hidden");
+      updateAccountBadge(user);
       loginSection.classList.add("hidden");
       panelSection.classList.remove("hidden");
       document.body.classList.remove("justify-center");
+      ensureCalendarAnonSignIn();
       subscribeAdminData();
       notifyParentResize();
     }
 
-    function lockAdminPanel() {
-      isAuthenticated = false;
-      adminIdInput.value = "";
-      adminPassInput.value = "";
-      loginError.classList.add("hidden");
+    function showLoginScreen() {
+      unsubscribeAdminData();
+      authCheckingEl.classList.add("hidden");
       panelSection.classList.add("hidden");
       loginSection.classList.remove("hidden");
       document.body.classList.add("justify-center");
       notifyParentResize();
     }
 
-    // 認証処理
-    async function handleLogin() {
-      const inputId = adminIdInput.value.trim();
-      const inputPass = adminPassInput.value.trim();
+    async function handleGoogleLogin() {
+      hideError();
+      googleLoginBtn.disabled = true;
 
-      if (!inputId || !inputPass) {
-        loginError.textContent = "管理IDとパスワードを入力してください";
-        loginError.classList.remove("hidden");
+      try {
+        const result = await signInWithPopup(auth, googleProvider);
+        if (result.user.uid !== ALLOWED_ADMIN_UID) {
+          isSigningOutForUnauthorized = true;
+          await signOut(auth);
+          showError(`このGoogleアカウント（UID: ${result.user.uid}）には管理権限がありません。`);
+        }
+      } catch (err) {
+        if (err?.code === "auth/popup-blocked") {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return;
+          } catch (redirectErr) {
+            showError("リダイレクト認証に失敗しました: " + redirectErr.message);
+          }
+        } else if (err?.code !== "auth/popup-closed-by-user") {
+          showError("Googleログインに失敗しました: " + (err?.message || "不明なエラー"));
+        }
+      } finally {
+        isSigningOutForUnauthorized = false;
+        googleLoginBtn.disabled = false;
+      }
+    }
+
+    googleLoginBtn.addEventListener("click", handleGoogleLogin);
+
+    logoutBtn.addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+        showToast("ログアウトしました");
+      } catch (err) {
+        await showAlert("ログアウトに失敗しました: " + err.message, "エラー");
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        showLoginScreen();
         return;
       }
 
-      loginError.classList.add("hidden");
-
-      // 匿名認証完了を待機
-      await waitForFirebaseAuth();
-
-      // デフォルト設定（ID: admin, PASS: 0813）をベースに、DBのadminノードがあれば上書き
-      let validId = "master";
-      let validPass = "0813";
-
-      try {
-        const snap = await get(ref(db, "admin"));
-        if (snap.exists()) {
-          const data = snap.val() || {};
-          if (data.id) validId = String(data.id);
-          if (data.password) validPass = String(data.password);
+      if (user.uid !== ALLOWED_ADMIN_UID) {
+        if (!isSigningOutForUnauthorized) {
+          isSigningOutForUnauthorized = true;
+          await signOut(auth).catch(() => {});
+          showLoginScreen();
+          showError(`このGoogleアカウント（UID: ${user.uid}）には管理権限がありません。`);
+          isSigningOutForUnauthorized = false;
         }
-      } catch (err) {
-        console.warn("Firebase admin ノードの読み取りに失敗:", err);
+        return;
       }
 
-      if (inputId === validId && inputPass === validPass) {
-        openAdminPanel();
-      } else {
-        loginError.textContent = "IDまたはパスワードが違います";
-        loginError.classList.remove("hidden");
-      }
-    }
-
-    loginSubmitBtn.addEventListener("click", handleLogin);
-    adminIdInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") handleLogin();
+      openAdminPanel(user);
     });
-    adminPassInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") handleLogin();
-    });
-    logoutBtn.addEventListener("click", lockAdminPanel);
-
-    function subscribeAdminData() {
-      if (dataSubscribed) return;
-      dataSubscribed = true;
-
-      onValue(ref(db, "settings/roomLocked"), (snapshot) => {
-        roomLockToggle.checked = Boolean(snapshot.val());
-      }, (err) => {
-        console.warn("roomLocked 購読エラー:", err);
-      });
-
-      onValue(ref(db, "users"), (snapshot) => {
-        const users = snapshot.val() || {};
-        renderUsers(users);
-        notifyParentResize();
-      }, (err) => {
-        console.warn("users 購読エラー:", err);
-        usersListEl.innerHTML = '<div class="text-rose-300/80 text-xs text-center py-4 col-span-full">ユーザーデータの取得に失敗しました（DB権限や通信を確認してください）</div>';
-      });
-    }
 
     updatePasscodeBtn.addEventListener("click", async () => {
       const newPass = newPasscodeInput.value.trim();
@@ -462,18 +620,26 @@
         newPasscodeInput.value = "";
         showToast("あいことばを変更しました");
       } catch (err) {
-        showAlert("変更に失敗しました: " + err.message, "エラー");
+        await showAlert("変更に失敗しました: " + err.message, "エラー");
       }
     });
 
     roomLockToggle.addEventListener("change", async (e) => {
       const locked = e.target.checked;
+      setRoomLockBadge(locked);
       try {
         await set(ref(db, "settings/roomLocked"), locked);
         showToast(locked ? "新規ロックを有効にしました" : "新規ロックを解除しました");
       } catch (err) {
-        showAlert("更新に失敗しました: " + err.message, "エラー");
+        roomLockToggle.checked = !locked;
+        setRoomLockBadge(!locked);
+        await showAlert("更新に失敗しました: " + err.message, "エラー");
       }
+    });
+
+    userSearchInput.addEventListener("input", (e) => {
+      renderUsers(latestUsers, e.target.value);
+      notifyParentResize();
     });
 
     function escapeHtml(str) {
@@ -485,20 +651,40 @@
         .replace(/'/g, "&#039;");
     }
 
-    function renderUsers(users) {
-      usersListEl.innerHTML = "";
+    function renderUsers(users, keyword = "") {
       const entries = Object.entries(users);
+      const allowedCount = entries.filter(([, u]) => u && u.allowed !== false).length;
+      const deniedCount = entries.length - allowedCount;
+
+      statTotalEl.textContent = `全 ${entries.length}`;
+      statAllowedEl.textContent = `許可 ${allowedCount}`;
+      statDeniedEl.textContent = `拒否 ${deniedCount}`;
+
+      const normalizedQuery = keyword.trim().toLowerCase();
+      const filteredEntries = normalizedQuery
+        ? entries.filter(([uid, user]) => {
+            const name = String(user?.name || user?.nickname || "").toLowerCase();
+            return uid.toLowerCase().includes(normalizedQuery) || name.includes(normalizedQuery);
+          })
+        : entries;
+
+      usersListEl.innerHTML = "";
 
       if (entries.length === 0) {
         usersListEl.innerHTML = '<div class="text-slate-500 text-sm text-center py-4 col-span-full">登録ユーザーはいません</div>';
         return;
       }
 
-      entries.forEach(([uid, user]) => {
+      if (filteredEntries.length === 0) {
+        usersListEl.innerHTML = '<div class="text-slate-500 text-sm text-center py-4 col-span-full">一致するユーザーが見つかりません</div>';
+        return;
+      }
+
+      filteredEntries.forEach(([uid, user]) => {
         const isAllowed = user.allowed !== false;
         const displayName = user.name || user.nickname || "ユーザー";
         const row = document.createElement("div");
-        row.className = "flex justify-between items-center gap-3 p-3 bg-white/[0.03] border border-white/10 rounded-xl";
+        row.className = "flex justify-between items-center gap-3 p-3 bg-white/[0.03] border border-white/10 rounded-xl hover:border-white/20 transition";
         row.innerHTML = `
           <div class="min-w-0">
             <div class="flex items-center gap-2">
@@ -510,10 +696,10 @@
             <div class="text-xs text-slate-500 font-mono truncate mt-0.5">${escapeHtml(uid)}</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button class="btn-toggle-allow px-2.5 py-1 rounded-lg text-xs font-bold border transition ${isAllowed ? 'bg-amber-600/20 border-amber-500/40 text-amber-300 hover:bg-amber-600/30' : 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30'}">
+            <button type="button" class="btn-toggle-allow px-2.5 py-1 rounded-lg text-xs font-bold border transition ${isAllowed ? 'bg-amber-600/20 border-amber-500/40 text-amber-300 hover:bg-amber-600/30' : 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30'}">
               ${isAllowed ? '拒否' : '許可'}
             </button>
-            <button class="btn-delete-user bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600/30 px-2.5 py-1 rounded-lg text-xs font-bold transition">
+            <button type="button" class="btn-delete-user bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600/30 px-2.5 py-1 rounded-lg text-xs font-bold transition">
               削除
             </button>
           </div>
@@ -524,17 +710,18 @@
             await update(ref(db, `users/${uid}`), { allowed: !isAllowed });
             showToast(`${displayName} を${!isAllowed ? '許可' : '拒否'}しました`);
           } catch (err) {
-            showAlert("更新に失敗しました: " + err.message, "エラー");
+            await showAlert("更新に失敗しました: " + err.message, "エラー");
           }
         });
 
         row.querySelector(".btn-delete-user").addEventListener("click", async () => {
-          if (!confirm(`ユーザー「${displayName}」を削除しますか？`)) return;
+          const ok = await showConfirm(`ユーザー「${displayName}」を削除しますか？`, "ユーザー削除");
+          if (!ok) return;
           try {
             await remove(ref(db, `users/${uid}`));
             showToast(`${displayName} を削除しました`);
           } catch (err) {
-            showAlert("削除に失敗しました: " + err.message, "エラー");
+            await showAlert("削除に失敗しました: " + err.message, "エラー");
           }
         });
 
@@ -558,8 +745,6 @@
       }
     }
 
-    // 起動時に匿名認証を開始しておく
-    waitForFirebaseAuth();
     setupIframeAutoResize();
   </script>
 </body>
