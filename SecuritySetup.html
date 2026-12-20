@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Firebase Security Setup Wizard</title>
+  <title>Security Setup Wizard</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -64,7 +64,7 @@
         </div>
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Firebase Security Setup Wizard</h1>
         <p class="text-sm text-gray-400 mt-1">
-          認証済みドメイン・APIリファラ制限・OAuth生成元＆クライアントID・DBルールをまとめて生成＆チェック
+          認証済みドメイン・APIリファラ制限・OAuth生成元＆クライアントID・管理者UID・DBルールをまとめて生成＆チェック
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -226,12 +226,53 @@
       </section>
     </div>
 
-    <!-- ⑤ Realtime Database ルール -->
+    <!-- ⑤ ADMIN_UID_HERE をユーザーUIDに置き換え -->
+    <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <label class="inline-flex items-center gap-2.5 cursor-pointer">
+          <input type="checkbox" data-step="admin_uid" class="step-check w-4 h-4 accent-emerald-400" />
+          <h2 class="text-base font-bold text-white">⑤ ADMIN_UID_HERE をユーザーUIDに置き換え</h2>
+        </label>
+        <a id="auth-users-link" href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" class="console-btn">
+          <i class="fa-solid fa-users-gear text-emerald-300"></i>
+          <span>Firebase Authentication</span>
+          <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-80"></i>
+        </a>
+      </div>
+
+      <p class="text-xs text-gray-400">
+        Firebase Authentication → Users で GoogleログインしたときのユーザーUIDをコピーし、HTML内の <code class="text-emerald-200">ADMIN_UID_HERE</code> と置き換えます。
+      </p>
+
+      <div class="rounded-2xl bg-rose-500/10 border border-rose-400/30 p-3.5 text-xs text-rose-200 flex items-start gap-2.5">
+        <i class="fa-solid fa-triangle-exclamation text-rose-400 mt-0.5 shrink-0"></i>
+        <div class="space-y-1">
+          <div class="font-bold text-rose-100">【注意】<code class="px-1.5 py-0.5 rounded bg-black/40 text-rose-200">!ALLOWED_ADMIN_UIDS.includes(</code> のところには貼らない</div>
+          <p class="text-rose-200/90 leading-relaxed">
+            <code class="text-rose-100">!</code> が付いているのは「含まれない＝<strong>認めない（拒否する）</strong>」という判定条件です。UIDを貼り替えるのは許可リスト（<code class="text-emerald-200">ALLOWED_ADMIN_UIDS</code>）側のみにしてください。
+          </p>
+        </div>
+      </div>
+
+      <input
+        id="admin-uid"
+        type="text"
+        placeholder="例: aBcDeFgHiJkLmNoPqRsTuVwXyZ12"
+        class="w-full rounded-2xl bg-black/35 border border-white/10 px-3.5 py-2 text-xs code-box text-white focus:outline-none focus:border-emerald-400"
+      />
+      <pre id="out-admin-uid" class="code-box rounded-2xl bg-black/50 border border-white/10 p-4 text-emerald-200 overflow-x-auto"></pre>
+
+      <button data-copy="out-admin-uid" type="button" class="copy-btn w-full py-2.5 rounded-2xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/10 transition">
+        管理者UID置換コードをコピー
+      </button>
+    </section>
+
+    <!-- ⑥ Realtime Database ルール -->
     <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <label class="inline-flex items-center gap-2.5 cursor-pointer">
           <input type="checkbox" data-step="rules" class="step-check w-4 h-4 accent-emerald-400" />
-          <h2 class="text-base font-bold text-white">⑤ Realtime Database ルール（認証済み限定）</h2>
+          <h2 class="text-base font-bold text-white">⑥ Realtime Database ルール（認証済み限定）</h2>
         </label>
         <div class="flex flex-wrap gap-1.5">
           <button type="button" data-rule-mode="auth_all" class="rule-mode-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white">ログイン済み全員</button>
@@ -255,7 +296,7 @@
 
     <!-- 進捗バー -->
     <footer class="glass rounded-2xl px-5 py-3.5 flex items-center justify-between gap-4 text-xs">
-      <span id="progress-text" class="text-gray-300 font-medium">完了: 0 / 5 ステップ</span>
+      <span id="progress-text" class="text-gray-300 font-medium">完了: 0 / 6 ステップ</span>
       <div class="w-40 h-2 rounded-full bg-white/10 overflow-hidden">
         <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-400 via-pink-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
       </div>
@@ -266,19 +307,22 @@
 
   <script>
     const STORAGE_KEY = 'fb_security_wizard_v1';
-    const TOTAL_STEPS = 5;
+    const TOTAL_STEPS = 6;
 
     const els = {
       siteUrl: document.getElementById('site-url'),
       authDomain: document.getElementById('auth-domain'),
       dbNodes: document.getElementById('db-nodes'),
       oauthClientId: document.getElementById('oauth-client-id'),
+      adminUid: document.getElementById('admin-uid'),
+      authUsersLink: document.getElementById('auth-users-link'),
       includeLocalhost: document.getElementById('include-localhost'),
       includeWildcardSub: document.getElementById('include-wildcard-sub'),
       outDomains: document.getElementById('out-domains'),
       outReferrers: document.getElementById('out-referrers'),
       outOauthOrigins: document.getElementById('out-oauth-origins'),
       outClientReplace: document.getElementById('out-client-replace'),
+      outAdminUid: document.getElementById('out-admin-uid'),
       outRules: document.getElementById('out-rules'),
       ruleDesc: document.getElementById('rule-desc'),
       progressText: document.getElementById('progress-text'),
@@ -294,6 +338,7 @@
         referrers: false,
         oauth_origins: false,
         oauth_client_id: false,
+        admin_uid: false,
         rules: false,
       };
     }
@@ -304,6 +349,7 @@
         authDomain: '',
         dbNodes: '',
         oauthClientId: '',
+        adminUid: '',
         includeLocalhost: true,
         includeWildcardSub: false,
         ruleMode: 'auth_all',
@@ -343,11 +389,24 @@
       return parseUrlParts(raw).hostname;
     }
 
+    function extractProjectId(authDomain) {
+      const host = parseHost(authDomain);
+      if (!host) return '';
+      const m = host.match(/^([a-z0-9-]+)\.(?:firebaseapp\.com|web\.app)$/i);
+      return m ? m[1] : '';
+    }
+
     function buildOutputs() {
       const siteParts = parseUrlParts(state.siteUrl);
       const siteHost = siteParts.hostname;
       const siteOrigin = siteParts.origin;
       const authHost = parseHost(state.authDomain);
+      const projectId = extractProjectId(state.authDomain);
+
+      // Firebase Authentication Users リンク更新
+      els.authUsersLink.href = projectId
+        ? `https://console.firebase.google.com/project/${encodeURIComponent(projectId)}/authentication/users`
+        : 'https://console.firebase.google.com/';
 
       // ① 認証済みドメイン
       const domains = [];
@@ -398,7 +457,14 @@
         `// 置換例: 'YOUR_GOOGLE_CLIENT_ID' -> '${clientId}'`,
       ].join('\n');
 
-      // ⑤ Realtime Database ルール
+      // ⑤ ADMIN_UID_HERE 置換
+      const adminUid = (state.adminUid || '').trim() || 'ADMIN_UID_HERE';
+      els.outAdminUid.textContent = [
+        `const ALLOWED_ADMIN_UIDS = ['${adminUid}']; // ← ここに貼る`,
+        `// NG例: if (!ALLOWED_ADMIN_UIDS.includes(user.uid)) { ... } // 「!」は否定（認めない）なので貼らない`,
+      ].join('\n');
+
+      // ⑥ Realtime Database ルール
       const nodes = (state.dbNodes || '')
         .split(',')
         .map(s => s.trim())
@@ -464,6 +530,7 @@
       els.authDomain.value = state.authDomain;
       els.dbNodes.value = state.dbNodes;
       els.oauthClientId.value = state.oauthClientId;
+      els.adminUid.value = state.adminUid;
       els.includeLocalhost.checked = state.includeLocalhost;
       els.includeWildcardSub.checked = state.includeWildcardSub;
       document.querySelectorAll('.step-check').forEach(cb => {
@@ -484,12 +551,13 @@
       } catch {}
     }
 
-    [els.siteUrl, els.authDomain, els.dbNodes, els.oauthClientId].forEach(input => {
+    [els.siteUrl, els.authDomain, els.dbNodes, els.oauthClientId, els.adminUid].forEach(input => {
       input.addEventListener('input', () => {
         state.siteUrl = els.siteUrl.value;
         state.authDomain = els.authDomain.value;
         state.dbNodes = els.dbNodes.value;
         state.oauthClientId = els.oauthClientId.value;
+        state.adminUid = els.adminUid.value;
         saveState();
         buildOutputs();
       });
