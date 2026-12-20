@@ -1225,9 +1225,13 @@
 
     async function updateAdminOpenedPresence() {
       try {
-        await ensureAnonymousAuth();
-        const userRef = ref(db, `users/${safeDeviceUID}`);
-        await update(userRef, { lastAdminOpenAt: Date.now() });
+        const user = await ensureAnonymousAuth();
+        const userRef = ref(db, `users/${user.uid}`);
+        await update(userRef, {
+          authUid: user.uid,
+          deviceId: safeDeviceUID,
+          lastAdminOpenAt: Date.now()
+        });
       } catch (e) {
         console.error("Presence update error:", e);
       }
@@ -1295,16 +1299,17 @@
       registeredUsersList.forEach(user => {
         const lastActivity = Math.max(user.lastLoginAt || 0, user.lastAdminOpenAt || 0);
         const isOnline = (now - lastActivity) < 180000;
+        const displayLabel = user.nickname || '未設定';
 
         const item = document.createElement('div');
         item.className = 'user-list-item';
         item.innerHTML = `
           <div>
             <div style="font-weight:600; font-size:0.9rem; display:flex; align-items:center; gap:8px;">
-              ${user.nickname} <span style="font-size:0.75rem; color:var(--text-muted);">(${user.selectedRole || ''})</span>
+              ${displayLabel} <span style="font-size:0.75rem; color:var(--text-muted);">(${user.selectedRole || ''})</span>
               ${isOnline ? '<span style="font-size:0.65rem; background:rgba(16,185,129,0.2); color:#34d399; border:1px solid rgba(16,185,129,0.4); padding:1px 8px; border-radius:10px; font-weight:500;">アクセス中</span>' : ''}
             </div>
-            <div style="font-size:0.75rem; color:var(--text-muted); font-family:monospace; margin-top:2px;">UID: ${user.userId || user.id}</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); font-family:monospace; margin-top:2px;">UID: ${user.authUid || user.id}</div>
           </div>
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="display:flex; align-items:center; gap:8px; font-size:0.75rem; color:var(--text-muted);">
@@ -1314,7 +1319,7 @@
                 <span class="slider"></span>
               </label>
             </div>
-            <button onclick="promptDeleteUser('${user.id}', '${user.nickname}')" style="background:rgba(244,63,94,0.15); color:#fda4af; border:none; padding:6px 10px; border-radius:8px; font-size:0.75rem; cursor:pointer;">削除</button>
+            <button onclick="promptDeleteUser('${user.id}', '${displayLabel}')" style="background:rgba(244,63,94,0.15); color:#fda4af; border:none; padding:6px 10px; border-radius:8px; font-size:0.75rem; cursor:pointer;">削除</button>
           </div>
         `;
         list.appendChild(item);
@@ -1369,48 +1374,50 @@
 
     async function registerCurrentDeviceUser() {
       try {
-        await ensureAnonymousAuth();
+        const user = await ensureAnonymousAuth();
+        const authUid = user.uid;
 
         const configSnap = await get(roomConfigRef);
         const roomConfig = configSnap.exists() ? configSnap.val() : {};
         const isLocked = roomConfig.roomLocked || false;
 
         const usersSnap = await get(usersRef);
-        let currentUsersList = [];
         const usersData = usersSnap.val() || {};
-        Object.keys(usersData).forEach(k => {
-          currentUsersList.push({ id: k, ...usersData[k] });
-        });
+        const currentUsersList = Object.keys(usersData).map(k => ({ id: k, ...usersData[k] }));
 
-        const foundUserByUid = currentUsersList.find(u => (u.userId === safeDeviceUID || u.id === safeDeviceUID));
+        const foundUser = currentUsersList.find(
+          u => u.id === authUid || u.authUid === authUid || u.deviceId === safeDeviceUID
+        );
 
-        if (foundUserByUid && foundUserByUid.accessDenied) {
+        if (foundUser && foundUser.accessDenied) {
           passError.textContent = '現在はアクセスが制限されています';
           passError.style.display = 'block';
           return false;
         }
 
-        if (isLocked && !foundUserByUid) {
+        if (isLocked && !foundUser) {
           passError.textContent = '現在新規入室が制限されています（ルームロック中）';
           passError.style.display = 'block';
           return false;
         }
 
         const currentRole = userSelect.value;
-        const userRef = ref(db, `users/${safeDeviceUID}`);
+        const userRef = ref(db, `users/${authUid}`);
         await update(userRef, {
-          userId: safeDeviceUID,
-          authUid: auth.currentUser ? auth.currentUser.uid : null,
+          authUid: authUid,
+          deviceId: safeDeviceUID,
           nickname: currentRole,
           selectedRole: currentRole,
           userAgent: navigator.userAgent,
           lastLoginAt: Date.now(),
-          accessDenied: (foundUserByUid ? foundUserByUid.accessDenied : false)
+          accessDenied: foundUser ? !!foundUser.accessDenied : false
         });
 
         return true;
       } catch (err) {
         console.error("User registration error:", err);
+        passError.textContent = 'ユーザー登録に失敗しました（権限エラー）';
+        passError.style.display = 'block';
         return false;
       }
     }
@@ -2575,3 +2582,4 @@
   </script>
 </body>
 </html>
+```[cite: 1]
