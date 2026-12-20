@@ -46,27 +46,28 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen w-full flex flex-col items-center justify-center p-3 sm:p-6 overflow-x-hidden">
 
-    <!-- 管理者認証画面（bodyに直接表示） -->
+    <!-- 管理者Googleログイン画面（bodyに直接表示） -->
     <section id="adminPassSection" class="glass-panel w-full max-w-sm p-5 sm:p-6 rounded-2xl space-y-4 border border-slate-700 shadow-2xl">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
             <div class="flex items-center space-x-2">
                 <div class="w-8 h-8 rounded-full brand-gradient-bg flex items-center justify-center font-bold text-white shadow-lg shrink-0">
-                    <i class="fa-solid fa-lock text-xs"></i>
+                    <i class="fa-solid fa-user-shield text-xs"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-slate-100 text-base leading-tight">管理者認証</h1>
+                    <h1 class="font-bold text-slate-100 text-base leading-tight">管理者ログイン</h1>
                     <p class="text-[11px] brand-gradient-text font-extrabold tracking-wide">MEETING UP</p>
                 </div>
             </div>
         </div>
         <div class="space-y-3">
-            <div>
-                <label class="block text-sm text-slate-400 mb-1.5">あいことばを入力してください</label>
-                <input type="password" id="inputAdminPasscode" placeholder="あいことば" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500">
-            </div>
-            <button id="btnSubmitAdminPass" class="w-full bg-amber-600 hover:bg-amber-500 py-2.5 text-sm font-bold rounded-xl text-white shadow transition active:scale-[0.99]">
-                認証して入室
+            <p class="text-xs text-slate-400 leading-relaxed">
+                許可された管理者Googleアカウントでサインインしてください。
+            </p>
+            <button id="btnGoogleLogin" type="button" class="w-full bg-white hover:bg-slate-100 text-slate-900 py-2.5 px-4 text-sm font-bold rounded-xl shadow transition active:scale-[0.99] flex items-center justify-center space-x-2">
+                <i class="fa-brands fa-google text-rose-500"></i>
+                <span>Googleアカウントでログイン</span>
             </button>
+            <p id="authStatusText" class="text-xs text-slate-400 text-center">認証状態を確認中...</p>
         </div>
     </section>
 
@@ -80,12 +81,12 @@
                 </div>
                 <div>
                     <h1 class="font-extrabold text-slate-100 text-lg leading-tight">管理者ダッシュボード</h1>
-                    <p class="text-[11px] brand-gradient-text font-bold tracking-wide">MEETING UP</p>
+                    <p id="adminUserEmail" class="text-[11px] brand-gradient-text font-bold tracking-wide">MEETING UP</p>
                 </div>
             </div>
-            <button id="btnLogoutAdmin" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
+            <button id="btnLogoutAdmin" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
                 <i class="fa-solid fa-right-from-bracket"></i>
-                <span>ロック（認証画面へ戻る）</span>
+                <span>ログアウト</span>
             </button>
         </div>
 
@@ -101,7 +102,7 @@
             </label>
         </div>
 
-        <!-- Responsive Grid (幅が広い時は横並び、狭い時は縦並び) -->
+        <!-- Responsive Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             <!-- User Management -->
             <div class="space-y-2.5 bg-slate-900/40 p-3.5 rounded-xl border border-slate-800/80 flex flex-col">
@@ -145,7 +146,13 @@
     <!-- Firebase SDKs & Admin Logic -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import {
+            getAuth,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getDatabase, ref, set, onValue, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
@@ -159,8 +166,15 @@
             measurementId: "G-7Q2KK5ZDB1"
         };
 
+        // meetingupapp-99624 プロジェクトの Authentication -> Users で確認した管理者UIDを設定
+        const ALLOWED_ADMIN_UIDS = [
+            "ADMIN_UID_HERE"
+        ];
+
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
         const db = getDatabase(app);
 
         const STATE = {
@@ -169,25 +183,61 @@
             selectedRoomId: "",
             accessRestricted: false,
             isAuthenticated: false,
+            dataSubscribed: false,
             chatUnsubscribe: null
         };
 
         document.addEventListener("DOMContentLoaded", () => {
-            initApp();
+            bindEvents();
             setupIframeAutoResize();
+            watchAuthState();
         });
 
-        function initApp() {
-            signInAnonymously(auth).then(() => {
+        function watchAuthState() {
+            const statusEl = document.getElementById("authStatusText");
+            onAuthStateChanged(auth, async (user) => {
+                if (!user) {
+                    STATE.isAuthenticated = false;
+                    document.getElementById("adminDashboardSection").classList.add("hidden");
+                    document.getElementById("adminPassSection").classList.remove("hidden");
+                    document.body.classList.add("justify-center");
+                    if (statusEl) statusEl.textContent = "未ログインです";
+                    notifyParentResize();
+                    return;
+                }
+
+                const isAllowed = ALLOWED_ADMIN_UIDS.includes(user.uid) && !ALLOWED_ADMIN_UIDS.includes("ADMIN_UID_HERE");
+                if (!isAllowed) {
+                    STATE.isAuthenticated = false;
+                    if (statusEl) statusEl.textContent = "このGoogleアカウントは管理権限がありません";
+                    showToast("管理者権限のないアカウントのためサインアウトしました");
+                    await signOut(auth);
+                    notifyParentResize();
+                    return;
+                }
+
+                STATE.isAuthenticated = true;
+                document.getElementById("adminUserEmail").textContent = `MEETING UP / ${user.email || user.uid}`;
+                document.getElementById("adminPassSection").classList.add("hidden");
+                document.getElementById("adminDashboardSection").classList.remove("hidden");
+                document.body.classList.remove("justify-center");
+                if (statusEl) statusEl.textContent = "認証済み";
+
                 subscribeData();
-            }).catch(err => {
-                console.error("Firebase Auth Error:", err);
-                subscribeData();
+                renderAdminUsers();
+                renderAdminRooms();
+                renderAdminMessages({});
+                if (STATE.selectedRoomId) {
+                    subscribeRoomMessages(STATE.selectedRoomId);
+                }
+                notifyParentResize();
             });
-            bindEvents();
         }
 
         function subscribeData() {
+            if (STATE.dataSubscribed) return;
+            STATE.dataSubscribed = true;
+
             onValue(ref(db, "rooms"), (snapshot) => {
                 STATE.rooms = snapshot.val() || {};
                 updateRoomSelectOptions();
@@ -215,52 +265,48 @@
         }
 
         function bindEvents() {
-            const passInput = document.getElementById("inputAdminPasscode");
-            const submitBtn = document.getElementById("btnSubmitAdminPass");
+            const loginBtn = document.getElementById("btnGoogleLogin");
+            const statusEl = document.getElementById("authStatusText");
 
-            submitBtn.addEventListener("click", handleAuthSubmit);
-            passInput.addEventListener("keydown", (e) => {
-                if (e.key === "Enter") handleAuthSubmit();
+            loginBtn.addEventListener("click", async () => {
+                loginBtn.disabled = true;
+                if (statusEl) statusEl.textContent = "Googleログイン画面を開いています...";
+                try {
+                    await signInWithPopup(auth, provider);
+                } catch (err) {
+                    console.error("Google Sign-In Error:", err);
+                    if (err?.code === "auth/popup-blocked") {
+                        showToast("ポップアップがブロックされました。別タブで開いてお試しください");
+                    } else if (err?.code !== "auth/popup-closed-by-user") {
+                        showToast("Googleログインに失敗しました");
+                    }
+                    if (statusEl) statusEl.textContent = "ログインに失敗しました";
+                } finally {
+                    loginBtn.disabled = false;
+                }
             });
 
-            document.getElementById("btnLogoutAdmin").addEventListener("click", () => {
-                STATE.isAuthenticated = false;
-                passInput.value = "";
-                document.getElementById("adminDashboardSection").classList.add("hidden");
-                document.getElementById("adminPassSection").classList.remove("hidden");
-                document.body.classList.add("justify-center");
-                notifyParentResize();
+            document.getElementById("btnLogoutAdmin").addEventListener("click", async () => {
+                if (STATE.chatUnsubscribe) {
+                    STATE.chatUnsubscribe();
+                    STATE.chatUnsubscribe = null;
+                }
+                await signOut(auth);
+                showToast("ログアウトしました");
             });
 
             document.getElementById("toggleAccessRestriction").addEventListener("change", (e) => {
                 const restricted = e.target.checked;
                 set(ref(db, "system/accessRestricted"), restricted).then(() => {
                     showToast(restricted ? "未認識端末からのアクセスを制限しました" : "アクセス制限を解除しました");
+                }).catch(() => {
+                    showToast("権限エラー：ルールまたは管理者UIDを確認してください");
                 });
             });
 
             document.getElementById("adminMessageRoomSelect").addEventListener("change", (e) => {
                 subscribeRoomMessages(e.target.value);
             });
-        }
-
-        function handleAuthSubmit() {
-            const pass = document.getElementById("inputAdminPasscode").value.trim();
-            if (pass === "0813") {
-                STATE.isAuthenticated = true;
-                document.getElementById("adminPassSection").classList.add("hidden");
-                document.getElementById("adminDashboardSection").classList.remove("hidden");
-                document.body.classList.remove("justify-center");
-                renderAdminUsers();
-                renderAdminRooms();
-                renderAdminMessages({});
-                if (STATE.selectedRoomId) {
-                    subscribeRoomMessages(STATE.selectedRoomId);
-                }
-                notifyParentResize();
-            } else {
-                showToast("あいことばが違います");
-            }
         }
 
         function updateRoomSelectOptions() {
@@ -438,7 +484,6 @@
             });
         }
 
-        // iframe内のコンテンツサイズ変化を親ウィンドウ(master.html)へ通知する機能
         function setupIframeAutoResize() {
             const ro = new ResizeObserver(() => {
                 notifyParentResize();
