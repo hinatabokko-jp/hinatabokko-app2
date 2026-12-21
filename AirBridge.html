@@ -3,46 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AirBridge - P2P転送 & 6桁番号お預かり</title>
+    <title>AirBridge - 6桁番号お預かり & QR転送</title>
 
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS Loader with Multi-CDN Fallback -->
-    <script>
-        (function () {
-            const PEERJS_URLS = [
-                "https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js",
-                "https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js",
-                "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"
-            ];
-
-            function loadScript(src) {
-                return new Promise((resolve) => {
-                    const script = document.createElement("script");
-                    script.src = src;
-                    script.async = true;
-                    script.onload = () => resolve(typeof window.Peer !== "undefined");
-                    script.onerror = () => resolve(false);
-                    document.head.appendChild(script);
-                });
-            }
-
-            window.loadPeerJSWithFallback = async function () {
-                if (typeof window.Peer !== "undefined") {
-                    return true;
-                }
-                for (const url of PEERJS_URLS) {
-                    const ok = await loadScript(url);
-                    if (ok && typeof window.Peer !== "undefined") {
-                        return true;
-                    }
-                }
-                return typeof window.Peer !== "undefined";
-            };
-
-            window.__peerReadyPromise = window.loadPeerJSWithFallback();
-        })();
-    </script>
     <!-- QRCode.js CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- Font Awesome Icons -->
@@ -133,7 +97,7 @@
                 </div>
                 <div>
                     <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-teal-300 bg-clip-text text-transparent">AirBridge</h1>
-                    <p id="headerSubtitle" class="text-[11px] text-slate-400 font-medium">P2P Direct, QR Drop & 6-Digit 48h RTDB</p>
+                    <p id="headerSubtitle" class="text-[11px] text-slate-400 font-medium">QR Drop & 6-Digit 48h RTDB</p>
                 </div>
             </button>
 
@@ -148,21 +112,15 @@
                 <button id="backToMenuBtn" type="button" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition active:scale-95">
                     <i class="fa-solid fa-chevron-left text-[10px]"></i> トップへ戻る
                 </button>
-
-                <!-- Global Status Indicator (Shown on connect mode) -->
-                <div id="statusBadge" class="hidden items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800 border border-slate-700/80 text-slate-300 text-xs font-medium transition-all duration-300">
-                    <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span id="statusText">初期化中...</span>
-                </div>
             </div>
         </div>
     </header>
 
     <!-- ========================================== -->
-    <!-- Landing View: タイトルと3つのボタン -->
+    <!-- Landing View: タイトルと2つのボタン -->
     <!-- ========================================== -->
     <main id="landingView" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
-        <div class="max-w-4xl w-full text-center space-y-8">
+        <div class="max-w-3xl w-full text-center space-y-8">
             <div class="space-y-3">
                 <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-teal-500 to-blue-600 flex items-center justify-center text-white text-3xl shadow-2xl shadow-teal-500/25">
                     <i class="fa-solid fa-bolt-lightning"></i>
@@ -172,24 +130,8 @@
                 </h2>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                <!-- ボタン1: 接続 -->
-                <button id="selectConnectBtn" type="button"
-                    class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-teal-400/60 shadow-2xl group">
-                    <div class="w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-400 group-hover:bg-teal-500/20 flex items-center justify-center text-2xl transition">
-                        <i class="fa-solid fa-link"></i>
-                    </div>
-                    <div class="space-y-1.5">
-                        <div class="text-3xl font-bold text-white tracking-wide">接続</div>
-                        <div class="text-xs text-slate-300 leading-relaxed">
-                            リアルタイムで接続して<br>
-                            データを送受信します<br>
-                            大き目のデータも送れます
-                        </div>
-                    </div>
-                </button>
-
-                <!-- ボタン2: 保管 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl mx-auto">
+                <!-- ボタン1: 保管 -->
                 <button id="selectStorageBtn" type="button"
                     class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-blue-400/60 shadow-2xl group">
                     <div class="w-14 h-14 rounded-2xl bg-blue-500/10 text-blue-400 group-hover:bg-blue-500/20 flex items-center justify-center text-2xl transition">
@@ -205,7 +147,7 @@
                     </div>
                 </button>
 
-                <!-- ボタン3: QR -->
+                <!-- ボタン2: QR -->
                 <button id="selectQrBtn" type="button"
                     class="glass-card glass-card-hover rounded-3xl p-7 text-center flex flex-col items-center justify-center gap-3 cursor-pointer active:scale-[0.98] border border-slate-700/80 hover:border-emerald-400/60 shadow-2xl group">
                     <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-500/20 flex items-center justify-center text-2xl transition">
@@ -225,138 +167,7 @@
     </main>
 
     <!-- ========================================== -->
-    <!-- View 1: 接続モード (P2P Direct Only) -->
-    <!-- ========================================== -->
-    <main id="connectView" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 grid gap-6 md:grid-cols-12">
-
-        <!-- Left Panel: My ID, QR Code & Connection (5 columns) -->
-        <section class="md:col-span-5 space-y-5">
-
-            <!-- My Device Card -->
-            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl relative overflow-hidden">
-                <div class="flex items-center justify-between mb-3.5">
-                    <h2 class="text-xs font-bold text-teal-400 uppercase tracking-wider flex items-center gap-2">
-                        <i class="fa-solid fa-mobile-screen-button"></i> この端末 (受信用)
-                    </h2>
-                    <button id="refreshIdBtn" title="IDを再生成" class="text-slate-400 hover:text-white text-xs transition p-1 hover:bg-slate-800 rounded">
-                        <i class="fa-solid fa-arrows-rotate"></i> 再接続
-                    </button>
-                </div>
-
-                <!-- Peer ID Box -->
-                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 mb-4 flex items-center gap-2">
-                    <div class="flex-1 truncate">
-                        <p class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold">あなたの ID</p>
-                        <p id="myPeerId" class="font-mono text-sm font-bold text-teal-300 truncate tracking-wide">接続中...</p>
-                    </div>
-                    <button id="copyIdBtn" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-teal-600 text-slate-200 hover:text-white font-medium rounded-lg transition border border-slate-700/80 active:scale-95 flex items-center gap-1.5 shrink-0">
-                        <i class="fa-regular fa-copy"></i> コピー
-                    </button>
-                </div>
-
-                <!-- QR Code Block -->
-                <div class="flex flex-col items-center justify-center p-4 bg-slate-950/60 rounded-xl border border-slate-800/80">
-                    <div id="qrcode" class="p-2.5 bg-white rounded-xl shadow-md min-h-[144px] min-w-[144px] flex items-center justify-center">
-                        <span class="text-xs text-slate-400">QR生成中...</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 mt-3 text-center flex items-center gap-1.5">
-                        <i class="fa-solid fa-qrcode text-teal-400"></i> スマホのカメラで読み取って自動接続
-                    </p>
-                </div>
-            </div>
-
-            <!-- Connect to Remote Device Card -->
-            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
-                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3.5 flex items-center gap-2">
-                    <i class="fa-solid fa-link text-blue-400"></i> 手動で相手に接続
-                </h2>
-                <div class="space-y-3">
-                    <div class="relative">
-                        <input type="text" id="targetPeerId" placeholder="相手のIDを入力 (例: drop-12345)"
-                            class="w-full bg-slate-950/80 border border-slate-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-xl px-4 py-2.5 text-sm outline-none transition placeholder-slate-600 font-mono text-teal-300">
-                    </div>
-                    <button id="connectBtn" class="w-full bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl transition shadow-lg shadow-teal-600/20 text-sm flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-plug"></i> 相手に接続する
-                    </button>
-                </div>
-            </div>
-
-        </section>
-
-        <!-- Right Panel: Direct P2P Transfer & Feed (7 columns) -->
-        <section class="md:col-span-7 space-y-5">
-
-            <!-- Active Connection Banner -->
-            <div id="activePeerCard" class="hidden glass-card border-teal-500/40 rounded-2xl p-4 shadow-xl bg-gradient-to-r from-teal-950/30 to-slate-900/60">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></div>
-                        <div>
-                            <span class="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">接続中の相手</span>
-                            <span id="remotePeerIdDisplay" class="font-mono text-sm font-bold text-emerald-400">---</span>
-                        </div>
-                    </div>
-                    <button id="disconnectBtn" class="text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-1.5 rounded-lg transition active:scale-95">
-                        切断する
-                    </button>
-                </div>
-            </div>
-
-            <!-- Drag & Drop Send File Zone (Direct P2P) -->
-            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
-                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3.5 flex items-center gap-2">
-                    <i class="fa-solid fa-paper-plane text-teal-400"></i> ファイルを直接送信（P2P）
-                </h2>
-
-                <div id="dropZone" class="border-2 border-dashed border-slate-700/80 hover:border-teal-500/80 bg-slate-950/40 hover:bg-slate-950/80 rounded-xl p-7 text-center transition cursor-pointer group flex flex-col items-center justify-center min-h-[200px]">
-                    <input type="file" id="fileInput" class="hidden" multiple>
-                    <div class="w-14 h-14 rounded-full bg-slate-800/80 group-hover:bg-teal-500/10 group-hover:scale-110 flex items-center justify-center text-slate-400 group-hover:text-teal-400 transition duration-300 mb-3 shadow-inner">
-                        <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
-                    </div>
-                    <p class="text-sm font-semibold text-slate-200">
-                        ここにファイルをドラッグ＆ドロップ
-                    </p>
-                    <p class="text-xs text-slate-500 mt-1">またはクリックしてファイルを選択</p>
-                </div>
-
-                <!-- Progress Bar Container -->
-                <div id="transferProgressContainer" class="hidden mt-4 bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-2">
-                    <div class="flex items-center justify-between text-xs text-slate-300">
-                        <span id="transferFileName" class="truncate font-semibold max-w-[220px]">filename.ext</span>
-                        <span id="transferSpeed" class="font-mono text-teal-400">0 KB/s</span>
-                    </div>
-                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-                        <div id="transferProgressBar" class="bg-gradient-to-r from-teal-500 to-blue-500 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
-                    </div>
-                    <div class="flex justify-between text-[11px] text-slate-500 font-mono">
-                        <span id="transferPercentage">0%</span>
-                        <span id="transferStatusText">転送中...</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Transferred Files Feed (P2P) -->
-            <div class="glass-card glass-card-hover rounded-2xl p-5 shadow-2xl">
-                <div class="flex items-center justify-between mb-3.5">
-                    <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
-                        <i class="fa-solid fa-inbox text-blue-400"></i> 受信したファイル
-                    </h2>
-                    <span id="p2pReceivedCountBadge" class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full">0 件</span>
-                </div>
-
-                <div id="p2pReceivedFilesList" class="space-y-3 max-h-[320px] overflow-y-auto pr-1">
-                    <div id="p2pEmptyReceivedState" class="text-center py-10 text-slate-600 text-xs flex flex-col items-center gap-2">
-                        <i class="fa-regular fa-folder-open text-2xl text-slate-700"></i>
-                        <span>まだ受信したファイルはありません</span>
-                    </div>
-                </div>
-            </div>
-
-        </section>
-    </main>
-
-    <!-- ========================================== -->
-    <!-- View 2: 保管モード (6-Digit 48h RTDB Only) -->
+    <!-- View 1: 保管モード (6-Digit 48h RTDB Only) -->
     <!-- ========================================== -->
     <main id="storageView" class="hidden flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5">
 
@@ -486,7 +297,7 @@
     </main>
 
     <!-- ========================================== -->
-    <!-- View 3: QRモード (QR生成＆即受取) -->
+    <!-- View 2: QRモード (QR生成＆即受取) -->
     <!-- ========================================== -->
     <main id="qrView" class="hidden flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5">
 
@@ -636,11 +447,9 @@ const firebaseConfig = (() => {
         // ==========================================
         // View Navigation State
         // ==========================================
-        let currentView = 'landing'; // 'landing' | 'connect' | 'storage' | 'qr'
-        let peerInitialized = false;
+        let currentView = 'landing'; // 'landing' | 'storage' | 'qr'
 
         const landingView = document.getElementById('landingView');
-        const connectView = document.getElementById('connectView');
         const storageView = document.getElementById('storageView');
         const qrView = document.getElementById('qrView');
         const homeLogoBtn = document.getElementById('homeLogoBtn');
@@ -650,36 +459,21 @@ const firebaseConfig = (() => {
         const closeStorageQrBtn = document.getElementById('closeStorageQrBtn');
         const storageQrCodeBox = document.getElementById('storageQrCodeBox');
         const copyStorageUrlBtn = document.getElementById('copyStorageUrlBtn');
-        const selectConnectBtn = document.getElementById('selectConnectBtn');
         const selectStorageBtn = document.getElementById('selectStorageBtn');
         const selectQrBtn = document.getElementById('selectQrBtn');
-        const statusBadge = document.getElementById('statusBadge');
 
         function switchView(view) {
             currentView = view;
             landingView.classList.add('hidden');
-            connectView.classList.add('hidden');
             storageView.classList.add('hidden');
             qrView.classList.add('hidden');
             backToMenuBtn.classList.add('hidden');
             backToMenuBtn.classList.remove('flex');
             storageQrBtn.classList.add('hidden');
             storageQrBtn.classList.remove('flex');
-            statusBadge.classList.add('hidden');
-            statusBadge.classList.remove('flex');
 
             if (view === 'landing') {
                 landingView.classList.remove('hidden');
-            } else if (view === 'connect') {
-                connectView.classList.remove('hidden');
-                backToMenuBtn.classList.remove('hidden');
-                backToMenuBtn.classList.add('flex');
-                statusBadge.classList.remove('hidden');
-                statusBadge.classList.add('flex');
-                if (!peerInitialized) {
-                    peerInitialized = true;
-                    initPeer();
-                }
             } else if (view === 'storage') {
                 storageView.classList.remove('hidden');
                 storageQrBtn.classList.remove('hidden');
@@ -939,50 +733,12 @@ const firebaseConfig = (() => {
         }
 
         // ==========================================
-        // 2. WebRTC P2P State & DOM References
+        // DOM References
         // ==========================================
-        let peer = null;
-        let activeConn = null;
-        let myId = null;
-
-        let incomingFileInfo = null;
-        let incomingChunks = [];
-        let receivedBytes = 0;
-
-        const CHUNK_SIZE = 16 * 1024;
-
-        const statusDot = document.getElementById('statusDot');
-        const statusText = document.getElementById('statusText');
-        const myPeerIdEl = document.getElementById('myPeerId');
-        const qrcodeEl = document.getElementById('qrcode');
-        const copyIdBtn = document.getElementById('copyIdBtn');
-        const refreshIdBtn = document.getElementById('refreshIdBtn');
-        const targetPeerIdInput = document.getElementById('targetPeerId');
-        const connectBtn = document.getElementById('connectBtn');
-        const activePeerCard = document.getElementById('activePeerCard');
-        const remotePeerIdDisplay = document.getElementById('remotePeerIdDisplay');
-        const disconnectBtn = document.getElementById('disconnectBtn');
-        const dropZone = document.getElementById('dropZone');
-        const fileInput = document.getElementById('fileInput');
-
-        const transferProgressContainer = document.getElementById('transferProgressContainer');
-        const transferFileName = document.getElementById('transferFileName');
-        const transferProgressBar = document.getElementById('transferProgressBar');
-        const transferPercentage = document.getElementById('transferPercentage');
-        const transferStatusText = document.getElementById('transferStatusText');
-        const transferSpeed = document.getElementById('transferSpeed');
-
-        // P2P Received List
-        const p2pReceivedFilesList = document.getElementById('p2pReceivedFilesList');
-        const p2pEmptyReceivedState = document.getElementById('p2pEmptyReceivedState');
-        const p2pReceivedCountBadge = document.getElementById('p2pReceivedCountBadge');
-
-        // Storage Received List
         const storageReceivedFilesList = document.getElementById('storageReceivedFilesList');
         const storageEmptyReceivedState = document.getElementById('storageEmptyReceivedState');
         const storageReceivedCountBadge = document.getElementById('storageReceivedCountBadge');
 
-        // 6-Digit Code & Auth DOM References
         const googleLoginBtn = document.getElementById('googleLoginBtn');
         const googleLogoutBtn = document.getElementById('googleLogoutBtn');
         const cloudFileInput = document.getElementById('cloudFileInput');
@@ -1017,7 +773,6 @@ const firebaseConfig = (() => {
         const qrReceiverContent = document.getElementById('qrReceiverContent');
         const qrExpireBadge = document.getElementById('qrExpireBadge');
 
-        let p2pReceivedCount = 0;
         let storageReceivedCount = 0;
 
         window.addEventListener('load', () => {
@@ -1026,13 +781,10 @@ const firebaseConfig = (() => {
 
             const urlParams = new URLSearchParams(window.location.search);
             const qrDropId = urlParams.get('qr');
-            const peerParam = urlParams.get('peer');
 
             if (qrDropId) {
                 switchView('qr');
                 loadQrDropForReceiver(qrDropId);
-            } else if (peerParam) {
-                switchView('connect');
             } else {
                 switchView('landing');
             }
@@ -1063,7 +815,7 @@ const firebaseConfig = (() => {
         }
 
         // ==========================================
-        // 3. 6桁番号お預かり・受け取り & QR即時共有 (Realtime Database)
+        // 6桁番号お預かり・受け取り & QR即時共有 (Realtime Database)
         // ==========================================
         function generateSixDigitCode() {
             return String(Math.floor(100000 + Math.random() * 900000));
@@ -1183,7 +935,7 @@ const firebaseConfig = (() => {
             }
 
             if (file.size > MAX_RTDB_FILE_BYTES) {
-                showToast(`QR転送は5MB以下に対応しています（選択: ${formatBytes(file.size)}）。大きなファイルは「接続」モードをお試しください。`, "error");
+                showToast(`QR転送は5MB以下に対応しています（選択: ${formatBytes(file.size)}）。`, "error");
                 return;
             }
 
@@ -1305,19 +1057,20 @@ const firebaseConfig = (() => {
                 const isImage = blob.type && blob.type.startsWith('image/');
 
                 qrReceiverContent.innerHTML = `
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-slate-900/90 border border-slate-800 rounded-xl">
+                    <div class="flex flex-col gap-4 p-5 bg-slate-900/95 border border-emerald-500/30 rounded-2xl">
                         <div class="flex items-center gap-3.5 min-w-0">
                             <div class="w-14 h-14 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0 text-emerald-400 overflow-hidden">
                                 ${isImage ? `<img src="${previewUrl}" alt="${escapeHtml(data.fileName)}" class="w-full h-full object-cover">` : '<i class="fa-solid fa-file-lines text-2xl"></i>'}
                             </div>
-                            <div class="min-w-0">
-                                <p class="text-base font-bold text-slate-100 truncate">${escapeHtml(data.fileName)}</p>
-                                <p class="text-xs text-slate-400 font-mono mt-0.5">${formatBytes(data.fileSize || blob.size)}</p>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-[11px] font-bold text-emerald-300/90 tracking-wide">ファイル名</p>
+                                <p class="text-lg sm:text-xl font-bold text-white break-all leading-snug">${escapeHtml(data.fileName)}</p>
+                                <p class="text-xs text-slate-400 font-mono mt-1">${formatBytes(data.fileSize || blob.size)}</p>
                             </div>
                         </div>
                         <a href="${previewUrl}" download="${escapeHtml(data.fileName)}"
-                            class="shrink-0 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-bold transition flex items-center justify-center gap-2 shadow-lg">
-                            <i class="fa-solid fa-download"></i> ダウンロード
+                            class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.99] text-slate-950 text-base sm:text-lg font-extrabold transition flex items-center justify-center gap-3 shadow-xl shadow-emerald-500/25">
+                            <i class="fa-solid fa-download text-xl"></i> ダウンロード
                         </a>
                     </div>
                 `;
@@ -1343,7 +1096,7 @@ const firebaseConfig = (() => {
             }
 
             if (file.size > MAX_RTDB_FILE_BYTES) {
-                showToast(`保管（6桁番号）は5MB以下に対応しています（選択: ${formatBytes(file.size)}）。大きなファイルは「接続」モードをお試しください。`, "error");
+                showToast(`保管（6桁番号）は5MB以下に対応しています（選択: ${formatBytes(file.size)}）。`, "error");
                 return;
             }
 
@@ -1482,271 +1235,6 @@ const firebaseConfig = (() => {
             }
         }
 
-        // ==========================================
-        // 4. WebRTC P2P Logic (CDN Fallback Guarded)
-        // ==========================================
-        async function initPeer(forceReloadScript = false) {
-            updateStatus('connecting', 'サーバーに接続中...');
-            myPeerIdEl.textContent = '接続中...';
-
-            if (forceReloadScript && typeof window.loadPeerJSWithFallback === 'function') {
-                window.__peerReadyPromise = window.loadPeerJSWithFallback();
-            }
-
-            if (window.__peerReadyPromise) {
-                await window.__peerReadyPromise;
-            }
-
-            if (typeof window.Peer === 'undefined') {
-                peerInitialized = false;
-                myPeerIdEl.textContent = '読み込み失敗';
-                qrcodeEl.innerHTML = `<span class="text-xs text-rose-500 text-center px-2">PeerJSを読み込めませんでした</span>`;
-                updateStatus('disconnected', 'PeerJS読み込み失敗');
-                showToast('PeerJSの読み込みに失敗しました。通信制限や拡張機能を確認して「再接続」を押してください。', 'error');
-                return;
-            }
-
-            if (peer) {
-                try {
-                    peer.destroy();
-                } catch (_) {}
-                peer = null;
-            }
-
-            const shortId = 'drop-' + Math.random().toString(36).substring(2, 8);
-
-            peer = new Peer(shortId, {
-                config: {
-                    iceServers: [
-                        { urls: 'stun:stun.l.google.com:19302' },
-                        { urls: 'stun:stun1.l.google.com:19302' },
-                        { urls: 'stun:stun2.l.google.com:19302' }
-                    ]
-                },
-                debug: 1
-            });
-
-            peer.on('open', (id) => {
-                myId = id;
-                myPeerIdEl.textContent = id;
-                updateStatus('ready', '待機中 (接続準備完了)');
-                generateQRCode(id);
-                checkUrlParameters();
-            });
-
-            peer.on('connection', (conn) => {
-                handleConnection(conn);
-            });
-
-            peer.on('error', (err) => {
-                console.error("PeerJS Error:", err);
-                if (err.type === 'peer-not-found') {
-                    showToast('指定されたIDが見つかりません。IDを確認してください。', 'error');
-                } else if (err.type === 'unavailable-id') {
-                    showToast('IDが重複しました。再接続します。', 'error');
-                    initPeer(false);
-                } else {
-                    showToast('接続エラーが発生しました: ' + err.type, 'error');
-                }
-                updateStatus('ready', '待機中');
-            });
-
-            peer.on('disconnected', () => {
-                updateStatus('disconnected', 'サーバーから切断されました');
-            });
-        }
-
-        function updateStatus(state, text) {
-            statusText.textContent = text;
-            statusDot.className = 'w-2 h-2 rounded-full ';
-            const base = 'items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-300 border ';
-            const visibility = currentView === 'connect' ? 'flex ' : 'hidden ';
-
-            if (state === 'connecting') {
-                statusDot.className += 'bg-amber-400 animate-pulse';
-                statusBadge.className = visibility + base + 'bg-amber-500/10 border-amber-500/30 text-amber-300';
-            } else if (state === 'ready') {
-                statusDot.className += 'bg-teal-400';
-                statusBadge.className = visibility + base + 'bg-teal-500/10 border-teal-500/30 text-teal-300';
-            } else if (state === 'connected') {
-                statusDot.className += 'bg-emerald-400 animate-pulse';
-                statusBadge.className = visibility + base + 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
-            } else {
-                statusDot.className += 'bg-rose-400';
-                statusBadge.className = visibility + base + 'bg-rose-500/10 border-rose-500/30 text-rose-300';
-            }
-        }
-
-        function generateQRCode(peerId) {
-            qrcodeEl.innerHTML = "";
-            if (typeof window.QRCode === 'undefined') {
-                qrcodeEl.innerHTML = `<span class="text-xs text-rose-500">QR生成失敗</span>`;
-                return;
-            }
-            const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
-            const connectUrl = `${cleanUrl}?peer=${peerId}`;
-
-            new QRCode(qrcodeEl, {
-                text: connectUrl,
-                width: 140,
-                height: 140,
-                colorDark: "#0d9488",
-                colorLight: "#ffffff",
-                correctLevel: QRCode.CorrectLevel.M
-            });
-        }
-
-        function checkUrlParameters() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const targetParam = urlParams.get('peer');
-            if (targetParam && targetParam !== myId) {
-                targetPeerIdInput.value = targetParam;
-                showToast(`相手 (ID: ${targetParam}) に自動接続中...`, 'info');
-                connectToPeer(targetParam);
-            }
-        }
-
-        function connectToPeer(targetId) {
-            if (!peer || typeof window.Peer === 'undefined') {
-                showToast('P2P接続の準備ができていません。「再接続」をお試しください。', 'error');
-                return;
-            }
-            if (!targetId) {
-                showToast('接続先のPeer IDを入力してください', 'error');
-                return;
-            }
-            if (targetId === myId) {
-                showToast('自分の端末には接続できません', 'error');
-                return;
-            }
-
-            updateStatus('connecting', '相手に接続試行中...');
-            const conn = peer.connect(targetId, { reliable: true });
-            handleConnection(conn);
-        }
-
-        function handleConnection(conn) {
-            if (activeConn) {
-                activeConn.close();
-            }
-
-            activeConn = conn;
-
-            activeConn.on('open', () => {
-                updateStatus('connected', '接続済み');
-                remotePeerIdDisplay.textContent = activeConn.peer;
-                activePeerCard.classList.remove('hidden');
-                showToast(`接続成功: ${activeConn.peer}`, 'success');
-            });
-
-            activeConn.on('data', (data) => {
-                handleIncomingData(data);
-            });
-
-            activeConn.on('close', () => {
-                showToast('接続が切断されました', 'info');
-                activeConn = null;
-                activePeerCard.classList.add('hidden');
-                updateStatus('ready', '待機中');
-            });
-
-            activeConn.on('error', (err) => {
-                showToast('データ接続エラー: ' + err, 'error');
-            });
-        }
-
-        function handleIncomingData(data) {
-            if (data.type === 'file-header') {
-                incomingFileInfo = data;
-                incomingChunks = [];
-                receivedBytes = 0;
-
-                transferProgressContainer.classList.remove('hidden');
-                transferFileName.textContent = data.name;
-                transferStatusText.textContent = '受信中...';
-                updateProgress(0);
-            }
-            else if (data.type === 'file-chunk') {
-                incomingChunks.push(data.chunk);
-                receivedBytes += data.chunk.byteLength;
-
-                const progress = (receivedBytes / incomingFileInfo.size) * 100;
-                updateProgress(progress);
-
-                if (receivedBytes >= incomingFileInfo.size) {
-                    const fileBlob = new Blob(incomingChunks, { type: incomingFileInfo.fileType });
-                    addP2PReceivedFile(incomingFileInfo.name, fileBlob, incomingFileInfo.size, 'P2P');
-
-                    showToast(`ファイルを受信しました: ${incomingFileInfo.name}`, 'success');
-                    transferStatusText.textContent = '完了';
-                    setTimeout(() => {
-                        transferProgressContainer.classList.add('hidden');
-                    }, 2000);
-
-                    incomingFileInfo = null;
-                    incomingChunks = [];
-                }
-            }
-        }
-
-        async function sendFiles(files) {
-            if (!activeConn || !activeConn.open) {
-                showToast('先に相手の端末へ接続してください', 'error');
-                return;
-            }
-
-            for (let file of files) {
-                transferProgressContainer.classList.remove('hidden');
-                transferFileName.textContent = file.name;
-                transferStatusText.textContent = '送信準備中...';
-
-                activeConn.send({
-                    type: 'file-header',
-                    name: file.name,
-                    size: file.size,
-                    fileType: file.type
-                });
-
-                let offset = 0;
-                const startTime = Date.now();
-                transferStatusText.textContent = '送信中...';
-
-                while (offset < file.size) {
-                    const slice = file.slice(offset, offset + CHUNK_SIZE);
-                    const buffer = await slice.arrayBuffer();
-
-                    activeConn.send({
-                        type: 'file-chunk',
-                        chunk: buffer
-                    });
-
-                    offset += buffer.byteLength;
-                    const progress = (offset / file.size) * 100;
-
-                    const elapsedTime = (Date.now() - startTime) / 1000;
-                    const speedKB = elapsedTime > 0 ? (offset / 1024 / elapsedTime).toFixed(1) : 0;
-                    transferSpeed.textContent = `${speedKB} KB/s`;
-
-                    updateProgress(progress);
-
-                    if (offset % (CHUNK_SIZE * 8) === 0) {
-                        await new Promise(r => setTimeout(r, 8));
-                    }
-                }
-
-                showToast(`送信完了: ${file.name}`, 'success');
-                transferStatusText.textContent = '完了';
-                setTimeout(() => {
-                    transferProgressContainer.classList.add('hidden');
-                }, 2000);
-            }
-        }
-
-        function updateProgress(percent) {
-            transferProgressBar.style.width = `${Math.min(percent, 100).toFixed(1)}%`;
-            transferPercentage.textContent = `${Math.min(percent, 100).toFixed(0)}%`;
-        }
-
         function createReceivedItemEl(name, blob, size, sourceLabel, options = {}) {
             const fileUrl = URL.createObjectURL(blob);
             const isImage = blob.type && blob.type.startsWith('image/');
@@ -1787,13 +1275,6 @@ const firebaseConfig = (() => {
             }
 
             return item;
-        }
-
-        function addP2PReceivedFile(name, blob, size, sourceLabel = 'P2P') {
-            p2pEmptyReceivedState.classList.add('hidden');
-            p2pReceivedCount++;
-            p2pReceivedCountBadge.textContent = `${p2pReceivedCount} 件`;
-            p2pReceivedFilesList.prepend(createReceivedItemEl(name, blob, size, sourceLabel));
         }
 
         function addStorageReceivedFile(name, blob, size, sourceLabel = '保管') {
@@ -1837,7 +1318,6 @@ const firebaseConfig = (() => {
 
         function setupEventListeners() {
             // Navigation
-            selectConnectBtn.addEventListener('click', () => switchView('connect'));
             selectStorageBtn.addEventListener('click', () => switchView('storage'));
             selectQrBtn.addEventListener('click', () => switchView('qr'));
             backToMenuBtn.addEventListener('click', () => switchView('landing'));
@@ -1858,57 +1338,6 @@ const firebaseConfig = (() => {
             });
             copyStorageUrlBtn.addEventListener('click', () => {
                 copyTextToClipboard(STORAGE_SHARE_URL, 'AirBridgeのURLをコピーしました！');
-            });
-
-            // P2P Events
-            copyIdBtn.addEventListener('click', () => {
-                if (!myId) return;
-                const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
-                const shareUrl = `${cleanUrl}?peer=${myId}`;
-                copyTextToClipboard(shareUrl, '接続用リンクをコピーしました！');
-            });
-
-            refreshIdBtn.addEventListener('click', () => {
-                peerInitialized = true;
-                initPeer(true);
-            });
-
-            connectBtn.addEventListener('click', () => {
-                const targetId = targetPeerIdInput.value.trim();
-                connectToPeer(targetId);
-            });
-
-            disconnectBtn.addEventListener('click', () => {
-                if (activeConn) {
-                    activeConn.close();
-                }
-            });
-
-            dropZone.addEventListener('click', () => fileInput.click());
-
-            dropZone.addEventListener('dragover', (e) => {
-                e.preventDefault();
-                dropZone.classList.add('border-teal-500', 'bg-teal-500/10');
-            });
-
-            ['dragleave', 'dragend'].forEach(type => {
-                dropZone.addEventListener(type, () => {
-                    dropZone.classList.remove('border-teal-500', 'bg-teal-500/10');
-                });
-            });
-
-            dropZone.addEventListener('drop', (e) => {
-                e.preventDefault();
-                dropZone.classList.remove('border-teal-500', 'bg-teal-500/10');
-                if (e.dataTransfer.files.length > 0) {
-                    sendFiles(e.dataTransfer.files);
-                }
-            });
-
-            fileInput.addEventListener('change', (e) => {
-                if (e.target.files.length > 0) {
-                    sendFiles(e.target.files);
-                }
             });
 
             // Google Auth & 6-Digit Code Events
