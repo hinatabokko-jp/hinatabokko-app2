@@ -634,13 +634,40 @@ function renderUserChip(user){
   }
 }
 
+async function syncMenuRecipes(sourceRecipes){
+  // 家族向けには、メニュー表示に必要な項目だけを共有する（個人メモは含めない）
+  const publicRecipes = {};
+  sourceRecipes.forEach(r => {
+    if(!r || !r.id || !r.name) return;
+    publicRecipes[r.id] = {
+      id: r.id,
+      name: r.name,
+      category: r.category || 'その他',
+      photo: isSafeImageUrl(r.photo) ? r.photo : null,
+      favorite: !!r.favorite,
+      created: Number(r.created) || 0,
+      updated: Number(r.updated) || 0
+    };
+  });
+  const menuRef = db.ref('menu_recipes');
+  if(Object.keys(publicRecipes).length){
+    await menuRef.set(publicRecipes);
+  }else{
+    await menuRef.remove();
+  }
+}
+
 function subscribeRecipes(uid){
   if(recipesRef) recipesRef.off();
-  // ユーザーごとに分離（共有DBにしたい場合は db.ref('recipes') に変更）
+  // 個人用レシピはGoogleアカウントごとの領域に保存
   recipesRef = db.ref(`users/${uid}/recipes`);
   recipesRef.on('value', snap => {
     const data = snap.val() || {};
     recipes = Object.entries(data).map(([id, r]) => ({ ...r, id }));
+    syncMenuRecipes(recipes).catch(err => {
+      console.error('Menu recipe sync error:', err);
+      toast('家族向けメニューの更新に失敗しました');
+    });
     renderList();
     if($('detailView').classList.contains('active') && currentId){
       const exists = recipes.some(r => r.id === currentId);
