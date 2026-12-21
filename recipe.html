@@ -196,7 +196,11 @@ select{color-scheme:dark}
             <option value="created">登録順</option>
             <option value="name">料理名順</option>
           </select>
+          <button class="btn primary" id="syncMenuBtn" type="button" style="display:none">家族用メニューを更新</button>
         </div>
+        <p id="syncMenuHint" class="hint" style="display:none;margin:-8px 0 18px">
+          家族用メニューへの反映は、管理者がこのボタンを押したときだけ実行されます。
+        </p>
         <div class="filters" id="categoryFilters"></div>
         <div class="recipe-grid" id="recipeGrid"></div>
       </section>
@@ -345,6 +349,8 @@ select{color-scheme:dark}
 const FIREBASE_CONFIG_B64 = 'eyJhcGlLZXkiOiJBSXphU3lDUGtaeG5NaDc5RDFPeEl4WVpiQmJMTEJpMndseWFhOFkiLCJhdXRoRG9tYWluIjoibWVtby0zMjk3OS5maXJlYmFzZWFwcC5jb20iLCJkYXRhYmFzZVVSTCI6Imh0dHBzOi8vbWVtby0zMjk3OS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20iLCJwcm9qZWN0SWQiOiJtZW1vLTMyOTc5Iiwic3RvcmFnZUJ1Y2tldCI6Im1lbW8tMzI5NzkuZmlyZWJhc2VzdG9yYWdlLmFwcCIsIm1lc3NhZ2luZ1NlbmRlcklkIjoiNzk4NDU3OTAwODU3IiwiYXBwSWQiOiIxOjc5ODQ1NzkwMDg1Nzp3ZWI6OGI1YWMyODEyYWVlOGMzYzg0MDJlOCIsIm1lYXN1cmVtZW50SWQiOiJHLTdaRkpGVFRITlcifQ==';
 const firebaseConfig = JSON.parse(decodeURIComponent(escape(atob(FIREBASE_CONFIG_B64))));
 const CATEGORIES = ['肉料理','魚料理','野菜料理','副菜','汁物・スープ','ご飯・麺類','パン','お菓子・デザート','鍋','その他'];
+// 家族用メニューの更新を許可する管理者UID（Firebase Rulesと同じ値）
+const ADMIN_UID = 'SiGkMdvkykThewThsHnjelzCnXV2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -632,6 +638,62 @@ function renderUserChip(user){
   }else{
     $('userAvatar').style.display = 'none';
   }
+
+  // 管理者本人にだけ、手動更新ボタンを表示する
+  const isAdmin = user.uid === ADMIN_UID;
+  $('syncMenuBtn').style.display = isAdmin ? 'inline-flex' : 'none';
+  $('syncMenuHint').style.display = isAdmin ? 'block' : 'none';
+}
+
+async function publishMenuRecipes(){
+  const user = auth.currentUser;
+
+  // 画面表示だけでなく、実行時にも管理者UIDとメール認証状態を確認する
+  if(!user || user.uid !== ADMIN_UID){
+    toast('管理者アカウントでログインしてください');
+    return;
+  }
+  if(!user.emailVerified){
+    toast('Googleアカウントのメール認証を確認してください');
+    return;
+  }
+  if(!recipesRef){
+    toast('レシピの読み込みが完了していません');
+    return;
+  }
+  if(!recipes.length){
+    toast('レシピが0件のため更新を中止しました');
+    return;
+  }
+
+  const btn = $('syncMenuBtn');
+  if(btn.disabled) return;
+
+  confirmAction(
+    '家族用メニューを更新しますか？',
+    `現在のレシピ ${recipes.length} 件で、家族用メニュー全体を置き換えます。個人メモは共有されません。`,
+    async () => {
+      // 確認後にも権限を再確認する
+      const currentUser = auth.currentUser;
+      if(!currentUser || currentUser.uid !== ADMIN_UID || !currentUser.emailVerified){
+        toast('管理者のログイン状態を確認できません');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '更新中…';
+      try{
+        const count = await syncMenuRecipes(recipes);
+        toast(`家族用メニューを ${count} 件更新しました`);
+      }catch(e){
+        console.error('Manual menu sync error:', e);
+        toast('家族用メニューの更新に失敗しました。通信状態とFirebase Rulesを確認してください');
+      }finally{
+        btn.disabled = false;
+        btn.textContent = '家族用メニューを更新';
+      }
+    }
+  );
 }
 
 async function syncMenuRecipes(sourceRecipes){
@@ -649,12 +711,15 @@ async function syncMenuRecipes(sourceRecipes){
       updated: Number(r.updated) || 0
     };
   });
-  const menuRef = db.ref('menu_recipes');
-  if(Object.keys(publicRecipes).length){
-    await menuRef.set(publicRecipes);
-  }else{
-    await menuRef.remove();
+
+  // 読み込み途中・復元直後などに空データで家族用メニューを消さないための安全策
+  if(!Object.keys(publicRecipes).length){
+    throw new Error('NO_RECIPES_TO_SYNC');
   }
+
+  const menuRef = db.ref('menu_recipes');
+  await menuRef.set(publicRecipes);
+  return Object.keys(publicRecipes).length;
 }
 
 function subscribeRecipes(uid){
@@ -664,10 +729,7 @@ function subscribeRecipes(uid){
   recipesRef.on('value', snap => {
     const data = snap.val() || {};
     recipes = Object.entries(data).map(([id, r]) => ({ ...r, id }));
-    syncMenuRecipes(recipes).catch(err => {
-      console.error('Menu recipe sync error:', err);
-      toast('家族向けメニューの更新に失敗しました');
-    });
+    // 家族用メニューへの同期は自動実行せず、管理者のボタン操作に限定する。
     renderList();
     if($('detailView').classList.contains('active') && currentId){
       const exists = recipes.some(r => r.id === currentId);
@@ -730,6 +792,7 @@ $('logoutBtn').onclick = () => confirmAction(
 );
 
 $('newBtn').onclick = () => openEditor();
+$('syncMenuBtn').onclick = publishMenuRecipes;
 $('navNew').onclick = () => openEditor();
 $('navHome').onclick = () => showView('list');
 $('navBackup').onclick = exportBackup;
