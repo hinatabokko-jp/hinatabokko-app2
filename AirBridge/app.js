@@ -24,7 +24,7 @@ const EXPIRATION_MS = 48 * 60 * 60 * 1000; // 48時間
 const MAX_RTDB_FILE_BYTES = 5 * 1024 * 1024; // 5MB（保管モード用）
 const RTDB_CHUNK_CHARS = 32000; // Base64チャンク分割サイズ（保管モード用）
 const RTDB_PATH = "airbridge_codes";
-const CHUNK_SIZE = 16 * 1024; // P2P / QR直接転送チャンクサイズ
+const CHUNK_SIZE = 16 * 1024; // QR直接転送チャンクサイズ
 
 let auth = null;
 let rtdb = null;
@@ -35,11 +35,9 @@ let googleSignInPromise = null;
 // ==========================================
 // View Navigation State
 // ==========================================
-let currentView = 'landing'; // 'landing' | 'connect' | 'storage' | 'qr'
-let peerInitialized = false;
+let currentView = 'landing'; // 'landing' | 'storage' | 'qr'
 
 const landingView = document.getElementById('landingView');
-const connectView = document.getElementById('connectView');
 const storageView = document.getElementById('storageView');
 const qrView = document.getElementById('qrView');
 const homeLogoBtn = document.getElementById('homeLogoBtn');
@@ -49,10 +47,8 @@ const storageQrModal = document.getElementById('storageQrModal');
 const closeStorageQrBtn = document.getElementById('closeStorageQrBtn');
 const storageQrCodeBox = document.getElementById('storageQrCodeBox');
 const copyStorageUrlBtn = document.getElementById('copyStorageUrlBtn');
-const selectConnectBtn = document.getElementById('selectConnectBtn');
 const selectStorageBtn = document.getElementById('selectStorageBtn');
 const selectQrBtn = document.getElementById('selectQrBtn');
-const statusBadge = document.getElementById('statusBadge');
 
 function switchView(view) {
     if (currentView === 'qr' && view !== 'qr') {
@@ -61,28 +57,15 @@ function switchView(view) {
 
     currentView = view;
     landingView.classList.add('hidden');
-    connectView.classList.add('hidden');
     storageView.classList.add('hidden');
     qrView.classList.add('hidden');
     backToMenuBtn.classList.add('hidden');
     backToMenuBtn.classList.remove('flex');
     storageQrBtn.classList.add('hidden');
     storageQrBtn.classList.remove('flex');
-    statusBadge.classList.add('hidden');
-    statusBadge.classList.remove('flex');
 
     if (view === 'landing') {
         landingView.classList.remove('hidden');
-    } else if (view === 'connect') {
-        connectView.classList.remove('hidden');
-        backToMenuBtn.classList.remove('hidden');
-        backToMenuBtn.classList.add('flex');
-        statusBadge.classList.remove('hidden');
-        statusBadge.classList.add('flex');
-        if (!peerInitialized) {
-            peerInitialized = true;
-            initPeer();
-        }
     } else if (view === 'storage') {
         storageView.classList.remove('hidden');
         storageQrBtn.classList.remove('hidden');
@@ -342,41 +325,8 @@ async function signOutGoogle() {
 }
 
 // ==========================================
-// 2. WebRTC P2P State & DOM References
+// 2. DOM References
 // ==========================================
-let peer = null;
-let activeConn = null;
-let myId = null;
-
-let incomingFileInfo = null;
-let incomingChunks = [];
-let receivedBytes = 0;
-
-const statusDot = document.getElementById('statusDot');
-const statusText = document.getElementById('statusText');
-const myPeerIdEl = document.getElementById('myPeerId');
-const qrcodeEl = document.getElementById('qrcode');
-const copyIdBtn = document.getElementById('copyIdBtn');
-const refreshIdBtn = document.getElementById('refreshIdBtn');
-const targetPeerIdInput = document.getElementById('targetPeerId');
-const connectBtn = document.getElementById('connectBtn');
-const activePeerCard = document.getElementById('activePeerCard');
-const remotePeerIdDisplay = document.getElementById('remotePeerIdDisplay');
-const disconnectBtn = document.getElementById('disconnectBtn');
-const dropZone = document.getElementById('dropZone');
-const fileInput = document.getElementById('fileInput');
-
-const transferProgressContainer = document.getElementById('transferProgressContainer');
-const transferFileName = document.getElementById('transferFileName');
-const transferProgressBar = document.getElementById('transferProgressBar');
-const transferPercentage = document.getElementById('transferPercentage');
-const transferStatusText = document.getElementById('transferStatusText');
-const transferSpeed = document.getElementById('transferSpeed');
-
-const p2pReceivedFilesList = document.getElementById('p2pReceivedFilesList');
-const p2pEmptyReceivedState = document.getElementById('p2pEmptyReceivedState');
-const p2pReceivedCountBadge = document.getElementById('p2pReceivedCountBadge');
-
 const storageReceivedFilesList = document.getElementById('storageReceivedFilesList');
 const storageEmptyReceivedState = document.getElementById('storageEmptyReceivedState');
 const storageReceivedCountBadge = document.getElementById('storageReceivedCountBadge');
@@ -434,7 +384,6 @@ let qrIncomingChunks = [];
 let qrIncomingBytes = 0;
 let qrReceivedCount = 0;
 
-let p2pReceivedCount = 0;
 let storageReceivedCount = 0;
 
 window.addEventListener('load', () => {
@@ -444,13 +393,10 @@ window.addEventListener('load', () => {
 
     const urlParams = new URLSearchParams(window.location.search);
     const qrPeerId = urlParams.get('qrpeer');
-    const peerParam = urlParams.get('peer');
 
     if (qrPeerId) {
         switchView('qr');
         connectToQrHost(qrPeerId);
-    } else if (peerParam) {
-        switchView('connect');
     } else {
         switchView('landing');
     }
@@ -869,7 +815,7 @@ async function handleUploadWithSixDigitCode() {
     }
 
     if (file.size > MAX_RTDB_FILE_BYTES) {
-        showToast(`保管（6桁番号）は5MB以下に対応しています（選択: ${formatBytes(file.size)}）。大きなファイルは「接続」モードをお試しください。`, "error");
+        showToast(`保管（6桁番号）は5MB以下に対応しています（選択: ${formatBytes(file.size)}）。大きなファイルは「QR」モードをお試しください。`, "error");
         return;
     }
 
@@ -1009,260 +955,32 @@ async function handlePickupBySixDigitCode() {
 }
 
 // ==========================================
-// 5. WebRTC P2P Logic (Connect Mode)
+// 5. Received File Item & Storage Feed
 // ==========================================
-async function initPeer(forceReloadScript = false) {
-    updateStatus('connecting', 'サーバーに接続中...');
-    myPeerIdEl.textContent = '接続中...';
-
-    if (forceReloadScript && typeof window.loadPeerJSWithFallback === 'function') {
-        window.__peerReadyPromise = window.loadPeerJSWithFallback();
-    }
-
-    if (window.__peerReadyPromise) {
-        await window.__peerReadyPromise;
-    }
-
-    if (typeof window.Peer === 'undefined') {
-        peerInitialized = false;
-        myPeerIdEl.textContent = '読み込み失敗';
-        qrcodeEl.innerHTML = `<span class="text-xs text-rose-500 text-center px-2">PeerJSを読み込めませんでした</span>`;
-        updateStatus('disconnected', 'PeerJS読み込み失敗');
-        showToast('PeerJSの読み込みに失敗しました。通信制限や拡張機能を確認して「再接続」を押してください。', 'error');
-        return;
-    }
-
-    if (peer) {
-        try {
-            peer.destroy();
-        } catch (_) {}
-        peer = null;
-    }
-
-    const shortId = 'drop-' + Math.random().toString(36).substring(2, 8);
-
-    peer = new Peer(shortId, {
-        config: {
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' },
-                { urls: 'stun:stun2.l.google.com:19302' }
-            ]
-        },
-        debug: 1
-    });
-
-    peer.on('open', (id) => {
-        myId = id;
-        myPeerIdEl.textContent = id;
-        updateStatus('ready', '待機中 (接続準備完了)');
-        generateQRCode(id);
-        checkUrlParameters();
-    });
-
-    peer.on('connection', (conn) => {
-        handleConnection(conn);
-    });
-
-    peer.on('error', (err) => {
-        console.error("PeerJS Error:", err);
-        if (err.type === 'peer-not-found') {
-            showToast('指定されたIDが見つかりません。IDを確認してください。', 'error');
-        } else if (err.type === 'unavailable-id') {
-            showToast('IDが重複しました。再接続します。', 'error');
-            initPeer(false);
-        } else {
-            showToast('接続エラーが発生しました: ' + err.type, 'error');
-        }
-        updateStatus('ready', '待機中');
-    });
-
-    peer.on('disconnected', () => {
-        updateStatus('disconnected', 'サーバーから切断されました');
-    });
-}
-
-function updateStatus(state, text) {
-    statusText.textContent = text;
-    statusDot.className = 'w-2 h-2 rounded-full ';
-    const base = 'items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-300 border ';
-    const visibility = currentView === 'connect' ? 'flex ' : 'hidden ';
-
-    if (state === 'connecting') {
-        statusDot.className += 'bg-amber-400 animate-pulse';
-        statusBadge.className = visibility + base + 'bg-amber-500/10 border-amber-500/30 text-amber-300';
-    } else if (state === 'ready') {
-        statusDot.className += 'bg-teal-400';
-        statusBadge.className = visibility + base + 'bg-teal-500/10 border-teal-500/30 text-teal-300';
-    } else if (state === 'connected') {
-        statusDot.className += 'bg-emerald-400 animate-pulse';
-        statusBadge.className = visibility + base + 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
-    } else {
-        statusDot.className += 'bg-rose-400';
-        statusBadge.className = visibility + base + 'bg-rose-500/10 border-rose-500/30 text-rose-300';
-    }
-}
-
-function generateQRCode(peerId) {
-    qrcodeEl.innerHTML = "";
-    if (typeof window.QRCode === 'undefined') {
-        qrcodeEl.innerHTML = `<span class="text-xs text-rose-500">QR生成失敗</span>`;
-        return;
-    }
-    const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
-    const connectUrl = `${cleanUrl}?peer=${peerId}`;
-
-    new QRCode(qrcodeEl, {
-        text: connectUrl,
-        width: 140,
-        height: 140,
-        colorDark: "#0d9488",
-        colorLight: "#ffffff",
-        correctLevel: QRCode.CorrectLevel.M
-    });
-}
-
-function checkUrlParameters() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const targetParam = urlParams.get('peer');
-    if (targetParam && targetParam !== myId) {
-        targetPeerIdInput.value = targetParam;
-        showToast(`相手 (ID: ${targetParam}) に自動接続中...`, 'info');
-        connectToPeer(targetParam);
-    }
-}
-
-function connectToPeer(targetId) {
-    if (!peer || typeof window.Peer === 'undefined') {
-        showToast('P2P接続の準備ができていません。「再接続」をお試しください。', 'error');
-        return;
-    }
-    if (!targetId) {
-        showToast('接続先のPeer IDを入力してください', 'error');
-        return;
-    }
-    if (targetId === myId) {
-        showToast('自分の端末には接続できません', 'error');
-        return;
-    }
-
-    updateStatus('connecting', '相手に接続試行中...');
-    const conn = peer.connect(targetId, { reliable: true });
-    handleConnection(conn);
-}
-
-function handleConnection(conn) {
-    if (activeConn) {
-        activeConn.close();
-    }
-
-    activeConn = conn;
-
-    activeConn.on('open', () => {
-        updateStatus('connected', '接続済み');
-        remotePeerIdDisplay.textContent = activeConn.peer;
-        activePeerCard.classList.remove('hidden');
-        showToast(`接続成功: ${activeConn.peer}`, 'success');
-    });
-
-    activeConn.on('data', (data) => {
-        handleIncomingData(data);
-    });
-
-    activeConn.on('close', () => {
-        showToast('接続が切断されました', 'info');
-        activeConn = null;
-        activePeerCard.classList.add('hidden');
-        updateStatus('ready', '待機中');
-    });
-
-    activeConn.on('error', (err) => {
-        showToast('データ接続エラー: ' + err, 'error');
-    });
-}
-
-function handleIncomingData(data) {
-    if (data.type === 'file-header') {
-        incomingFileInfo = data;
-        incomingChunks = [];
-        receivedBytes = 0;
-
-        transferProgressContainer.classList.remove('hidden');
-        transferFileName.textContent = data.name;
-        transferStatusText.textContent = '受信中...';
-        updateProgress(0);
-    } else if (data.type === 'file-chunk') {
-        incomingChunks.push(data.chunk);
-        receivedBytes += data.chunk.byteLength;
-
-        const progress = (receivedBytes / incomingFileInfo.size) * 100;
-        updateProgress(progress);
-
-        if (receivedBytes >= incomingFileInfo.size) {
-            const fileBlob = new Blob(incomingChunks, { type: incomingFileInfo.fileType });
-            addP2PReceivedFile(incomingFileInfo.name, fileBlob, incomingFileInfo.size, 'P2P');
-
-            showToast(`ファイルを受信しました: ${incomingFileInfo.name}`, 'success');
-            transferStatusText.textContent = '完了';
-            setTimeout(() => {
-                transferProgressContainer.classList.add('hidden');
-            }, 2000);
-
-            incomingFileInfo = null;
-            incomingChunks = [];
-        }
-    }
-}
-
-async function sendFiles(files) {
-    if (!activeConn || !activeConn.open) {
-        showToast('先に相手の端末へ接続してください', 'error');
-        return;
-    }
-
-    await sendFilesOverConnection(activeConn, Array.from(files), {
-        wrapEl: transferProgressContainer,
-        nameEl: transferFileName,
-        percentEl: transferPercentage,
-        barEl: transferProgressBar,
-        statusEl: transferStatusText
-    });
-
-    showToast('送信完了しました', 'success');
-    setTimeout(() => {
-        transferProgressContainer.classList.add('hidden');
-    }, 2000);
-}
-
-function updateProgress(percent) {
-    transferProgressBar.style.width = `${Math.min(percent, 100).toFixed(1)}%`;
-    transferPercentage.textContent = `${Math.min(percent, 100).toFixed(0)}%`;
-}
-
 function createReceivedItemEl(name, blob, size, sourceLabel, options = {}) {
     const fileUrl = URL.createObjectURL(blob);
     const isImage = blob.type && blob.type.startsWith('image/');
     const showDelete = Boolean(options.onDelete);
 
     const item = document.createElement('div');
-    item.className = 'flex items-center justify-between gap-2 p-3 bg-slate-950/80 border border-slate-800 rounded-xl hover:border-slate-700 transition shadow-md';
+    item.className = 'flex flex-col gap-3 p-4 bg-slate-950/85 border border-slate-800 rounded-xl hover:border-slate-700 transition shadow-md';
 
     item.innerHTML = `
-        <div class="flex items-center gap-3 overflow-hidden mr-1">
-            <div class="w-11 h-11 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center shrink-0 text-teal-400 overflow-hidden">
-                ${isImage ? `<img src="${fileUrl}" class="w-full h-full object-cover">` : '<i class="fa-solid fa-file-lines text-lg"></i>'}
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center shrink-0 text-teal-400 overflow-hidden">
+                ${isImage ? `<img src="${fileUrl}" class="w-full h-full object-cover">` : '<i class="fa-solid fa-file-lines text-xl"></i>'}
             </div>
-            <div class="truncate">
-                <p class="text-xs font-semibold text-slate-200 truncate">${escapeHtml(name)}</p>
-                <p class="text-[10px] text-slate-500 font-mono mt-0.5">${formatBytes(size)} ・ ${escapeHtml(sourceLabel)}</p>
+            <div class="min-w-0 flex-1">
+                <p class="text-sm sm:text-base font-bold text-slate-100 break-all leading-snug">${escapeHtml(name)}</p>
+                <p class="text-xs text-slate-400 font-mono mt-0.5">${formatBytes(size)} ・ ${escapeHtml(sourceLabel)}</p>
             </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-            <a href="${fileUrl}" download="${escapeHtml(name)}" class="px-3 py-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-md active:scale-95">
-                <i class="fa-solid fa-download"></i> ダウンロード
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <a href="${fileUrl}" download="${escapeHtml(name)}" class="flex-1 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-base font-extrabold transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 active:scale-[0.99]">
+                <i class="fa-solid fa-download text-lg"></i> ダウンロード
             </a>
             ${showDelete ? `
-                <button type="button" class="delete-received-btn px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-lg text-xs transition active:scale-95 flex items-center gap-1" title="一覧から削除">
+                <button type="button" class="delete-received-btn py-3 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl text-sm font-semibold transition active:scale-[0.99] flex items-center justify-center gap-1.5 shrink-0" title="一覧から削除">
                     <i class="fa-regular fa-trash-can"></i> 削除
                 </button>
             ` : ''}
@@ -1279,13 +997,6 @@ function createReceivedItemEl(name, blob, size, sourceLabel, options = {}) {
     }
 
     return item;
-}
-
-function addP2PReceivedFile(name, blob, size, sourceLabel = 'P2P') {
-    p2pEmptyReceivedState.classList.add('hidden');
-    p2pReceivedCount++;
-    p2pReceivedCountBadge.textContent = `${p2pReceivedCount} 件`;
-    p2pReceivedFilesList.prepend(createReceivedItemEl(name, blob, size, sourceLabel));
 }
 
 function addStorageReceivedFile(name, blob, size, sourceLabel = '保管') {
@@ -1329,7 +1040,6 @@ function fallbackCopy(text, successMsg) {
 
 function setupEventListeners() {
     // Navigation
-    selectConnectBtn.addEventListener('click', () => switchView('connect'));
     selectStorageBtn.addEventListener('click', () => switchView('storage'));
     selectQrBtn.addEventListener('click', () => switchView('qr'));
     backToMenuBtn.addEventListener('click', () => switchView('landing'));
@@ -1374,57 +1084,6 @@ function setupEventListeners() {
     });
     copyStorageUrlBtn.addEventListener('click', () => {
         copyTextToClipboard(STORAGE_SHARE_URL, 'AirBridgeのURLをコピーしました！');
-    });
-
-    // P2P Events
-    copyIdBtn.addEventListener('click', () => {
-        if (!myId) return;
-        const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
-        const shareUrl = `${cleanUrl}?peer=${myId}`;
-        copyTextToClipboard(shareUrl, '接続用リンクをコピーしました！');
-    });
-
-    refreshIdBtn.addEventListener('click', () => {
-        peerInitialized = true;
-        initPeer(true);
-    });
-
-    connectBtn.addEventListener('click', () => {
-        const targetId = targetPeerIdInput.value.trim();
-        connectToPeer(targetId);
-    });
-
-    disconnectBtn.addEventListener('click', () => {
-        if (activeConn) {
-            activeConn.close();
-        }
-    });
-
-    dropZone.addEventListener('click', () => fileInput.click());
-
-    dropZone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        dropZone.classList.add('border-teal-500', 'bg-teal-500/10');
-    });
-
-    ['dragleave', 'dragend'].forEach(type => {
-        dropZone.addEventListener(type, () => {
-            dropZone.classList.remove('border-teal-500', 'bg-teal-500/10');
-        });
-    });
-
-    dropZone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        dropZone.classList.remove('border-teal-500', 'bg-teal-500/10');
-        if (e.dataTransfer.files.length > 0) {
-            sendFiles(e.dataTransfer.files);
-        }
-    });
-
-    fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) {
-            sendFiles(e.target.files);
-        }
     });
 
     // Google Auth & 6-Digit Code Events
