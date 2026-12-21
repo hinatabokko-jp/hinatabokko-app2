@@ -152,7 +152,8 @@ select{color-scheme:dark}
         <span id="soundIcon">🔔</span>
         <span id="soundLabel">ベルON</span>
       </button>
-      <button class="btn" id="kitchenBtn" type="button">
+      <button class="btn" id="adminLoginBtn" type="button" title="管理者ログイン">🔐 管理者ログイン</button>
+      <button class="btn" id="kitchenBtn" type="button" style="display:none;">
         <span>📋</span>
         <span>注文履歴</span>
         <span class="badge" id="orderBadge">0</span>
@@ -314,6 +315,8 @@ let selectedRecipe = null;
 let modalQty = 1;
 let soundEnabled = true;
 let ordersRef = null;
+const ADMIN_UID = 'SiGkMdvkykThewThsHnjelzCnXV2';
+let isAdmin = false;
 
 function toast(msg) {
   const t = $('toast');
@@ -361,6 +364,7 @@ function playChime() {
 }
 
 function updateOrderBadge() {
+  if (!isAdmin) { $('orderBadge').classList.remove('show'); return; }
   const pending = orders.filter(o => o.status !== 'done').length;
   const badge = $('orderBadge');
   badge.textContent = pending;
@@ -391,7 +395,7 @@ function renderList() {
   const arr = recipes.filter(r =>
     (activeCategory === 'すべて' || r.category === activeCategory) &&
     (!favoritesMode || r.favorite) &&
-    (!q || [r.name, r.memo, r.category].join(' ').toLocaleLowerCase().includes(q))
+    (!q || [r.name, r.category].join(' ').toLocaleLowerCase().includes(q))
   );
 
   const sort = $('sortSelect').value;
@@ -546,7 +550,9 @@ function renderOrdersModal() {
 }
 
 function subscribeOrders() {
+  if (!isAdmin) return;
   ordersRef = db.ref('orders');
+  ordersRef.off('value');
   ordersRef.on('value', snap => {
     const data = snap.val() || {};
     orders = Object.entries(data)
@@ -562,7 +568,7 @@ function subscribeOrders() {
 }
 
 async function refresh() {
-  const snap = await db.ref('recipes').once('value');
+  const snap = await db.ref('menu_recipes').once('value');
   const data = snap.val() || {};
   recipes = Object.entries(data).map(([id, r]) => ({ ...r, id }));
   renderList();
@@ -634,12 +640,33 @@ $('soundToggle').onclick = () => {
 };
 
 $('kitchenBtn').onclick = () => {
+  if (!isAdmin) { toast('管理者ログインが必要です'); return; }
   renderOrdersModal();
   $('ordersModal').classList.add('open');
 };
+
+$('adminLoginBtn').onclick = async () => {
+  if (!auth) return;
+  try {
+    if (isAdmin) {
+      await auth.signOut();
+      toast('管理者モードを終了しました');
+      return;
+    }
+    const provider = new firebase.auth.GoogleAuthProvider();
+    const result = await auth.signInWithPopup(provider);
+    if (result.user.uid !== ADMIN_UID) {
+      await auth.signOut();
+      toast('このGoogleアカウントには管理権限がありません');
+    }
+  } catch (e) {
+    console.error('Admin sign-in error:', e);
+    toast(e.code === 'auth/popup-closed-by-user' ? 'ログインをキャンセルしました' : '管理者ログインに失敗しました');
+  }
+};
 $('closeOrdersModal').onclick = () => $('ordersModal').classList.remove('open');
 $('clearOrdersBtn').onclick = async () => {
-  if (!ordersRef) return;
+  if (!isAdmin || !ordersRef) return;
   try {
     await ordersRef.remove();
     toast('注文履歴をクリアしました');
@@ -651,7 +678,7 @@ $('clearOrdersBtn').onclick = async () => {
 $('ordersModalBody').onclick = async e => {
   const btn = e.target.closest('[data-action]');
   const ticket = e.target.closest('[data-order-id]');
-  if (!btn || !ticket || !ordersRef) return;
+  if (!btn || !ticket || !isAdmin || !ordersRef) return;
   const id = ticket.dataset.orderId;
   try {
     if (btn.dataset.action === 'done') {
@@ -668,18 +695,46 @@ $('ordersModalBody').onclick = async e => {
 (async () => {
   loadLocalState();
   renderTray();
+  categoryOptions();
   try {
     firebase.initializeApp(firebaseConfig);
     auth = firebase.auth();
     db = firebase.database();
-    await auth.signInAnonymously();
-    categoryOptions();
-    subscribeOrders();
-    await refresh();
+    ordersRef = db.ref('orders');
+    if (!auth.currentUser) await auth.signInAnonymously();
+
+    auth.onAuthStateChanged(async user => {
+      if (!user) {
+        try { await auth.signInAnonymously(); }
+        catch (e) { console.error('Anonymous sign-in error:', e); toast('メニューへの接続に失敗しました'); }
+        return;
+      }
+      isAdmin = !!user && !user.isAnonymous && user.uid === ADMIN_UID;
+      $('kitchenBtn').style.display = isAdmin ? 'inline-flex' : 'none';
+      $('adminLoginBtn').textContent = isAdmin ? '🔓 管理者ログアウト' : '🔐 管理者ログイン';
+      $('orderBadge').classList.toggle('show', isAdmin && orders.some(o => o.status !== 'done'));
+
+      if (isAdmin) {
+        subscribeOrders();
+      } else {
+        if (ordersRef) ordersRef.off('value');
+        orders = [];
+        updateOrderBadge();
+      }
+
+      try {
+        await refresh();
+      } catch (e) {
+        console.error('Menu load error:', e);
+        $('countText').textContent = 'MENU LOAD ERROR';
+        toast('メニューの読み込みに失敗しました');
+      }
+    });
+
   } catch (e) {
     console.error('Firebase initialization error:', e);
     $('countText').textContent = 'CONNECTION ERROR';
-    toast('メニューの読み込みに失敗しました');
+    toast('Firebaseに接続できませんでした');
   }
 })();
 })();
