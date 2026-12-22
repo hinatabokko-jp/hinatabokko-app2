@@ -406,14 +406,29 @@
           </form>
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="font-serif font-bold text-base text-kura-cream">登録済みメニュー一覧</h3>
-            <button onclick="resetToDefaultMenu()" class="text-xs text-kura-muted hover:text-[#6be173] underline">
-              初期メニューに戻す
-            </button>
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h3 class="font-serif font-bold text-base text-kura-cream">登録済みメニュー一覧</h3>
+              <span id="adminMenuCountLabel" class="text-[11px] text-kura-muted bg-kura-surface px-2 py-0.5 rounded-full border border-kura-border">0品</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <select id="adminSortSelect" onchange="changeAdminMenuSort(this.value)" class="px-2.5 py-1.5 rounded-lg bg-[#151210] border border-kura-border text-xs text-kura-cream focus:border-[#6be173] focus:outline-none">
+                <option value="category">並び替え：登録順</option>
+                <option value="name">並び替え：名前順</option>
+                <option value="soldOut">並び替え：品切れ優先</option>
+              </select>
+              <button onclick="resetToDefaultMenu()" class="text-xs text-kura-muted hover:text-[#6be173] underline whitespace-nowrap">
+                初期メニューに戻す
+              </button>
+            </div>
           </div>
-          <div id="adminMenuList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+
+          <!-- カテゴリー別フィルター -->
+          <div id="adminCategoryFilters" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+          <!-- 登録済みメニュー一覧 -->
+          <div id="adminMenuList" class="space-y-4"></div>
         </div>
       </div>
 
@@ -595,6 +610,8 @@
     let cart = [];
     let orders = [];
     let currentCategory = 'all';
+    let adminCategoryFilter = 'all';
+    let adminMenuSort = 'category';
     let selectedModalItem = null;
     let modalQty = 1;
     let soundEnabled = true;
@@ -1212,7 +1229,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 10. メニュー登録（写真＋名前）・編集・品切れ管理
+    // 10. メニュー登録（写真＋名前）・編集・品切れ管理（フィルター＆並び替え対応）
     // -------------------------------------------------------------------------
     function handlePhotoFileChange(event) {
       const file = event.target.files && event.target.files[0];
@@ -1249,41 +1266,140 @@
       reader.readAsDataURL(file);
     }
 
+    function setAdminCategoryFilter(catId) {
+      adminCategoryFilter = catId;
+      renderAdminMenuList();
+    }
+
+    function changeAdminMenuSort(sortMode) {
+      adminMenuSort = sortMode;
+      renderAdminMenuList();
+    }
+
+    function sortAdminItems(items) {
+      const list = [...items];
+      if (adminMenuSort === 'name') {
+        list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ja'));
+      } else if (adminMenuSort === 'soldOut') {
+        list.sort((a, b) => Number(Boolean(b.soldOut)) - Number(Boolean(a.soldOut)));
+      }
+      return list;
+    }
+
+    function renderAdminCategoryFilters() {
+      const container = document.getElementById('adminCategoryFilters');
+      if (!container) return;
+
+      container.innerHTML = CATEGORIES.map(cat => {
+        const count = cat.id === 'all'
+          ? menuItems.length
+          : menuItems.filter(item => item.category === cat.id).length;
+        const isActive = adminCategoryFilter === cat.id;
+
+        return `
+          <button type="button" onclick="setAdminCategoryFilter('${cat.id}')"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 border transition shrink-0
+            ${isActive
+              ? 'category-tab-active'
+              : 'bg-[#151210] text-kura-muted border-kura-border hover:border-[#6be173]/50 hover:text-kura-cream'}">
+            <span>${cat.icon}</span>
+            <span>${cat.name}</span>
+            <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-[#6be173]/20 text-[#b3ffeb]' : 'bg-kura-surface text-kura-muted'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderAdminMenuItemCard(item) {
+      const catObj = CATEGORIES.find(c => c.id === item.category);
+      const photoSrc = item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
+      return `
+        <div class="bg-[#151210] border border-kura-border rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-12 h-12 rounded-xl object-cover border border-kura-border shrink-0">
+            <div class="min-w-0">
+              <p class="font-serif font-bold text-sm text-kura-cream truncate ${item.soldOut ? 'line-through text-kura-muted' : ''}">${escapeHtml(item.name)}</p>
+              <span class="text-[11px] text-kura-muted">${catObj ? catObj.name : ''}</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="toggleSoldOut('${item.id}')"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition
+              ${item.soldOut
+                ? 'bg-kura-vermilion/20 border-kura-vermilion text-kura-vermilion'
+                : 'bg-emerald-950/60 border-emerald-600/50 text-emerald-400'}">
+              ${item.soldOut ? '品切れ中' : '販売中'}
+            </button>
+            <button onclick="startEditMenuItem('${item.id}')" class="p-1.5 rounded-lg bg-kura-surface border border-kura-border text-xs text-kura-goldLight hover:border-[#6be173]" title="編集">
+              ✏️
+            </button>
+            <button onclick="deleteMenuItem('${item.id}')" class="p-1.5 rounded-lg bg-kura-surface border border-kura-border text-xs text-kura-muted hover:text-kura-vermilion" title="削除">
+              🗑️
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     function renderAdminMenuList() {
       const container = document.getElementById('adminMenuList');
       if (!container) return;
 
-      container.innerHTML = menuItems.map(item => {
-        const catObj = CATEGORIES.find(c => c.id === item.category);
-        const photoSrc = item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-        return `
-          <div class="bg-[#151210] border border-kura-border rounded-xl p-3 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-12 h-12 rounded-xl object-cover border border-kura-border shrink-0">
-              <div class="min-w-0">
-                <p class="font-serif font-bold text-sm text-kura-cream truncate ${item.soldOut ? 'line-through text-kura-muted' : ''}">${escapeHtml(item.name)}</p>
-                <span class="text-[11px] text-kura-muted">${catObj ? catObj.name : ''}</span>
-              </div>
-            </div>
+      renderAdminCategoryFilters();
 
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="toggleSoldOut('${item.id}')"
-                class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition
-                ${item.soldOut
-                  ? 'bg-kura-vermilion/20 border-kura-vermilion text-kura-vermilion'
-                  : 'bg-emerald-950/60 border-emerald-600/50 text-emerald-400'}">
-                ${item.soldOut ? '品切れ中' : '販売中'}
-              </button>
-              <button onclick="startEditMenuItem('${item.id}')" class="p-1.5 rounded-lg bg-kura-surface border border-kura-border text-xs text-kura-goldLight hover:border-[#6be173]" title="編集">
-                ✏️
-              </button>
-              <button onclick="deleteMenuItem('${item.id}')" class="p-1.5 rounded-lg bg-kura-surface border border-kura-border text-xs text-kura-muted hover:text-kura-vermilion" title="削除">
-                🗑️
-              </button>
-            </div>
+      const sortSelect = document.getElementById('adminSortSelect');
+      if (sortSelect && sortSelect.value !== adminMenuSort) {
+        sortSelect.value = adminMenuSort;
+      }
+
+      const filtered = adminCategoryFilter === 'all'
+        ? menuItems
+        : menuItems.filter(item => item.category === adminCategoryFilter);
+
+      const countLabel = document.getElementById('adminMenuCountLabel');
+      if (countLabel) {
+        countLabel.textContent = `${filtered.length}品`;
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="py-10 text-center bg-[#151210] rounded-2xl border border-kura-border text-sm text-kura-muted">
+            このカテゴリーにはまだメニューがありません
           </div>
         `;
-      }).join('');
+        return;
+      }
+
+      if (adminCategoryFilter === 'all') {
+        const displayCategories = CATEGORIES.filter(c => c.id !== 'all');
+        const sections = displayCategories.map(cat => {
+          const catItems = sortAdminItems(filtered.filter(item => item.category === cat.id));
+          if (catItems.length === 0) return '';
+          return `
+            <section class="space-y-2">
+              <div class="flex items-center gap-2 pb-1 border-b border-kura-border/60">
+                <span class="text-sm">${cat.icon}</span>
+                <h4 class="font-serif font-bold text-sm text-[#b3ffeb]">${cat.name}</h4>
+                <span class="text-[11px] text-kura-muted">(${catItems.length}品)</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                ${catItems.map(renderAdminMenuItemCard).join('')}
+              </div>
+            </section>
+          `;
+        }).filter(Boolean);
+
+        container.innerHTML = sections.join('');
+        return;
+      }
+
+      const sorted = sortAdminItems(filtered);
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          ${sorted.map(renderAdminMenuItemCard).join('')}
+        </div>
+      `;
     }
 
     function toggleSoldOut(itemId) {
