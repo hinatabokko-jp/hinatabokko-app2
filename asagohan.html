@@ -290,41 +290,24 @@
     </div>
   </div>
 
-  <!-- ==================== モーダル：あいことば入力（厨房・設定ロック） ==================== -->
-  <div id="passcodeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+  <!-- ==================== モーダル：Google認証（厨房・設定ロック） ==================== -->
+  <div id="googleAuthModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
     <div class="kura-card w-full max-w-sm rounded-3xl p-6 text-center border-2 border-[#6be173]/60 animate-pop-in">
       <div class="w-16 h-16 mx-auto mb-3 rounded-2xl theme-icon-grad flex items-center justify-center shadow-lg">
-        <span class="text-3xl">🔑</span>
+        <span class="text-3xl">🔐</span>
       </div>
-      <h2 class="font-serif font-bold text-xl text-kura-cream mb-1">あいことばを入力</h2>
-      <p class="text-xs text-kura-muted mb-4">厨房・設定画面を開くには4桁の数字を入力してください</p>
+      <h2 class="font-serif font-bold text-xl text-kura-cream mb-1">Google認証で入室</h2>
+      <p class="text-xs text-kura-muted mb-5 leading-relaxed">
+        厨房・設定画面を開くには、Googleアカウントでログインしてください。
+      </p>
+      <p id="googleAuthError" class="text-xs text-kura-vermilion font-bold min-h-[1.25rem] mb-4"></p>
 
-      <!-- 4桁ドット表示 -->
-      <div class="flex justify-center gap-3 mb-2" id="passcodeDots">
-        <span class="w-4 h-4 rounded-full border border-[#6be173] bg-[#161311] transition-all"></span>
-        <span class="w-4 h-4 rounded-full border border-[#6be173] bg-[#161311] transition-all"></span>
-        <span class="w-4 h-4 rounded-full border border-[#6be173] bg-[#161311] transition-all"></span>
-        <span class="w-4 h-4 rounded-full border border-[#6be173] bg-[#161311] transition-all"></span>
-      </div>
-      <p id="passcodeError" class="text-xs text-kura-vermilion font-bold h-5 mb-3"></p>
+      <button id="googleSignInBtn" type="button" onclick="signInWithGoogleForKitchen()" class="w-full py-3.5 px-4 rounded-2xl theme-icon-grad text-[#122620] font-serif font-black text-base shadow-lg hover:brightness-110 active:scale-98 transition flex items-center justify-center gap-2 mb-3">
+        <span>G</span>
+        <span>Googleでログイン</span>
+      </button>
 
-      <!-- テンキー -->
-      <div class="grid grid-cols-3 gap-2.5 max-w-[260px] mx-auto mb-4">
-        <button type="button" onclick="inputPassDigit('1')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">1</button>
-        <button type="button" onclick="inputPassDigit('2')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">2</button>
-        <button type="button" onclick="inputPassDigit('3')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">3</button>
-        <button type="button" onclick="inputPassDigit('4')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">4</button>
-        <button type="button" onclick="inputPassDigit('5')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">5</button>
-        <button type="button" onclick="inputPassDigit('6')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">6</button>
-        <button type="button" onclick="inputPassDigit('7')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">7</button>
-        <button type="button" onclick="inputPassDigit('8')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">8</button>
-        <button type="button" onclick="inputPassDigit('9')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">9</button>
-        <button type="button" onclick="clearPasscode()" class="py-3 rounded-xl bg-[#161311] border border-kura-border text-xs font-bold text-kura-muted hover:text-kura-cream active:scale-95 transition">クリア</button>
-        <button type="button" onclick="inputPassDigit('0')" class="py-3 rounded-xl bg-kura-surface border border-kura-border hover:border-[#6be173] text-lg font-serif font-bold text-kura-cream active:scale-95 transition">0</button>
-        <button type="button" onclick="backspacePasscode()" class="py-3 rounded-xl bg-[#161311] border border-kura-border text-sm font-bold text-kura-muted hover:text-kura-cream active:scale-95 transition">⌫</button>
-      </div>
-
-      <button type="button" onclick="closePasscodeModal()" class="w-full py-2.5 rounded-xl bg-kura-surface border border-kura-border text-xs font-bold text-kura-muted hover:text-kura-cream transition">
+      <button type="button" onclick="closeGoogleAuthModal()" class="w-full py-2.5 rounded-xl bg-kura-surface border border-kura-border text-xs font-bold text-kura-muted hover:text-kura-cream transition">
         キャンセル
       </button>
     </div>
@@ -334,17 +317,22 @@
   <div id="kitchenModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4">
     <div class="bg-[#1E1916] border border-[#6be173]/50 w-full max-w-4xl h-[92vh] rounded-3xl flex flex-col overflow-hidden shadow-2xl animate-pop-in">
 
-      <div class="px-5 py-4 bg-[#151210] border-b border-kura-border flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <span class="text-2xl">👩‍🍳</span>
-          <div>
+      <div class="px-5 py-4 bg-[#151210] border-b border-kura-border flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="text-2xl shrink-0">👩‍🍳</span>
+          <div class="min-w-0">
             <h2 class="font-serif font-bold text-lg md:text-xl text-kura-cream">厨房・お品書き管理</h2>
-            <p class="text-xs text-kura-muted">本日の注文確認と、写真＋名前のメニュー登録・編集</p>
+            <p id="kitchenAuthUserLabel" class="text-xs text-[#b3ffeb] truncate">Google認証中...</p>
           </div>
         </div>
-        <button onclick="closeKitchenModal()" class="px-4 py-2 rounded-xl bg-kura-surface border border-kura-border text-kura-cream hover:border-[#6be173] text-sm font-bold transition">
-          ✕ 閉じる
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="signOutGoogleKitchen()" class="px-3 py-2 rounded-xl bg-kura-surface border border-kura-border text-kura-muted hover:text-kura-vermilion text-xs font-bold transition">
+            ログアウト
+          </button>
+          <button onclick="closeKitchenModal()" class="px-4 py-2 rounded-xl bg-kura-surface border border-kura-border text-kura-cream hover:border-[#6be173] text-sm font-bold transition">
+            ✕ 閉じる
+          </button>
+        </div>
       </div>
 
       <div class="flex border-b border-kura-border bg-[#191513] px-4 pt-2 gap-2">
@@ -434,11 +422,19 @@
         <div class="bg-[#151210] border border-kura-border rounded-2xl p-5 space-y-4">
           <h3 class="font-serif font-bold text-base text-[#6be173]">設定データの書き出し・読み込み（JSON）</h3>
           <p class="text-xs md:text-sm text-kura-muted leading-relaxed">
-            Firebase Realtime Database に自動保存されますが、バックアップや一括編集用に JSON をコピー・読み込みできます。
+            Firebase Realtime Database に自動保存されます。バックアップ時はJSONコピーと同時にJSONファイル（<code class="text-[#b3ffeb]">.json</code>）もダウンロードされます。
           </p>
+
+          <div class="bg-[#0F0D0B] border border-kura-border/80 rounded-xl p-3 text-xs space-y-1 font-mono">
+            <div class="text-[#b3ffeb]">接続先データベース情報</div>
+            <div class="text-kura-muted">Project ID: <span id="dbInfoProjectId" class="text-kura-cream">-</span></div>
+            <div class="text-kura-muted break-all">RTDB URL: <span id="dbInfoUrl" class="text-kura-cream">-</span></div>
+            <div class="text-kura-muted">Paths: <span class="text-kura-cream">asagohan/menu, asagohan/orders</span></div>
+          </div>
+
           <div class="flex flex-wrap gap-3">
             <button onclick="exportDataJson()" class="px-4 py-2.5 rounded-xl theme-icon-grad text-[#122620] font-bold text-sm hover:brightness-110 transition">
-              📤 現在のメニューをJSONでコピー
+              📤 JSONコピー＆ファイル保存
             </button>
             <button onclick="importDataJson()" class="px-4 py-2.5 rounded-xl bg-kura-surface border border-[#6be173]/50 text-[#b3ffeb] font-bold text-sm hover:bg-kura-cardHover transition">
               📥 JSONテキストから読み込む
@@ -457,7 +453,7 @@
   <!-- ==================== JavaScript ロジック ==================== -->
   <script>
     // -------------------------------------------------------------------------
-    // 1. Firebase 難読化設定＆匿名認証＆初期化
+    // 1. Firebase 難読化設定＆認証＆初期化
     // -------------------------------------------------------------------------
     const _fbEncoded = {
       a: "QUl6YVN5Q2ZIRTRneThFRkUzVHhIUWt3NGp0aXVNRDlEM0JyWDZN",
@@ -488,6 +484,8 @@
     let dbRefMenu = null;
     let dbRefOrders = null;
     let firebaseListenersStarted = false;
+    let currentAuthUser = null;
+    let pendingKitchenTab = 'orders';
 
     function initFirebaseAndAuth() {
       try {
@@ -498,8 +496,13 @@
         dbRefMenu = rtdb.ref('asagohan/menu');
         dbRefOrders = rtdb.ref('asagohan/orders');
 
+        updateDbInfoDisplay();
+
         const auth = firebase.auth();
         auth.onAuthStateChanged((user) => {
+          currentAuthUser = user;
+          updateKitchenAuthLabel();
+
           if (user) {
             if (!firebaseListenersStarted) {
               firebaseListenersStarted = true;
@@ -516,6 +519,23 @@
       }
     }
 
+    function updateDbInfoDisplay() {
+      const projEl = document.getElementById('dbInfoProjectId');
+      const urlEl = document.getElementById('dbInfoUrl');
+      if (projEl) projEl.textContent = firebaseConfig.projectId || '-';
+      if (urlEl) urlEl.textContent = firebaseConfig.databaseURL || '-';
+    }
+
+    function updateKitchenAuthLabel() {
+      const label = document.getElementById('kitchenAuthUserLabel');
+      if (!label) return;
+      if (currentAuthUser && !currentAuthUser.isAnonymous) {
+        label.textContent = `Google認証済み：${currentAuthUser.email || currentAuthUser.displayName || 'アカウント'}`;
+      } else {
+        label.textContent = '未認証';
+      }
+    }
+
     // -------------------------------------------------------------------------
     // 2. データ定義・初期メニュー
     // -------------------------------------------------------------------------
@@ -524,8 +544,6 @@
       ORDERS: 'asagohan_orders_v1',
       SOUND: 'asagohan_sound_v1'
     };
-
-    const KITCHEN_PASSCODE = '0813';
 
     const CATEGORIES = [
       { id: 'all', name: 'すべて', icon: '🍽️' },
@@ -580,9 +598,6 @@
     let selectedModalItem = null;
     let modalQty = 1;
     let soundEnabled = true;
-
-    let enteredPasscode = '';
-    let pendingKitchenTab = 'orders';
 
     // -------------------------------------------------------------------------
     // 4. 初期化・Firebase 同期・ストレージ処理
@@ -998,71 +1013,70 @@
     }
 
     // -------------------------------------------------------------------------
-    // 9. あいことば認証＆厨房・設定モード
+    // 9. Google認証＆厨房・設定モード
     // -------------------------------------------------------------------------
     function requestKitchenAccess(defaultTab = 'orders') {
       pendingKitchenTab = defaultTab;
-      enteredPasscode = '';
-      updatePasscodeDots();
-      document.getElementById('passcodeError').textContent = '';
 
-      const modal = document.getElementById('passcodeModal');
+      if (currentAuthUser && !currentAuthUser.isAnonymous) {
+        openKitchenModal(pendingKitchenTab);
+        return;
+      }
+
+      document.getElementById('googleAuthError').textContent = '';
+      const modal = document.getElementById('googleAuthModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
 
-    function closePasscodeModal() {
-      const modal = document.getElementById('passcodeModal');
+    function closeGoogleAuthModal() {
+      const modal = document.getElementById('googleAuthModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      enteredPasscode = '';
+      document.getElementById('googleAuthError').textContent = '';
     }
 
-    function updatePasscodeDots() {
-      const dots = document.getElementById('passcodeDots').children;
-      for (let i = 0; i < dots.length; i++) {
-        if (i < enteredPasscode.length) {
-          dots[i].classList.add('theme-icon-grad', 'scale-110');
-          dots[i].classList.remove('bg-[#161311]');
-        } else {
-          dots[i].classList.remove('theme-icon-grad', 'scale-110');
-          dots[i].classList.add('bg-[#161311]');
-        }
+    async function signInWithGoogleForKitchen() {
+      const errEl = document.getElementById('googleAuthError');
+      const btn = document.getElementById('googleSignInBtn');
+      errEl.textContent = '';
+
+      if (!firebase.apps.length) {
+        errEl.textContent = 'Firebaseが初期化されていません';
+        return;
+      }
+
+      try {
+        btn.disabled = true;
+        btn.classList.add('opacity-60');
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+
+        const result = await firebase.auth().signInWithPopup(provider);
+        currentAuthUser = result.user;
+        updateKitchenAuthLabel();
+        closeGoogleAuthModal();
+        openKitchenModal(pendingKitchenTab);
+        showToast('✅ Google認証が完了しました');
+      } catch (err) {
+        console.error('Google sign-in error:', err);
+        errEl.textContent = err?.code === 'auth/popup-closed-by-user'
+          ? 'ログインがキャンセルされました'
+          : 'Googleログインに失敗しました（認証設定をご確認ください）';
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
       }
     }
 
-    function inputPassDigit(digit) {
-      if (enteredPasscode.length >= 4) return;
-      enteredPasscode += digit;
-      document.getElementById('passcodeError').textContent = '';
-      updatePasscodeDots();
-
-      if (enteredPasscode.length === 4) {
-        if (enteredPasscode === KITCHEN_PASSCODE) {
-          setTimeout(() => {
-            closePasscodeModal();
-            openKitchenModal(pendingKitchenTab);
-          }, 150);
-        } else {
-          document.getElementById('passcodeError').textContent = 'あいことばがちがいます';
-          setTimeout(() => {
-            enteredPasscode = '';
-            updatePasscodeDots();
-          }, 450);
-        }
+    async function signOutGoogleKitchen() {
+      try {
+        await firebase.auth().signOut();
+        closeKitchenModal();
+        showToast('ログアウトしました');
+      } catch (err) {
+        console.warn('Sign-out error:', err);
       }
-    }
-
-    function clearPasscode() {
-      enteredPasscode = '';
-      document.getElementById('passcodeError').textContent = '';
-      updatePasscodeDots();
-    }
-
-    function backspacePasscode() {
-      enteredPasscode = enteredPasscode.slice(0, -1);
-      document.getElementById('passcodeError').textContent = '';
-      updatePasscodeDots();
     }
 
     function updateOrderBadge() {
@@ -1077,6 +1091,7 @@
     }
 
     function openKitchenModal(defaultTab = 'orders') {
+      updateKitchenAuthLabel();
       const modal = document.getElementById('kitchenModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1108,6 +1123,7 @@
 
       if (tabName === 'orders') renderKitchenOrders();
       if (tabName === 'menu') renderAdminMenuList();
+      if (tabName === 'data') updateDbInfoDisplay();
     }
 
     function renderKitchenOrders() {
@@ -1364,32 +1380,79 @@
     }
 
     // -------------------------------------------------------------------------
-    // 11. JSONエクスポート・インポート
+    // 11. JSONエクスポート（コピー＋ダウンロード）・インポート
     // -------------------------------------------------------------------------
     function exportDataJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        database: {
+          projectId: firebaseConfig.projectId,
+          databaseURL: firebaseConfig.databaseURL
+        },
+        menu: menuItems,
+        orders: orders
+      };
+      const jsonText = JSON.stringify(payload, null, 2);
       const box = document.getElementById('jsonDataBox');
-      box.value = JSON.stringify(menuItems, null, 2);
-      box.select();
-      try {
-        document.execCommand('copy');
-        showToast('📋 JSONデータをコピーしました');
-      } catch (e) {
-        showToast('JSONを表示しました');
+      box.value = jsonText;
+
+      // JSONファイルダウンロード
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const filename = `asagohan-backup-${yyyy}-${mm}-${dd}.json`;
+
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      // クリップボードコピー
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(jsonText).catch(() => {});
+      } else {
+        box.select();
+        try { document.execCommand('copy'); } catch (e) {}
       }
+
+      showToast(`💾 コピー＆${filename} を保存しました`);
     }
 
     function importDataJson() {
       const box = document.getElementById('jsonDataBox');
       try {
         const parsed = JSON.parse(box.value);
-        if (!Array.isArray(parsed) || parsed.length === 0) {
-          throw new Error('Invalid format');
+
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          menuItems = parsed;
+          persistMenu();
+          renderMenuGrid();
+          renderAdminMenuList();
+          showToast(`✅ ${parsed.length}品のメニューを読み込みました！`);
+          return;
         }
-        menuItems = parsed;
-        persistMenu();
-        renderMenuGrid();
-        renderAdminMenuList();
-        showToast(`✅ ${parsed.length}品のメニューを読み込みました！`);
+
+        if (parsed && Array.isArray(parsed.menu) && parsed.menu.length > 0) {
+          menuItems = parsed.menu;
+          persistMenu();
+          if (Array.isArray(parsed.orders)) {
+            orders = parsed.orders;
+            persistOrders();
+            renderKitchenOrders();
+          }
+          renderMenuGrid();
+          renderAdminMenuList();
+          showToast(`✅ ${parsed.menu.length}品のメニューを読み込みました！`);
+          return;
+        }
+
+        throw new Error('Invalid format');
       } catch (e) {
         showToast('⚠️ JSONの形式が正しくありません');
       }
