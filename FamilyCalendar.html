@@ -347,26 +347,20 @@
       box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
     }
 
-    /* 日付横の服薬管理バッジ（朝・昼・夜ミニバッジ） */
+    /* 日付横の服薬管理バッジ（朝・昼・夜ダイレクト切替） */
     .med-badge {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       font-size: 0.65rem;
       line-height: 1;
-      padding: 2px 6px;
+      padding: 2px 5px;
       border-radius: 7px;
       background: rgba(15, 23, 42, 0.85);
       border: 1px solid rgba(148, 163, 184, 0.22);
       color: #cbd5e1;
-      cursor: pointer;
       white-space: nowrap;
       transition: all 0.15s ease;
-    }
-    .med-badge:hover {
-      border-color: rgba(52, 211, 153, 0.55);
-      background: rgba(30, 41, 59, 0.95);
-      color: #fff;
     }
     .med-mini-group {
       display: inline-flex;
@@ -377,22 +371,31 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 15px;
-      height: 15px;
+      min-width: 17px;
+      height: 17px;
       padding: 0 3px;
-      border-radius: 4px;
-      font-size: 0.58rem;
+      border-radius: 5px;
+      font-size: 0.6rem;
       font-weight: 700;
       line-height: 1;
       color: #64748b;
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      transition: all 0.15s ease;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .med-mini-chip:hover {
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #e2e8f0;
+    }
+    .med-mini-chip:active {
+      transform: scale(0.9);
     }
     .med-mini-chip.taken {
       color: #ecfdf5;
-      background: rgba(16, 185, 129, 0.34);
-      border-color: rgba(52, 211, 153, 0.85);
+      background: rgba(16, 185, 129, 0.36);
+      border-color: rgba(52, 211, 153, 0.9);
       box-shadow: 0 0 6px rgba(16, 185, 129, 0.35);
     }
 
@@ -458,29 +461,6 @@
       width: 100%;
       height: 100%;
       opacity: 0;
-      cursor: pointer;
-    }
-
-    .med-check-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: rgba(11, 15, 25, 0.72);
-      border: 1px solid var(--border-color);
-      cursor: pointer;
-      transition: border-color 0.15s, background-color 0.15s;
-      user-select: none;
-    }
-    .med-check-row:hover {
-      border-color: rgba(52, 211, 153, 0.45);
-      background: rgba(30, 41, 59, 0.55);
-    }
-    .med-check-row input[type="checkbox"] {
-      width: 20px;
-      height: 20px;
-      accent-color: #10b981;
       cursor: pointer;
     }
 
@@ -627,9 +607,7 @@
             <label class="block text-xs font-semibold text-slate-400 mb-1">日付</label>
             <div id="cal-viewDate" class="font-bold text-slate-200 text-base"></div>
           </div>
-          <button id="cal-viewMedBtn" type="button" class="med-badge">
-            <span id="cal-viewMedSummary"></span>
-          </button>
+          <div id="cal-viewMedSlot"></div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-400 mb-1">予定</label>
@@ -638,60 +616,6 @@
         <div class="flex items-center justify-end pt-3 border-t border-white/10 mt-2 gap-2">
           <button type="button" id="cal-viewEditBtn" class="secondary-btn text-xs">追加</button>
           <button type="button" id="cal-viewCloseBtn" class="secondary-btn text-xs">閉じる</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 服薬管理モーダル -->
-  <div id="med-modal" class="modal-overlay" style="z-index: 10003;">
-    <div class="modal-container">
-      <div class="px-6 py-4 bg-white/[0.02] border-b border-white/10 flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-bold" style="background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">服薬管理</h2>
-          <div id="med-modal-date" class="text-xs text-slate-400 mt-0.5"></div>
-        </div>
-        <button id="med-close-btn" type="button" class="text-slate-400 hover:text-white text-xl transition">✕</button>
-      </div>
-
-      <div class="p-6 flex flex-col gap-4 overflow-y-auto subtle-scrollbar">
-        <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25">
-          <span class="text-sm font-semibold text-slate-200">現在の表示</span>
-          <div id="med-preview-text" class="med-badge cursor-default"></div>
-        </div>
-
-        <div class="flex flex-col gap-2.5">
-          <label class="med-check-row" for="med-check-morning">
-            <span class="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
-              <i class="fa-solid fa-pills text-emerald-400"></i>
-              朝
-            </span>
-            <input id="med-check-morning" type="checkbox">
-          </label>
-
-          <label class="med-check-row" for="med-check-noon">
-            <span class="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
-              <i class="fa-solid fa-pills text-emerald-400"></i>
-              昼
-            </span>
-            <input id="med-check-noon" type="checkbox">
-          </label>
-
-          <label class="med-check-row" for="med-check-night">
-            <span class="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
-              <i class="fa-solid fa-pills text-emerald-400"></i>
-              夜
-            </span>
-            <input id="med-check-night" type="checkbox">
-          </label>
-        </div>
-
-        <div class="flex items-center justify-between pt-3 border-t border-white/10 mt-1 gap-2">
-          <button id="med-clear-btn" type="button" class="btn-logout text-xs">すべて解除</button>
-          <div class="flex items-center gap-2">
-            <button id="med-cancel-btn" type="button" class="secondary-btn text-xs">キャンセル</button>
-            <button id="med-save-btn" type="button" class="send-btn-style text-xs">保存する</button>
-          </div>
         </div>
       </div>
     </div>
@@ -837,10 +761,10 @@
     let calendarEvents = [];
     let medicationLogs = {};
     let currentViewingDateStr = null;
-    let currentMedDateStr = null;
     let pendingImportData = null;
     let unsubscribeCalendar = null;
     let unsubscribeMedication = null;
+    const medSaveQueues = new Map();
 
     const calCalendarGrid = document.getElementById("cal-calendarGrid");
     const calCurrentDateDisplay = document.getElementById("cal-currentDateDisplay");
@@ -853,21 +777,9 @@
     const calCloseViewModalBtn = document.getElementById("cal-closeViewModalBtn");
     const calViewCloseBtn = document.getElementById("cal-viewCloseBtn");
     const calViewEditBtn = document.getElementById("cal-viewEditBtn");
-    const calViewMedBtn = document.getElementById("cal-viewMedBtn");
-    const calViewMedSummary = document.getElementById("cal-viewMedSummary");
+    const calViewMedSlot = document.getElementById("cal-viewMedSlot");
     const calViewDate = document.getElementById("cal-viewDate");
     const calViewDescriptionList = document.getElementById("cal-viewDescriptionList");
-
-    const medModal = document.getElementById("med-modal");
-    const medModalDate = document.getElementById("med-modal-date");
-    const medPreviewText = document.getElementById("med-preview-text");
-    const medCheckMorning = document.getElementById("med-check-morning");
-    const medCheckNoon = document.getElementById("med-check-noon");
-    const medCheckNight = document.getElementById("med-check-night");
-    const medCloseBtn = document.getElementById("med-close-btn");
-    const medCancelBtn = document.getElementById("med-cancel-btn");
-    const medClearBtn = document.getElementById("med-clear-btn");
-    const medSaveBtn = document.getElementById("med-save-btn");
 
     const calEventModal = document.getElementById("cal-eventModal");
     const calModalTitle = document.getElementById("cal-modalTitle");
@@ -890,7 +802,7 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toastNotice.classList.remove("show");
-      }, 2600);
+      }, 2200);
     }
 
     function normalizeMedState(entry) {
@@ -937,25 +849,98 @@
       return merged;
     }
 
-    function formatMedText(entry) {
+    function buildMedChipsElement(dateStr, entry, options = {}) {
+      const { showPrefix = true, onAfterToggle = null } = options;
       const s = normalizeMedState(entry);
-      const taken = [];
-      if (s.morning) taken.push("朝");
-      if (s.noon) taken.push("昼");
-      if (s.night) taken.push("夜");
-      return taken.length ? `服薬：${taken.join("・")}` : "服薬：未記録";
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "med-badge";
+      wrapper.title = `${dateStr} の服薬（朝・昼・夜をタップで切替）`;
+      wrapper.addEventListener("click", (e) => e.stopPropagation());
+
+      if (showPrefix) {
+        const label = document.createElement("span");
+        label.textContent = "服薬";
+        wrapper.appendChild(label);
+      }
+
+      const group = document.createElement("span");
+      group.className = "med-mini-group";
+
+      const slots = [
+        { key: "morning", text: "朝" },
+        { key: "noon", text: "昼" },
+        { key: "night", text: "夜" }
+      ];
+
+      slots.forEach(({ key, text }) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `med-mini-chip ${s[key] ? "taken" : ""}`;
+        btn.textContent = text;
+        btn.setAttribute("aria-pressed", String(s[key]));
+        btn.setAttribute("aria-label", `${dateStr}の${text}の服薬を${s[key] ? "未済に戻す" : "済みにする"}`);
+
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          await toggleMedicationSlot(dateStr, key, onAfterToggle);
+        });
+
+        group.appendChild(btn);
+      });
+
+      wrapper.appendChild(group);
+      return wrapper;
     }
 
-    function renderMedMiniBadgesHtml(entry) {
-      const s = normalizeMedState(entry);
-      return `
-        <span>服薬</span>
-        <span class="med-mini-group" aria-hidden="true">
-          <span class="med-mini-chip ${s.morning ? "taken" : ""}">朝</span>
-          <span class="med-mini-chip ${s.noon ? "taken" : ""}">昼</span>
-          <span class="med-mini-chip ${s.night ? "taken" : ""}">夜</span>
-        </span>
-      `;
+    function toggleMedicationSlot(dateStr, slotKey, onAfterToggle = null) {
+      if (!auth.currentUser) return Promise.resolve();
+
+      const current = normalizeMedState(medicationLogs[dateStr]);
+      const nextValue = !current[slotKey];
+      const nextPayload = {
+        morning: current.morning,
+        noon: current.noon,
+        night: current.night,
+        [slotKey]: nextValue,
+        updatedBy: auth.currentUser.email || auth.currentUser.uid,
+        updatedAt: Date.now()
+      };
+
+      medicationLogs[dateStr] = nextPayload;
+      saveLocalMedLogs(medicationLogs);
+      renderCalendarApp();
+      if (typeof onAfterToggle === "function") {
+        onAfterToggle(nextPayload);
+      }
+
+      const slotLabel = slotKey === "morning" ? "朝" : slotKey === "noon" ? "昼" : "夜";
+      const prevTask = medSaveQueues.get(dateStr) || Promise.resolve();
+      const currentTask = prevTask
+        .catch(() => {})
+        .then(async () => {
+          const latest = medicationLogs[dateStr] || nextPayload;
+          try {
+            await set(ref(db, `medication_logs/${dateStr}`), latest);
+            showToast(`${dateStr.slice(5)} ${slotLabel}：${nextValue ? "服薬済みにしました" : "未済に戻しました"}`);
+          } catch (err) {
+            console.error("Medication toggle save error:", err);
+            showToast("Firebase保存に失敗（端末内には保存済み）");
+          }
+        });
+
+      medSaveQueues.set(dateStr, currentTask);
+      return currentTask;
+    }
+
+    function renderViewModalMedChips(dateStr) {
+      calViewMedSlot.innerHTML = "";
+      calViewMedSlot.appendChild(
+        buildMedChipsElement(dateStr, medicationLogs[dateStr], {
+          showPrefix: true,
+          onAfterToggle: () => renderViewModalMedChips(dateStr)
+        })
+      );
     }
 
     function applyFitHorizontalState(isFit) {
@@ -1019,7 +1004,7 @@
             saveLocalMedLogs(medicationLogs);
             renderCalendarApp();
             if (calViewModal.classList.contains("active") && currentViewingDateStr) {
-              calViewMedSummary.innerHTML = renderMedMiniBadgesHtml(medicationLogs[currentViewingDateStr]);
+              renderViewModalMedChips(currentViewingDateStr);
             }
           },
           (error) => {
@@ -1288,80 +1273,6 @@
         .replaceAll('"', "&quot;");
     }
 
-    /* 服薬管理モーダル */
-    function updateMedPreview() {
-      const state = {
-        morning: medCheckMorning.checked,
-        noon: medCheckNoon.checked,
-        night: medCheckNight.checked
-      };
-      medPreviewText.innerHTML = renderMedMiniBadgesHtml(state);
-    }
-
-    function openMedModal(dateStr) {
-      currentMedDateStr = dateStr;
-      const [y, m, d] = dateStr.split("-");
-      const dateObj = new Date(y, m - 1, d);
-      const weekDays = ["日", "月", "火", "水", "木", "金", "土"];
-      medModalDate.textContent = `${y}年${parseInt(m, 10)}月${parseInt(d, 10)}日(${weekDays[dateObj.getDay()]})`;
-
-      const current = normalizeMedState(medicationLogs[dateStr]);
-      medCheckMorning.checked = current.morning;
-      medCheckNoon.checked = current.noon;
-      medCheckNight.checked = current.night;
-      updateMedPreview();
-      medModal.classList.add("active");
-    }
-
-    function closeMedModal() {
-      medModal.classList.remove("active");
-      currentMedDateStr = null;
-    }
-
-    medCheckMorning.addEventListener("change", updateMedPreview);
-    medCheckNoon.addEventListener("change", updateMedPreview);
-    medCheckNight.addEventListener("change", updateMedPreview);
-
-    medClearBtn.addEventListener("click", () => {
-      medCheckMorning.checked = false;
-      medCheckNoon.checked = false;
-      medCheckNight.checked = false;
-      updateMedPreview();
-    });
-
-    medCloseBtn.addEventListener("click", closeMedModal);
-    medCancelBtn.addEventListener("click", closeMedModal);
-    medModal.addEventListener("click", (e) => {
-      if (e.target === medModal) closeMedModal();
-    });
-
-    medSaveBtn.addEventListener("click", async () => {
-      if (!auth.currentUser || !currentMedDateStr) return;
-      const dateStr = currentMedDateStr;
-      const payload = {
-        morning: medCheckMorning.checked,
-        noon: medCheckNoon.checked,
-        night: medCheckNight.checked,
-        updatedBy: auth.currentUser.email || auth.currentUser.uid,
-        updatedAt: Date.now()
-      };
-      medicationLogs[dateStr] = payload;
-      saveLocalMedLogs(medicationLogs);
-      closeMedModal();
-      renderCalendarApp();
-      if (calViewModal.classList.contains("active") && currentViewingDateStr === dateStr) {
-        calViewMedSummary.innerHTML = renderMedMiniBadgesHtml(payload);
-      }
-
-      try {
-        await set(ref(db, `medication_logs/${dateStr}`), payload);
-        showToast(`${formatMedText(payload)} を保存しました`);
-      } catch (err) {
-        console.error("Medication save error:", err);
-        showToast("Firebase保存に失敗（端末内には保存済み）。DBルールを確認してください");
-      }
-    });
-
     function isJapaneseHoliday(dateObj) {
       const y = dateObj.getFullYear();
       const m = dateObj.getMonth() + 1;
@@ -1476,10 +1387,6 @@
     calViewEditBtn.addEventListener("click", () => {
       closeCalViewModal();
       openCalModal(null, currentViewingDateStr);
-    });
-    calViewMedBtn.addEventListener("click", () => {
-      if (!currentViewingDateStr) return;
-      openMedModal(currentViewingDateStr);
     });
 
     calEventForm.addEventListener("submit", async (e) => {
@@ -1613,17 +1520,15 @@
       dayNumSpan.textContent = dateObj.getDate();
       dayHeader.appendChild(dayNumSpan);
 
-      const medState = normalizeMedState(medicationLogs[dateStr]);
-      const medBadge = document.createElement("button");
-      medBadge.type = "button";
-      medBadge.className = "med-badge";
-      medBadge.innerHTML = renderMedMiniBadgesHtml(medState);
-      medBadge.title = `${dateStr} の服薬管理を開く`;
-      medBadge.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openMedModal(dateStr);
+      const medChips = buildMedChipsElement(dateStr, medicationLogs[dateStr], {
+        showPrefix: true,
+        onAfterToggle: () => {
+          if (calViewModal.classList.contains("active") && currentViewingDateStr === dateStr) {
+            renderViewModalMedChips(dateStr);
+          }
+        }
       });
-      dayHeader.appendChild(medBadge);
+      dayHeader.appendChild(medChips);
 
       cell.appendChild(dayHeader);
 
@@ -1667,7 +1572,7 @@
       const dateObj = new Date(y, m - 1, d);
       const weekDays = ["日", "月", "火", "水", "木", "金", "土"];
       calViewDate.textContent = `${y}年${parseInt(m, 10)}月${parseInt(d, 10)}日(${weekDays[dateObj.getDay()]})`;
-      calViewMedSummary.innerHTML = renderMedMiniBadgesHtml(medicationLogs[dateStr]);
+      renderViewModalMedChips(dateStr);
 
       const dayEvents = calendarEvents.filter((evt) => evt.date === dateStr);
       calViewDescriptionList.innerHTML = "";
