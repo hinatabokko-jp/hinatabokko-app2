@@ -139,6 +139,7 @@
       gap: 6px;
       flex-shrink: 0;
       overflow-x: auto;
+      scrollbar-width: thin;
     }
     .ctm-btn {
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -180,7 +181,6 @@
       border-color: #c084fc;
       color: #f3e8ff;
     }
-    /* 編集モード専用ボタン（通常時は非表示） */
     .ctm-edit-only {
       display: none;
     }
@@ -280,7 +280,6 @@
       opacity: 0.92;
       word-break: break-word;
     }
-    /* デフォルトでは非表示。編集モード時のみ表示 */
     .ctm-tile-edit-hint {
       display: none;
       position: absolute;
@@ -656,7 +655,7 @@
         <button type="button" class="ctm-btn" id="ctm-toggle-edit-btn">編集</button>
         <button type="button" class="ctm-btn ctm-edit-only" id="ctm-copy-style-btn" title="選択タイルの色・フォント色をコピー" disabled>書式コピー</button>
         <button type="button" class="ctm-btn ctm-edit-only" id="ctm-paste-style-btn" title="コピーした色・フォント色を選択タイルに貼り付け" disabled>書式貼り付け</button>
-        <button type="button" class="ctm-btn" id="ctm-export-json-btn" title="タイルデータをJSONファイルで保存">JSON保存</button>
+        <button type="button" class="ctm-btn" id="ctm-export-json-btn" title="タイルデータを日時付きJSONファイルで保存">JSON保存</button>
         <button type="button" class="ctm-btn" id="ctm-import-json-btn" title="JSONファイルからタイルデータを読み込み">JSON読込</button>
         <input type="file" id="ctm-json-file-input" accept=".json,application/json" style="display:none;" />
         <button type="button" class="ctm-btn" id="ctm-open-list-btn">一覧</button>
@@ -777,7 +776,6 @@
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { db, auth, showModal } from "./js/config.js";
 
-    // 許可するGoogleアカウント設定
     const ALLOWED_EMAIL = "poroco.nijiiro@gmail.com";
     const ALLOWED_UID = "SiGkMdvkykThewThsHnjelzCnXV2";
 
@@ -795,8 +793,8 @@
     let copiedStyle = null;
     let hasSeededDefault = false;
     let currentCols = 7;
+    let isImportingJson = false;
 
-    // ドラッグ＆ドロップ状態管理
     let draggedTileId = null;
     let dragOverTileId = null;
     let suppressNextClick = false;
@@ -808,6 +806,20 @@
       { id: "t3", title: "GitHub", url: "https://github.com", desc: "コード共有", bg: "#1f2937", titleColor: "#ffffff", descColor: "#d1d5db" },
       { id: "t4", title: "ChatGPT", url: "https://chat.openai.com", desc: "AIチャット", bg: "#0f766e", titleColor: "#ffffff", descColor: "#ccfbf1" }
     ];
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function formatTimestampForFilename(date = new Date()) {
+      const y = date.getFullYear();
+      const m = pad2(date.getMonth() + 1);
+      const d = pad2(date.getDate());
+      const hh = pad2(date.getHours());
+      const mm = pad2(date.getMinutes());
+      const ss = pad2(date.getSeconds());
+      return `${y}-${m}-${d}-${hh}${mm}${ss}`;
+    }
 
     function isAuthorizedUser(user) {
       if (!user || user.isAnonymous) return false;
@@ -874,6 +886,15 @@
       }
     }
 
+    function resetAlertModalDefault() {
+      const actionsEl = document.getElementById("alert-modal-actions");
+      if (!actionsEl) return;
+      actionsEl.innerHTML = `<button type="button" class="ctm-btn ctm-btn-primary" id="alert-modal-ok">OK</button>`;
+      document.getElementById("alert-modal-ok")?.addEventListener("click", () => {
+        document.getElementById("alert-modal")?.classList.remove("active");
+      });
+    }
+
     function showConfirmModal(title, message) {
       return new Promise((resolve) => {
         const modal = document.getElementById("alert-modal");
@@ -894,8 +915,7 @@
 
         const cleanup = (result) => {
           modal.classList.remove("active");
-          actionsEl.innerHTML = `<button type="button" class="ctm-btn ctm-btn-primary" id="alert-modal-ok">OK</button>`;
-          document.getElementById("alert-modal-ok")?.addEventListener("click", () => modal.classList.remove("active"));
+          resetAlertModalDefault();
           resolve(result);
         };
 
@@ -936,6 +956,7 @@
       const toggleBtn = document.getElementById("ctm-toggle-edit-btn");
       const copyStyleBtn = document.getElementById("ctm-copy-style-btn");
       const pasteStyleBtn = document.getElementById("ctm-paste-style-btn");
+      const importBtn = document.getElementById("ctm-import-json-btn");
 
       const dpadUp = document.getElementById("ctm-dpad-up");
       const dpadDown = document.getElementById("ctm-dpad-down");
@@ -948,6 +969,10 @@
       if (toggleBtn) {
         toggleBtn.textContent = isEditMode ? "編集完了" : "編集";
         toggleBtn.classList.toggle("ctm-btn-active", isEditMode);
+      }
+
+      if (importBtn) {
+        importBtn.disabled = isImportingJson;
       }
 
       const selectedIndex = selectedTileId ? tiles.findIndex((t) => t.id === selectedTileId) : -1;
@@ -1151,7 +1176,6 @@
           renderTiles();
         });
 
-        // HTML5 ドラッグ＆ドロップ（PC・マウス操作）
         tileEl.addEventListener("dragstart", (e) => {
           if (!isEditMode) {
             e.preventDefault();
@@ -1219,7 +1243,6 @@
           });
         });
 
-        // タッチ操作によるドラッグ＆ドロップ（タブレット・スマホ対応）
         tileEl.addEventListener("touchstart", (e) => {
           if (!isEditMode) return;
           if (e.target.closest(".ctm-tile-edit-hint")) return;
@@ -1339,17 +1362,18 @@
     }
 
     function exportTilesJson() {
+      const now = new Date();
+      const timestamp = formatTimestampForFilename(now);
       const payload = {
         version: 1,
-        exportedAt: new Date().toISOString(),
+        exportedAt: now.toISOString(),
         tiles
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const dateStr = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `tile-menu-${dateStr}.json`;
+      a.download = `tile-menu-${timestamp}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1382,7 +1406,9 @@
     }
 
     async function handleJsonFileImport(file) {
-      if (!file) return;
+      if (!file || isImportingJson) return;
+      isImportingJson = true;
+      updateToolbarState();
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
@@ -1405,6 +1431,9 @@
       } catch (err) {
         console.error("JSON読込失敗:", err);
         showModal("読込エラー", "JSONファイルの読み込みまたは保存に失敗しました。");
+      } finally {
+        isImportingJson = false;
+        updateToolbarState();
       }
     }
 
@@ -1730,14 +1759,17 @@
         await handleJsonFileImport(file);
       });
 
-      // 十字キー（⇧ ⇩ ⇦ ⇨）
       document.getElementById("ctm-dpad-up")?.addEventListener("click", () => moveSelectedTileByDirection("up"));
       document.getElementById("ctm-dpad-down")?.addEventListener("click", () => moveSelectedTileByDirection("down"));
       document.getElementById("ctm-dpad-left")?.addEventListener("click", () => moveSelectedTileByDirection("left"));
       document.getElementById("ctm-dpad-right")?.addEventListener("click", () => moveSelectedTileByDirection("right"));
 
-      // PCキーボード矢印キー対応（編集モード＆入力欄外）
       window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeEditPanel();
+          closeListPanel();
+          return;
+        }
         if (!isEditMode || !selectedTileId) return;
         const activeTag = document.activeElement?.tagName;
         if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
@@ -1763,9 +1795,7 @@
         openAddPanel();
       });
 
-      document.getElementById("alert-modal-ok")?.addEventListener("click", () => {
-        document.getElementById("alert-modal")?.classList.remove("active");
-      });
+      resetAlertModalDefault();
 
       ["ctm-inp-title", "ctm-inp-desc", "ctm-inp-bg", "ctm-inp-title-color", "ctm-inp-desc-color"].forEach((id) => {
         document.getElementById(id)?.addEventListener("input", updatePreview);
@@ -1777,11 +1807,19 @@
         ["ctm-inp-desc-color", "ctm-inp-desc-color-text"]
       ];
       colorTextPairs.forEach(([colorId, textId]) => {
-        document.getElementById(textId)?.addEventListener("input", (e) => {
+        const colorInput = document.getElementById(colorId);
+        const textInput = document.getElementById(textId);
+        textInput?.addEventListener("input", (e) => {
           const val = e.target.value.trim();
-          if (isHexColor(val)) {
-            document.getElementById(colorId).value = val;
+          if (isHexColor(val) && colorInput) {
+            colorInput.value = val;
             updatePreview();
+          }
+        });
+        textInput?.addEventListener("blur", (e) => {
+          const val = e.target.value.trim();
+          if (!isHexColor(val) && colorInput) {
+            e.target.value = colorInput.value;
           }
         });
       });
