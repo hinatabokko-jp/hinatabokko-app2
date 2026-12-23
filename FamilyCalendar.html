@@ -260,7 +260,6 @@
       min-height: 0;
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
-      /* 4週間分が1画面に収まる行高を基準にし、5〜6週目は縦スクロール（スマホはスワイプ） */
       grid-auto-rows: calc(var(--cal-stage-h, 640px) / 4);
       overflow-y: auto;
       overflow-x: hidden;
@@ -348,6 +347,38 @@
       box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
     }
 
+    /* 日付横の服薬管理バッジ */
+    .med-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.64rem;
+      line-height: 1.1;
+      padding: 2px 5px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .med-badge:hover {
+      border-color: rgba(129, 140, 248, 0.65);
+      background: rgba(99, 102, 241, 0.2);
+      color: #fff;
+    }
+    .med-badge.med-complete {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.15);
+      color: #a7f3d0;
+    }
+    .med-badge.med-partial {
+      border-color: rgba(129, 140, 248, 0.45);
+      background: rgba(99, 102, 241, 0.14);
+      color: #c7d2fe;
+    }
+
     .event-pill {
       font-size: 0.72rem;
       padding: 3px 6px;
@@ -412,6 +443,53 @@
       opacity: 0;
       cursor: pointer;
     }
+
+    .med-check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(11, 15, 25, 0.72);
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+      user-select: none;
+    }
+    .med-check-row:hover {
+      border-color: rgba(129, 140, 248, 0.45);
+      background: rgba(30, 41, 59, 0.55);
+    }
+    .med-check-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #6366F1;
+      cursor: pointer;
+    }
+
+    /* トースト通知 */
+    .toast-notice {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(19, 27, 46, 0.95);
+      border: 1px solid rgba(129, 140, 248, 0.45);
+      color: #f8fafc;
+      padding: 10px 18px;
+      border-radius: 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      z-index: 20000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast-notice.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
   </style>
 </head>
 <body>
@@ -472,7 +550,17 @@
         <span id="cal-currentDateDisplay" class="text-xs sm:text-sm font-bold text-slate-100 whitespace-nowrap">----年 --月</span>
       </div>
 
-      <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button id="json-export-btn" type="button" class="btn-logout text-xs" title="予定と服薬データをJSONで保存">
+          <i class="fa-solid fa-file-export"></i>
+          <span class="hidden sm:inline">JSON保存</span>
+        </button>
+        <button id="json-import-btn" type="button" class="btn-logout text-xs" title="JSONファイルから予定と服薬データを読み込み">
+          <i class="fa-solid fa-file-import"></i>
+          <span class="hidden sm:inline">JSON読込</span>
+        </button>
+        <input id="json-file-input" type="file" accept=".json,application/json" class="hidden">
+
         <button id="width-fit-toggle-btn" type="button" class="btn-logout fit-toggle-btn text-xs" title="横幅を画面にフィット / PC比率スワイプを切り替え">
           <i class="fa-solid fa-left-right"></i>
           <span id="width-fit-label">全体表示</span>
@@ -517,9 +605,15 @@
         <button id="cal-closeViewModalBtn" type="button" class="text-slate-400 hover:text-white text-xl transition">✕</button>
       </div>
       <div class="p-6 flex flex-col gap-4 overflow-y-auto subtle-scrollbar">
-        <div>
-          <label class="block text-xs font-semibold text-slate-400 mb-1">日付</label>
-          <div id="cal-viewDate" class="font-bold text-slate-200 text-base"></div>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">日付</label>
+            <div id="cal-viewDate" class="font-bold text-slate-200 text-base"></div>
+          </div>
+          <button id="cal-viewMedBtn" type="button" class="secondary-btn text-xs">
+            <i class="fa-solid fa-pills text-indigo-400"></i>
+            <span id="cal-viewMedSummary">服薬管理：〇〇〇</span>
+          </button>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-400 mb-1">予定</label>
@@ -528,6 +622,82 @@
         <div class="flex items-center justify-end pt-3 border-t border-white/10 mt-2 gap-2">
           <button type="button" id="cal-viewEditBtn" class="secondary-btn text-xs">追加</button>
           <button type="button" id="cal-viewCloseBtn" class="secondary-btn text-xs">閉じる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 服薬管理モーダル -->
+  <div id="med-modal" class="modal-overlay" style="z-index: 10003;">
+    <div class="modal-container">
+      <div class="px-6 py-4 bg-white/[0.02] border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold" style="background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">服薬管理</h2>
+          <div id="med-modal-date" class="text-xs text-slate-400 mt-0.5"></div>
+        </div>
+        <button id="med-close-btn" type="button" class="text-slate-400 hover:text-white text-xl transition">✕</button>
+      </div>
+
+      <div class="p-6 flex flex-col gap-4 overflow-y-auto subtle-scrollbar">
+        <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-indigo-500/10 border border-indigo-400/25">
+          <span class="text-sm font-semibold text-slate-200">現在の表示</span>
+          <span id="med-preview-text" class="text-base font-bold tracking-wider text-indigo-300">服薬管理：〇〇〇</span>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <label class="med-check-row" for="med-check-morning">
+            <span class="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
+              <i class="fa-solid fa-sun text-amber-300"></i>
+              朝
+            </span>
+            <input id="med-check-morning" type="checkbox">
+          </label>
+
+          <label class="med-check-row" for="med-check-noon">
+            <span class="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
+              <i class="fa-solid fa-cloud-sun text-sky-300"></i>
+              昼
+            </span>
+            <input id="med-check-noon" type="checkbox">
+          </label>
+
+          <label class="med-check-row" for="med-check-night">
+            <span class="flex items-center gap-2.5 text-sm font-semibold text-slate-100">
+              <i class="fa-solid fa-moon text-indigo-300"></i>
+              夜
+            </span>
+            <input id="med-check-night" type="checkbox">
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-white/10 mt-1 gap-2">
+          <button id="med-clear-btn" type="button" class="btn-logout text-xs">すべて解除</button>
+          <div class="flex items-center gap-2">
+            <button id="med-cancel-btn" type="button" class="secondary-btn text-xs">キャンセル</button>
+            <button id="med-save-btn" type="button" class="send-btn-style text-xs">保存する</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON読込モード選択モーダル -->
+  <div id="json-import-modal" class="modal-overlay" style="z-index: 10004;">
+    <div class="modal-container">
+      <div class="px-6 py-4 bg-white/[0.02] border-b border-white/10 flex items-center justify-between">
+        <h2 class="text-lg font-bold" style="background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">JSONデータの読み込み</h2>
+        <button id="json-import-close-btn" type="button" class="text-slate-400 hover:text-white text-xl transition">✕</button>
+      </div>
+      <div class="p-6 flex flex-col gap-4">
+        <div id="json-import-summary" class="text-sm text-slate-200 leading-relaxed"></div>
+        <div class="text-xs text-slate-400 bg-black/30 border border-white/10 rounded-xl p-3">
+          <div>・<strong>追加（マージ）</strong>：既存の予定・服薬記録を残したまま読み込みます。</div>
+          <div class="mt-1">・<strong>全件上書き</strong>：現在の予定・服薬記録を削除してJSONの内容に置き換えます。</div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10 flex-wrap">
+          <button id="json-import-cancel-btn" type="button" class="secondary-btn text-xs">キャンセル</button>
+          <button id="json-import-merge-btn" type="button" class="secondary-btn text-xs">追加（マージ）</button>
+          <button id="json-import-overwrite-btn" type="button" class="send-btn-style text-xs">全件上書き</button>
         </div>
       </div>
     </div>
@@ -583,6 +753,8 @@
     </div>
   </div>
 
+  <div id="toast-notice" class="toast-notice" role="status" aria-live="polite"></div>
+
   <!-- Firebase SDK (v10) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -595,7 +767,7 @@
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getDatabase, ref, push, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getDatabase, ref, push, onValue, remove, update, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
     // FamilyChat2.html と同一の Firebase データベース設定
     const _d = (b64) => atob(b64);
@@ -617,6 +789,7 @@
 
     const db = getDatabase(app);
     const calendarEventsRef = ref(db, "calendar_events");
+    const medicationLogsRef = ref(db, "medication_logs");
 
     const authScreen = document.getElementById("auth-screen");
     const calendarApp = document.getElementById("calendar-app");
@@ -626,6 +799,17 @@
     const authErrorMsg = document.getElementById("auth-error-msg");
     const userDisplayName = document.getElementById("user-display-name");
 
+    const jsonExportBtn = document.getElementById("json-export-btn");
+    const jsonImportBtn = document.getElementById("json-import-btn");
+    const jsonFileInput = document.getElementById("json-file-input");
+
+    const jsonImportModal = document.getElementById("json-import-modal");
+    const jsonImportCloseBtn = document.getElementById("json-import-close-btn");
+    const jsonImportCancelBtn = document.getElementById("json-import-cancel-btn");
+    const jsonImportMergeBtn = document.getElementById("json-import-merge-btn");
+    const jsonImportOverwriteBtn = document.getElementById("json-import-overwrite-btn");
+    const jsonImportSummary = document.getElementById("json-import-summary");
+
     const widthFitToggleBtn = document.getElementById("width-fit-toggle-btn");
     const widthFitLabel = document.getElementById("width-fit-label");
     const calendarStage = document.getElementById("calendar-stage");
@@ -634,8 +818,12 @@
     let calCurrentDate = new Date();
     let calSelectedView = "month";
     let calendarEvents = [];
+    let medicationLogs = {};
     let currentViewingDateStr = null;
+    let currentMedDateStr = null;
+    let pendingImportData = null;
     let unsubscribeCalendar = null;
+    let unsubscribeMedication = null;
 
     const calCalendarGrid = document.getElementById("cal-calendarGrid");
     const calCurrentDateDisplay = document.getElementById("cal-currentDateDisplay");
@@ -648,8 +836,21 @@
     const calCloseViewModalBtn = document.getElementById("cal-closeViewModalBtn");
     const calViewCloseBtn = document.getElementById("cal-viewCloseBtn");
     const calViewEditBtn = document.getElementById("cal-viewEditBtn");
+    const calViewMedBtn = document.getElementById("cal-viewMedBtn");
+    const calViewMedSummary = document.getElementById("cal-viewMedSummary");
     const calViewDate = document.getElementById("cal-viewDate");
     const calViewDescriptionList = document.getElementById("cal-viewDescriptionList");
+
+    const medModal = document.getElementById("med-modal");
+    const medModalDate = document.getElementById("med-modal-date");
+    const medPreviewText = document.getElementById("med-preview-text");
+    const medCheckMorning = document.getElementById("med-check-morning");
+    const medCheckNoon = document.getElementById("med-check-noon");
+    const medCheckNight = document.getElementById("med-check-night");
+    const medCloseBtn = document.getElementById("med-close-btn");
+    const medCancelBtn = document.getElementById("med-cancel-btn");
+    const medClearBtn = document.getElementById("med-clear-btn");
+    const medSaveBtn = document.getElementById("med-save-btn");
 
     const calEventModal = document.getElementById("cal-eventModal");
     const calModalTitle = document.getElementById("cal-modalTitle");
@@ -662,6 +863,35 @@
     const calEventDateInput = document.getElementById("cal-eventDate");
     const calEventColorInput = document.getElementById("cal-eventColor");
     const calEventDescriptionInput = document.getElementById("cal-eventDescription");
+
+    const toastNotice = document.getElementById("toast-notice");
+    let toastTimer = null;
+
+    function showToast(message) {
+      toastNotice.textContent = message;
+      toastNotice.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastNotice.classList.remove("show");
+      }, 2600);
+    }
+
+    function normalizeMedState(entry) {
+      return {
+        morning: Boolean(entry?.morning),
+        noon: Boolean(entry?.noon),
+        night: Boolean(entry?.night)
+      };
+    }
+
+    function formatMedCircles(entry) {
+      const s = normalizeMedState(entry);
+      return `${s.morning ? "●" : "〇"}${s.noon ? "●" : "〇"}${s.night ? "●" : "〇"}`;
+    }
+
+    function formatMedLabel(entry) {
+      return `服薬管理：${formatMedCircles(entry)}`;
+    }
 
     function applyFitHorizontalState(isFit) {
       calendarApp.classList.toggle("fit-horizontal", isFit);
@@ -695,19 +925,39 @@
     }
 
     function startCalendarSync() {
-      if (unsubscribeCalendar) return;
-      unsubscribeCalendar = onValue(
-        calendarEventsRef,
-        (snapshot) => {
-          const data = snapshot.val() || {};
-          calendarEvents = Object.keys(data).map((k) => ({ id: k, ...data[k] }));
-          renderCalendarApp();
-        },
-        (error) => {
-          console.error("Calendar DB sync error:", error);
-          showAuthError("データベースの読み込み権限がありません。Firebase Consoleのルールを確認してください。");
-        }
-      );
+      if (!unsubscribeCalendar) {
+        unsubscribeCalendar = onValue(
+          calendarEventsRef,
+          (snapshot) => {
+            const data = snapshot.val() || {};
+            calendarEvents = Object.keys(data).map((k) => ({ id: k, ...data[k] }));
+            renderCalendarApp();
+            if (calViewModal.classList.contains("active") && currentViewingDateStr) {
+              openCalViewModalForDate(currentViewingDateStr);
+            }
+          },
+          (error) => {
+            console.error("Calendar DB sync error:", error);
+            showAuthError("データベースの読み込み権限がありません。Firebase Consoleのルールを確認してください。");
+          }
+        );
+      }
+
+      if (!unsubscribeMedication) {
+        unsubscribeMedication = onValue(
+          medicationLogsRef,
+          (snapshot) => {
+            medicationLogs = snapshot.val() || {};
+            renderCalendarApp();
+            if (calViewModal.classList.contains("active") && currentViewingDateStr) {
+              calViewMedSummary.textContent = formatMedLabel(medicationLogs[currentViewingDateStr]);
+            }
+          },
+          (error) => {
+            console.error("Medication DB sync error:", error);
+          }
+        );
+      }
     }
 
     function stopCalendarSync() {
@@ -715,7 +965,12 @@
         unsubscribeCalendar();
         unsubscribeCalendar = null;
       }
+      if (unsubscribeMedication) {
+        unsubscribeMedication();
+        unsubscribeMedication = null;
+      }
       calendarEvents = [];
+      medicationLogs = {};
     }
 
     googleLoginBtn.addEventListener("click", async () => {
@@ -769,6 +1024,252 @@
         authScreen.style.display = "flex";
         calendarApp.style.display = "none";
       }
+    });
+
+    /* JSON 保存・読込 */
+    jsonExportBtn.addEventListener("click", () => {
+      if (!auth.currentUser) return;
+      const exportPayload = {
+        app: "FamilyCalendar",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        events: calendarEvents.map((evt) => ({
+          id: evt.id,
+          date: evt.date || "",
+          color: evt.color || "color-blue",
+          description: evt.description || "",
+          updatedAt: evt.updatedAt || Date.now()
+        })),
+        medicationLogs
+      };
+
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const stamp = formatDate(new Date()).replaceAll("-", "");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `family-calendar-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`JSONを保存しました（予定 ${exportPayload.events.length}件）`);
+    });
+
+    jsonImportBtn.addEventListener("click", () => {
+      jsonFileInput.value = "";
+      jsonFileInput.click();
+    });
+
+    jsonFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+
+        let rawEvents = [];
+        let rawMedLogs = {};
+
+        if (Array.isArray(parsed)) {
+          rawEvents = parsed;
+        } else if (parsed && typeof parsed === "object") {
+          if (Array.isArray(parsed.events)) {
+            rawEvents = parsed.events;
+          } else if (parsed.calendar_events && typeof parsed.calendar_events === "object") {
+            rawEvents = Object.entries(parsed.calendar_events).map(([id, v]) => ({ id, ...v }));
+          }
+          if (parsed.medicationLogs && typeof parsed.medicationLogs === "object") {
+            rawMedLogs = parsed.medicationLogs;
+          } else if (parsed.medication_logs && typeof parsed.medication_logs === "object") {
+            rawMedLogs = parsed.medication_logs;
+          }
+        } else {
+          throw new Error("不正なJSON形式です。");
+        }
+
+        const sanitizedEvents = rawEvents
+          .filter((item) => item && typeof item.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.date))
+          .map((item) => ({
+            date: item.date,
+            color: ["color-blue", "color-yellow", "color-red"].includes(item.color) ? item.color : "color-blue",
+            description: String(item.description ?? ""),
+            updatedAt: Number(item.updatedAt) || Date.now()
+          }));
+
+        const sanitizedMedLogs = {};
+        Object.entries(rawMedLogs).forEach(([dateKey, logVal]) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && logVal && typeof logVal === "object") {
+            sanitizedMedLogs[dateKey] = normalizeMedState(logVal);
+          }
+        });
+
+        pendingImportData = {
+          events: sanitizedEvents,
+          medicationLogs: sanitizedMedLogs
+        };
+
+        jsonImportSummary.innerHTML = `
+          <div>ファイル: <span class="font-semibold text-white">${escapeHtml(file.name)}</span></div>
+          <div class="mt-1">読み込む予定: <span class="font-bold text-indigo-300">${sanitizedEvents.length}件</span> / 服薬記録: <span class="font-bold text-emerald-300">${Object.keys(sanitizedMedLogs).length}日分</span></div>
+        `;
+        jsonImportModal.classList.add("active");
+      } catch (err) {
+        console.error("JSON import error:", err);
+        alert("JSONファイルの読み込みに失敗しました。形式を確認してください。");
+      }
+    });
+
+    function closeJsonImportModal() {
+      jsonImportModal.classList.remove("active");
+      pendingImportData = null;
+    }
+
+    jsonImportCloseBtn.addEventListener("click", closeJsonImportModal);
+    jsonImportCancelBtn.addEventListener("click", closeJsonImportModal);
+    jsonImportModal.addEventListener("click", (e) => {
+      if (e.target === jsonImportModal) closeJsonImportModal();
+    });
+
+    jsonImportMergeBtn.addEventListener("click", async () => {
+      if (!auth.currentUser || !pendingImportData) return;
+      const actor = auth.currentUser.email || auth.currentUser.uid;
+      const now = Date.now();
+
+      for (const evt of pendingImportData.events) {
+        await push(calendarEventsRef, {
+          ...evt,
+          updatedBy: actor,
+          updatedAt: now
+        });
+      }
+
+      const mergedMed = { ...medicationLogs };
+      Object.entries(pendingImportData.medicationLogs).forEach(([dateKey, state]) => {
+        const prev = normalizeMedState(mergedMed[dateKey]);
+        mergedMed[dateKey] = {
+          morning: prev.morning || state.morning,
+          noon: prev.noon || state.noon,
+          night: prev.night || state.night,
+          updatedBy: actor,
+          updatedAt: now
+        };
+      });
+      if (Object.keys(pendingImportData.medicationLogs).length > 0) {
+        await set(medicationLogsRef, mergedMed);
+      }
+
+      const count = pendingImportData.events.length;
+      closeJsonImportModal();
+      showToast(`JSONを追加（マージ）しました（予定 ${count}件）`);
+    });
+
+    jsonImportOverwriteBtn.addEventListener("click", async () => {
+      if (!auth.currentUser || !pendingImportData) return;
+      if (!confirm("現在の予定と服薬記録をすべて削除し、JSONの内容で上書きします。よろしいですか？")) return;
+
+      const actor = auth.currentUser.email || auth.currentUser.uid;
+      const now = Date.now();
+
+      const eventsObj = {};
+      pendingImportData.events.forEach((evt, idx) => {
+        const key = `evt_${now}_${idx}`;
+        eventsObj[key] = {
+          ...evt,
+          updatedBy: actor,
+          updatedAt: now
+        };
+      });
+      await set(calendarEventsRef, Object.keys(eventsObj).length ? eventsObj : null);
+
+      const medObj = {};
+      Object.entries(pendingImportData.medicationLogs).forEach(([dateKey, state]) => {
+        medObj[dateKey] = {
+          ...normalizeMedState(state),
+          updatedBy: actor,
+          updatedAt: now
+        };
+      });
+      await set(medicationLogsRef, Object.keys(medObj).length ? medObj : null);
+
+      const count = pendingImportData.events.length;
+      closeJsonImportModal();
+      showToast(`JSONで全件上書きしました（予定 ${count}件）`);
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    /* 服薬管理モーダル */
+    function updateMedPreview() {
+      const state = {
+        morning: medCheckMorning.checked,
+        noon: medCheckNoon.checked,
+        night: medCheckNight.checked
+      };
+      medPreviewText.textContent = formatMedLabel(state);
+    }
+
+    function openMedModal(dateStr) {
+      currentMedDateStr = dateStr;
+      const [y, m, d] = dateStr.split("-");
+      const dateObj = new Date(y, m - 1, d);
+      const weekDays = ["日", "月", "火", "水", "木", "金", "土"];
+      medModalDate.textContent = `${y}年${parseInt(m, 10)}月${parseInt(d, 10)}日(${weekDays[dateObj.getDay()]})`;
+
+      const current = normalizeMedState(medicationLogs[dateStr]);
+      medCheckMorning.checked = current.morning;
+      medCheckNoon.checked = current.noon;
+      medCheckNight.checked = current.night;
+      updateMedPreview();
+      medModal.classList.add("active");
+    }
+
+    function closeMedModal() {
+      medModal.classList.remove("active");
+      currentMedDateStr = null;
+    }
+
+    medCheckMorning.addEventListener("change", updateMedPreview);
+    medCheckNoon.addEventListener("change", updateMedPreview);
+    medCheckNight.addEventListener("change", updateMedPreview);
+
+    medClearBtn.addEventListener("click", () => {
+      medCheckMorning.checked = false;
+      medCheckNoon.checked = false;
+      medCheckNight.checked = false;
+      updateMedPreview();
+    });
+
+    medCloseBtn.addEventListener("click", closeMedModal);
+    medCancelBtn.addEventListener("click", closeMedModal);
+    medModal.addEventListener("click", (e) => {
+      if (e.target === medModal) closeMedModal();
+    });
+
+    medSaveBtn.addEventListener("click", async () => {
+      if (!auth.currentUser || !currentMedDateStr) return;
+      const dateStr = currentMedDateStr;
+      const payload = {
+        morning: medCheckMorning.checked,
+        noon: medCheckNoon.checked,
+        night: medCheckNight.checked,
+        updatedBy: auth.currentUser.email || auth.currentUser.uid,
+        updatedAt: Date.now()
+      };
+      medicationLogs[dateStr] = payload;
+      await set(ref(db, `medication_logs/${dateStr}`), payload);
+      closeMedModal();
+      renderCalendarApp();
+      if (calViewModal.classList.contains("active") && currentViewingDateStr === dateStr) {
+        calViewMedSummary.textContent = formatMedLabel(payload);
+      }
+      showToast(`${formatMedLabel(payload)} を保存しました`);
     });
 
     function isJapaneseHoliday(dateObj) {
@@ -885,6 +1386,10 @@
     calViewEditBtn.addEventListener("click", () => {
       closeCalViewModal();
       openCalModal(null, currentViewingDateStr);
+    });
+    calViewMedBtn.addEventListener("click", () => {
+      if (!currentViewingDateStr) return;
+      openMedModal(currentViewingDateStr);
     });
 
     calEventForm.addEventListener("submit", async (e) => {
@@ -1011,11 +1516,26 @@
       const isSundayOrHoliday = dateObj.getDay() === 0 || isJapaneseHoliday(dateObj);
 
       const dayHeader = document.createElement("div");
-      dayHeader.className = "flex items-center justify-between px-1 shrink-0";
+      dayHeader.className = "flex items-center justify-between gap-1 px-0.5 shrink-0";
+
       const dayNumSpan = document.createElement("span");
       dayNumSpan.className = `day-number text-xs sm:text-sm font-bold ${isSundayOrHoliday ? "text-rose-400" : "text-slate-200"}`;
       dayNumSpan.textContent = dateObj.getDate();
       dayHeader.appendChild(dayNumSpan);
+
+      const medState = normalizeMedState(medicationLogs[dateStr]);
+      const checkedCount = [medState.morning, medState.noon, medState.night].filter(Boolean).length;
+      const medBadge = document.createElement("button");
+      medBadge.type = "button";
+      medBadge.className = `med-badge ${checkedCount === 3 ? "med-complete" : checkedCount > 0 ? "med-partial" : ""}`;
+      medBadge.textContent = formatMedLabel(medState);
+      medBadge.title = `${dateStr} の服薬管理を開く`;
+      medBadge.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openMedModal(dateStr);
+      });
+      dayHeader.appendChild(medBadge);
+
       cell.appendChild(dayHeader);
 
       cell.addEventListener("click", () => openCalViewModalForDate(dateStr));
@@ -1058,6 +1578,7 @@
       const dateObj = new Date(y, m - 1, d);
       const weekDays = ["日", "月", "火", "水", "木", "金", "土"];
       calViewDate.textContent = `${y}年${parseInt(m, 10)}月${parseInt(d, 10)}日(${weekDays[dateObj.getDay()]})`;
+      calViewMedSummary.textContent = formatMedLabel(medicationLogs[dateStr]);
 
       const dayEvents = calendarEvents.filter((evt) => evt.date === dateStr);
       calViewDescriptionList.innerHTML = "";
