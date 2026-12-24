@@ -37,7 +37,12 @@ let initialPinchDistance = 0;
 let initialScale = 1;
 let lastTapTime = 0;
 
+function isJsonViewerMode() {
+    return window.galleryMode === 'json';
+}
+
 function isAuthenticatedUser() {
+    if (isJsonViewerMode()) return false;
     const hasGoogleUser = Boolean(auth && auth.currentUser && !auth.currentUser.isAnonymous);
     const hasLegacyFlag =
         localStorage.getItem('memo_app_unlocked') === 'true' ||
@@ -64,10 +69,7 @@ function openOfflineDb() {
             }
         };
 
-        request.onsuccess = () => {
-            resolve(request.result);
-        };
-
+        request.onsuccess = () => resolve(request.result);
         request.onerror = () => {
             offlineDbPromise = null;
             reject(request.error || new Error('IndexedDBのオープンに失敗しました'));
@@ -79,8 +81,7 @@ function openOfflineDb() {
 
 function estimateItemBytes(item) {
     try {
-        const jsonStr = JSON.stringify(item);
-        return new Blob([jsonStr]).size;
+        return new Blob([JSON.stringify(item)]).size;
     } catch {
         return 0;
     }
@@ -188,6 +189,8 @@ async function loadFromOfflineCacheAndRender() {
 }
 
 async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
+    if (isJsonViewerMode()) return;
+
     const remoteItems = [];
     if (snapshotData && typeof snapshotData === 'object') {
         Object.entries(snapshotData).forEach(([firebaseKey, val]) => {
@@ -230,10 +233,7 @@ async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
         const localItem = offlineMap.get(remoteItem.id);
         if (hasItemChanged(remoteItem, localItem)) {
             try {
-                const saved = await putOfflineItem({
-                    ...remoteItem,
-                    _savedAt: Date.now()
-                });
+                const saved = await putOfflineItem({ ...remoteItem, _savedAt: Date.now() });
                 offlineMap.set(remoteItem.id, saved);
             } catch (err) {
                 console.error('端末保存同期エラー:', remoteItem.id, err);
@@ -246,10 +246,7 @@ async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
             }
         } else if (localItem && localItem._savedToDevice === false) {
             try {
-                const saved = await putOfflineItem({
-                    ...remoteItem,
-                    _savedAt: Date.now()
-                });
+                const saved = await putOfflineItem({ ...remoteItem, _savedAt: Date.now() });
                 offlineMap.set(remoteItem.id, saved);
             } catch {
                 saveErrors++;
@@ -271,39 +268,43 @@ async function syncRemoteSnapshotWithOfflineDb(snapshotData) {
 }
 
 window.syncGalleryWithDevice = async function(showFeedback = false) {
-    await loadFromOfflineCacheAndRender();
+    if (isJsonViewerMode()) {
+        if (showFeedback) {
+            showToast('JSON閲覧モード中のためDB同期は行いません');
+        }
+        return cachedImages;
+    }
 
+    await loadFromOfflineCacheAndRender();
     if (!isAuthenticatedUser()) return;
 
     if (navigator.onLine === false) {
-        if (showFeedback) {
-            showToast('オフライン中のため端末保存データを表示しています');
-        }
+        if (showFeedback) showToast('オフライン中のため端末保存データを表示しています');
         return;
     }
 
     try {
         const snap = await get(imagesRef);
         await syncRemoteSnapshotWithOfflineDb(snap.val());
-        if (showFeedback) {
-            showToast('端末の保存データを最新状態に同期しました');
-        }
+        if (showFeedback) showToast('端末の保存データを最新状態に同期しました');
     } catch (err) {
         console.warn('手動同期時の通信エラー（端末データを表示中）:', err);
-        if (showFeedback) {
-            showToast('通信できないため端末保存データを表示しています');
-        }
+        if (showFeedback) showToast('通信できないため端末保存データを表示しています');
     }
 };
 
+window.renderExternalFeed = function(items) {
+    cachedImages = Array.isArray(items) ? items : [];
+    renderFeed(cachedImages);
+    refreshStorageStatusModalIfOpen();
+};
+
 /* =========================================================
- * 保存状況確認モーダル制御（サマリー＆警告のみ更新。一覧は Gallery.html 側で描画）
+ * 保存状況確認モーダル制御
  * ========================================================= */
 function formatBytes(bytes) {
     if (!bytes || bytes <= 0) return '0 KB';
-    if (bytes < 1024 * 1024) {
-        return `${(bytes / 1024).toFixed(1)} KB`;
-    }
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
@@ -333,6 +334,36 @@ async function renderStorageStatusDetails() {
     const summaryEl = document.getElementById('storage-status-summary');
     const warnEl = document.getElementById('storage-status-warning');
     if (!summaryEl) return;
+
+    if (isJsonViewerMode()) {
+        const items = cachedImages || [];
+        const totalBytes = items.reduce((acc, it) => acc + (it._byteSize || estimateItemBytes(it)), 0);
+        summaryEl.innerHTML = `
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-darkBg/80 border border-gray-800 rounded-xl p-2.5">
+                    <div class="text-[10px] text-gray-400">JSON読込件数</div>
+                    <div class="text-base font-bold text-amber-300 mt-0.5">${items.length}件</div>
+                </div>
+                <div class="bg-darkBg/80 border border-gray-800 rounded-xl p-2.5">
+                    <div class="text-[10px] text-gray-400">DB接続</div>
+                    <div class="text-base font-bold text-gray-300 mt-0.5">未接続</div>
+                </div>
+                <div class="bg-darkBg/80 border border-gray-800 rounded-xl p-2.5">
+                    <div class="text-[10px] text-gray-400">推定サイズ</div>
+                    <div class="text-base font-bold text-indigo-300 mt-0.5">${formatBytes(totalBytes)}</div>
+                </div>
+            </div>
+            <div class="mt-2.5 flex items-center justify-between text-[11px] text-gray-400 px-1">
+                <span>状態: <strong class="text-amber-300">JSON閲覧モード（DB通信なし）</strong></span>
+                <span>閲覧専用</span>
+            </div>
+        `;
+        if (warnEl) {
+            warnEl.textContent = '電波が不安定な環境向けの閲覧モードです。編集・削除・再同期はDB接続モードでご利用ください。';
+            warnEl.classList.remove('hidden');
+        }
+        return;
+    }
 
     let offlineItems = [];
     try {
@@ -413,38 +444,17 @@ function fitModalImagesToViewport() {
         }
 
         const scale = Math.min(availW / natW, availH / natH);
-        const fittedW = Math.max(1, Math.floor(natW * scale));
-        const fittedH = Math.max(1, Math.floor(natH * scale));
-
-        el.style.width = `${fittedW}px`;
-        el.style.height = `${fittedH}px`;
+        el.style.width = `${Math.max(1, Math.floor(natW * scale))}px`;
+        el.style.height = `${Math.max(1, Math.floor(natH * scale))}px`;
         el.style.maxWidth = `${availW}px`;
         el.style.maxHeight = `${availH}px`;
     };
 
-    const firstSlot = document.getElementById('modal-slot-first');
-    const secondSlot = document.getElementById('modal-slot-second');
-
-    applyFitToElement(img, isPairActive ? firstSlot : viewport);
+    applyFitToElement(img, isPairActive ? document.getElementById('modal-slot-first') : viewport);
     if (isPairActive && secondImg) {
-        applyFitToElement(secondImg, secondSlot);
+        applyFitToElement(secondImg, document.getElementById('modal-slot-second'));
     }
 }
-
-window.initGalleryApp = function() {
-    loadFromOfflineCacheAndRender();
-
-    if (!isAuthenticatedUser()) return;
-    if (unsubscribeGalleryDb) return;
-
-    unsubscribeGalleryDb = onValue(imagesRef, async (snapshot) => {
-        await syncRemoteSnapshotWithOfflineDb(snapshot.val());
-    }, async (err) => {
-        console.warn('Firebase購読エラー（オフライン複製データを維持）:', err);
-        lastSyncErrorMessage = '通信できないため端末に保存された画像を表示しています';
-        await loadFromOfflineCacheAndRender();
-    });
-};
 
 function stopGalleryDbSubscription() {
     if (typeof unsubscribeGalleryDb === 'function') {
@@ -452,15 +462,53 @@ function stopGalleryDbSubscription() {
         unsubscribeGalleryDb = null;
     }
 }
+window.stopGalleryDbSubscription = stopGalleryDbSubscription;
+
+window.initGalleryApp = function() {
+    if (isJsonViewerMode()) {
+        stopGalleryDbSubscription();
+        renderFeed(cachedImages);
+        return;
+    }
+
+    loadFromOfflineCacheAndRender();
+    if (!isAuthenticatedUser() || unsubscribeGalleryDb) return;
+
+    window.showLoadingProgress?.('Database読み込み中...', 'リアルタイム同期を開始しています', 88);
+
+    unsubscribeGalleryDb = onValue(imagesRef, async (snapshot) => {
+        await syncRemoteSnapshotWithOfflineDb(snapshot.val());
+        window.showLoadingProgress?.('Database接続完了', '表示を反映しました', 100);
+        setTimeout(() => window.hideLoadingProgress?.(), 250);
+    }, async (err) => {
+        console.warn('Firebase購読エラー（オフライン複製データを維持）:', err);
+        lastSyncErrorMessage = '通信できないため端末に保存された画像を表示しています';
+        await loadFromOfflineCacheAndRender();
+        window.hideLoadingProgress?.();
+    });
+};
 
 window.addEventListener('gallery:authenticated', () => {
-    window.initGalleryApp();
+    if (!isJsonViewerMode()) {
+        window.initGalleryApp();
+    }
+});
+
+window.addEventListener('gallery:mode-changed', (e) => {
+    if (e?.detail?.mode === 'json') {
+        stopGalleryDbSubscription();
+        renderFeed(cachedImages);
+    } else if (e?.detail?.mode === 'database') {
+        window.initGalleryApp();
+    }
 });
 
 onAuthStateChanged(auth, (user) => {
-    if (user && !user.isAnonymous) {
+    if (isJsonViewerMode()) return;
+    if (user && !user.isAnonymous && window.galleryMode === 'database') {
         window.initGalleryApp();
     } else if (
+        !user &&
         localStorage.getItem('memo_app_unlocked') !== 'true' &&
         sessionStorage.getItem('memo_app_unlocked') !== 'true'
     ) {
@@ -468,14 +516,10 @@ onAuthStateChanged(auth, (user) => {
     }
 });
 
-if (isAuthenticatedUser()) {
-    window.initGalleryApp();
-} else {
-    loadFromOfflineCacheAndRender();
-}
-
 window.addEventListener('online', () => {
-    window.syncGalleryWithDevice(false);
+    if (!isJsonViewerMode()) {
+        window.syncGalleryWithDevice(false);
+    }
 });
 
 function normalizeSlides(item) {
@@ -483,26 +527,17 @@ function normalizeSlides(item) {
     if (Array.isArray(item.images) && item.images.length > 0) {
         return item.images
             .filter(img => img && (typeof img === 'string' || img.src))
-            .map((img, idx) => {
-                if (typeof img === 'string') {
-                    return { src: img, name: `${item.name || 'image'} (${idx + 1})` };
-                }
-                return {
-                    src: img.src,
-                    name: img.name || item.name || `image_${idx + 1}.jpg`
-                };
-            });
+            .map((img, idx) => typeof img === 'string'
+                ? { src: img, name: `${item.name || 'image'} (${idx + 1})` }
+                : { src: img.src, name: img.name || item.name || `image_${idx + 1}.jpg` });
     }
-    if (item.src) {
-        return [{ src: item.src, name: item.name || '無題の画像' }];
-    }
+    if (item.src) return [{ src: item.src, name: item.name || '無題の画像' }];
     return [];
 }
 
 function renderFeed(items) {
     const container = document.getElementById('feed-container');
     const emptyState = document.getElementById('empty-state');
-
     if (!container || !emptyState) return;
     container.innerHTML = '';
 
@@ -519,9 +554,7 @@ function renderFeed(items) {
 
     items.forEach(item => {
         const card = createCardElement(item);
-        if (card) {
-            container.appendChild(card);
-        }
+        if (card) container.appendChild(card);
     });
 }
 
@@ -531,6 +564,7 @@ function createCardElement(item) {
 
     const isMulti = slides.length > 1;
     const isAudio = item.type === 'audio' || (slides[0] && typeof slides[0].src === 'string' && slides[0].src.startsWith('data:audio/'));
+    const readonly = isJsonViewerMode();
     let activeIndex = 0;
 
     const formattedDate = new Date(item.timestamp || Date.now()).toLocaleString('ja-JP', {
@@ -544,9 +578,7 @@ function createCardElement(item) {
     card.className = 'bg-cardBg border border-gray-800/80 rounded-2xl overflow-hidden shadow-xl flex flex-col mb-4 transition-all hover:border-gray-700/80';
     card.dataset.id = item.id;
 
-    const titleText = isMulti
-        ? `${item.name || '無題の投稿'} (${slides.length}枚)`
-        : (item.name || '無題の画像');
+    const titleText = isMulti ? `${item.name || '無題の投稿'} (${slides.length}枚)` : (item.name || '無題の画像');
 
     card.innerHTML = `
         <div class="px-3.5 py-3 flex items-center justify-between border-b border-gray-800/50 bg-cardBg">
@@ -560,54 +592,37 @@ function createCardElement(item) {
                 </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-                ${isMulti && !isAudio ? `
+                ${isMulti && !isAudio && !readonly ? `
                 <button type="button" class="reorder-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1 text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-600/40 border border-indigo-500/30 transition text-[11px] font-semibold" title="画像の並び替え">
-                    <i class="fa-solid fa-arrow-up-down text-[10px]"></i>
-                    <span>並び替え</span>
+                    <i class="fa-solid fa-arrow-up-down text-[10px]"></i><span>並び替え</span>
                 </button>` : ''}
                 ${!isAudio ? `
                 <button type="button" class="download-btn w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:bg-gray-800 transition" title="表示中の画像をダウンロード">
                     <i class="fa-solid fa-download text-xs"></i>
                 </button>` : ''}
+                ${!readonly ? `
                 <button type="button" class="delete-btn w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-red-400 hover:bg-gray-800 transition" title="削除">
                     <i class="fa-regular fa-trash-can text-xs"></i>
-                </button>
+                </button>` : ''}
             </div>
         </div>
 
         <div class="relative w-full aspect-[9/16] bg-black overflow-hidden cursor-pointer group image-container">
             <img src="${slides[0].src}" alt="${escapeHtml(slides[0].name)}" class="card-slide-img w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" decoding="async">
-            
             <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                 <span class="bg-black/60 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-md flex items-center gap-1.5 border border-white/10">
                     <i class="fa-solid fa-expand text-xs"></i> 拡大表示
                 </span>
             </div>
-
             ${isMulti ? `
-                <span class="slide-badge absolute top-3 right-3 bg-black/70 text-white text-[11px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-md border border-white/10 z-10 pointer-events-none">
-                    1 / ${slides.length}
-                </span>
-
-                <button type="button" class="slide-prev-btn hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white items-center justify-center z-10 backdrop-blur-md border border-white/10 transition" title="前の画像">
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                </button>
-                <button type="button" class="slide-next-btn absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center z-10 backdrop-blur-md border border-white/10 transition" title="次の画像">
-                    <i class="fa-solid fa-chevron-right text-xs"></i>
-                </button>
-
+                <span class="slide-badge absolute top-3 right-3 bg-black/70 text-white text-[11px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-md border border-white/10 z-10 pointer-events-none">1 / ${slides.length}</span>
+                <button type="button" class="slide-prev-btn hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white items-center justify-center z-10 backdrop-blur-md border border-white/10 transition" title="前の画像"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                <button type="button" class="slide-next-btn absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center z-10 backdrop-blur-md border border-white/10 transition" title="次の画像"><i class="fa-solid fa-chevron-right text-xs"></i></button>
                 <div class="slide-dots absolute bottom-3 left-0 right-0 flex justify-center gap-1.5 z-10 pointer-events-none">
-                    ${slides.map((_, idx) => `
-                        <span class="h-1.5 rounded-full transition-all ${idx === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}"></span>
-                    `).join('')}
+                    ${slides.map((_, idx) => `<span class="h-1.5 rounded-full transition-all ${idx === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}"></span>`).join('')}
                 </div>
             ` : ''}
-
-            ${item.caption ? `
-                <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3.5 pt-8 text-xs text-gray-200 backdrop-blur-[1px]">
-                    <p class="line-clamp-2">${escapeHtml(item.caption)}</p>
-                </div>
-            ` : ''}
+            ${item.caption ? `<div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3.5 pt-8 text-xs text-gray-200 backdrop-blur-[1px]"><p class="line-clamp-2">${escapeHtml(item.caption)}</p></div>` : ''}
         </div>
     `;
 
@@ -621,115 +636,61 @@ function createCardElement(item) {
     function updateCardSlide(nextIdx) {
         if (nextIdx < 0 || nextIdx >= slides.length) return;
         activeIndex = nextIdx;
-        const currentSlide = slides[activeIndex];
-        slideImg.src = currentSlide.src;
-        slideImg.alt = currentSlide.name;
-
-        if (badgeEl) {
-            badgeEl.textContent = `${activeIndex + 1} / ${slides.length}`;
-        }
-        if (prevBtn) {
-            prevBtn.classList.toggle('hidden', activeIndex === 0);
-            prevBtn.classList.toggle('flex', activeIndex > 0);
-        }
-        if (nextBtn) {
-            nextBtn.classList.toggle('hidden', activeIndex === slides.length - 1);
-            nextBtn.classList.toggle('flex', activeIndex < slides.length - 1);
-        }
+        slideImg.src = slides[activeIndex].src;
+        slideImg.alt = slides[activeIndex].name;
+        if (badgeEl) badgeEl.textContent = `${activeIndex + 1} / ${slides.length}`;
+        if (prevBtn) { prevBtn.classList.toggle('hidden', activeIndex === 0); prevBtn.classList.toggle('flex', activeIndex > 0); }
+        if (nextBtn) { nextBtn.classList.toggle('hidden', activeIndex === slides.length - 1); nextBtn.classList.toggle('flex', activeIndex < slides.length - 1); }
         if (dotsEl) {
-            const dots = Array.from(dotsEl.children);
-            dots.forEach((dot, idx) => {
+            Array.from(dotsEl.children).forEach((dot, idx) => {
                 dot.className = `h-1.5 rounded-full transition-all ${idx === activeIndex ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`;
             });
         }
     }
 
-    if (prevBtn) {
-        prevBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            updateCardSlide(activeIndex - 1);
-        });
-    }
-    if (nextBtn) {
-        nextBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            updateCardSlide(activeIndex + 1);
-        });
-    }
+    prevBtn?.addEventListener('click', (e) => { e.stopPropagation(); updateCardSlide(activeIndex - 1); });
+    nextBtn?.addEventListener('click', (e) => { e.stopPropagation(); updateCardSlide(activeIndex + 1); });
 
-    let cardTouchStartX = 0;
-    let cardTouchStartY = 0;
-    let cardSwiped = false;
-
+    let cardTouchStartX = 0, cardTouchStartY = 0, cardSwiped = false;
     imgContainer.addEventListener('touchstart', (e) => {
-        if (e.touches.length === 1) {
-            cardTouchStartX = e.touches[0].clientX;
-            cardTouchStartY = e.touches[0].clientY;
-            cardSwiped = false;
-        }
+        if (e.touches.length === 1) { cardTouchStartX = e.touches[0].clientX; cardTouchStartY = e.touches[0].clientY; cardSwiped = false; }
     }, { passive: true });
-
     imgContainer.addEventListener('touchend', (e) => {
         if (!isMulti || e.changedTouches.length === 0) return;
         const dx = e.changedTouches[0].clientX - cardTouchStartX;
         const dy = e.changedTouches[0].clientY - cardTouchStartY;
         if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
             cardSwiped = true;
-            if (dx < 0 && activeIndex < slides.length - 1) {
-                updateCardSlide(activeIndex + 1);
-            } else if (dx > 0 && activeIndex > 0) {
-                updateCardSlide(activeIndex - 1);
-            }
+            if (dx < 0 && activeIndex < slides.length - 1) updateCardSlide(activeIndex + 1);
+            else if (dx > 0 && activeIndex > 0) updateCardSlide(activeIndex - 1);
         }
     }, { passive: true });
-
     imgContainer.addEventListener('click', () => {
-        if (cardSwiped) {
-            cardSwiped = false;
-            return;
-        }
+        if (cardSwiped) { cardSwiped = false; return; }
         openFullModal(slides, activeIndex);
     });
 
-    const reorderBtn = card.querySelector('.reorder-btn');
-    if (reorderBtn) {
-        reorderBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openReorderModal(item, slides);
-        });
-    }
-
-    const dlBtn = card.querySelector('.download-btn');
-    if (dlBtn) {
-        dlBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const target = slides[activeIndex] || slides[0];
-            downloadImageAsJpg(target.src, target.name || 'image.jpg');
-        });
-    }
-
-    card.querySelector('.delete-btn').addEventListener('click', (e) => {
+    card.querySelector('.reorder-btn')?.addEventListener('click', (e) => { e.stopPropagation(); openReorderModal(item, slides); });
+    card.querySelector('.download-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        promptDelete(item.id);
+        const target = slides[activeIndex] || slides[0];
+        downloadImageAsJpg(target.src, target.name || 'image.jpg');
     });
+    card.querySelector('.delete-btn')?.addEventListener('click', (e) => { e.stopPropagation(); promptDelete(item.id); });
 
     return card;
 }
 
 /* 並び替えモーダル制御 */
 function openReorderModal(item, slides) {
+    if (isJsonViewerMode()) return;
     const modal = document.getElementById('reorder-modal');
     const titleEl = document.getElementById('reorder-post-title');
     if (!modal || !item || !item.id) return;
-
     reorderPostId = item.id;
     reorderSlides = slides.map(s => ({ src: s.src, name: s.name }));
     draggedReorderIndex = null;
-
-    if (titleEl) {
-        titleEl.textContent = item.name || '無題の投稿';
-    }
-
+    if (titleEl) titleEl.textContent = item.name || '無題の投稿';
     renderReorderList();
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -746,10 +707,7 @@ function closeReorderModal() {
 }
 
 function moveReorderSlide(fromIdx, toIdx) {
-    if (fromIdx === toIdx) return;
-    if (fromIdx < 0 || fromIdx >= reorderSlides.length) return;
-    if (toIdx < 0 || toIdx >= reorderSlides.length) return;
-
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= reorderSlides.length || toIdx >= reorderSlides.length) return;
     const [moved] = reorderSlides.splice(fromIdx, 1);
     reorderSlides.splice(toIdx, 0, moved);
     renderReorderList();
@@ -765,54 +723,22 @@ function renderReorderList() {
         tile.className = 'bg-darkBg/90 border border-gray-800 rounded-xl overflow-hidden flex flex-col transition select-none';
         tile.draggable = true;
         tile.dataset.index = idx;
-
         tile.innerHTML = `
             <div class="relative aspect-[3/4] bg-black overflow-hidden">
                 <img src="${slide.src}" alt="${escapeHtml(slide.name)}" class="w-full h-full object-cover pointer-events-none" loading="lazy">
-                <span class="absolute top-2 left-2 bg-indigo-600/90 text-white text-[11px] font-bold px-2 py-0.5 rounded-full shadow">
-                    ${idx + 1}枚目
-                </span>
+                <span class="absolute top-2 left-2 bg-indigo-600/90 text-white text-[11px] font-bold px-2 py-0.5 rounded-full shadow">${idx + 1}枚目</span>
             </div>
             <div class="p-2 flex items-center justify-between gap-1 bg-cardBg/80 border-t border-gray-800/70">
-                <button type="button" class="move-left-btn flex-1 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 disabled:opacity-30 disabled:pointer-events-none text-gray-200 text-xs flex items-center justify-center transition" ${idx === 0 ? 'disabled' : ''} title="前へ移動">
-                    <i class="fa-solid fa-chevron-left"></i>
-                </button>
-                <button type="button" class="move-right-btn flex-1 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 disabled:opacity-30 disabled:pointer-events-none text-gray-200 text-xs flex items-center justify-center transition" ${idx === reorderSlides.length - 1 ? 'disabled' : ''} title="次へ移動">
-                    <i class="fa-solid fa-chevron-right"></i>
-                </button>
+                <button type="button" class="move-left-btn flex-1 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 disabled:opacity-30 disabled:pointer-events-none text-gray-200 text-xs flex items-center justify-center transition" ${idx === 0 ? 'disabled' : ''}><i class="fa-solid fa-chevron-left"></i></button>
+                <button type="button" class="move-right-btn flex-1 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 disabled:opacity-30 disabled:pointer-events-none text-gray-200 text-xs flex items-center justify-center transition" ${idx === reorderSlides.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-chevron-right"></i></button>
             </div>
         `;
-
-        const leftBtn = tile.querySelector('.move-left-btn');
-        const rightBtn = tile.querySelector('.move-right-btn');
-        if (leftBtn) {
-            leftBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                moveReorderSlide(idx, idx - 1);
-            });
-        }
-        if (rightBtn) {
-            rightBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                moveReorderSlide(idx, idx + 1);
-            });
-        }
-
-        tile.addEventListener('dragstart', () => {
-            draggedReorderIndex = idx;
-            tile.classList.add('opacity-50', 'border-indigo-500');
-        });
-        tile.addEventListener('dragend', () => {
-            tile.classList.remove('opacity-50', 'border-indigo-500');
-            draggedReorderIndex = null;
-        });
-        tile.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            tile.classList.add('border-indigo-400');
-        });
-        tile.addEventListener('dragleave', () => {
-            tile.classList.remove('border-indigo-400');
-        });
+        tile.querySelector('.move-left-btn')?.addEventListener('click', (e) => { e.stopPropagation(); moveReorderSlide(idx, idx - 1); });
+        tile.querySelector('.move-right-btn')?.addEventListener('click', (e) => { e.stopPropagation(); moveReorderSlide(idx, idx + 1); });
+        tile.addEventListener('dragstart', () => { draggedReorderIndex = idx; tile.classList.add('opacity-50', 'border-indigo-500'); });
+        tile.addEventListener('dragend', () => { tile.classList.remove('opacity-50', 'border-indigo-500'); draggedReorderIndex = null; });
+        tile.addEventListener('dragover', (e) => { e.preventDefault(); tile.classList.add('border-indigo-400'); });
+        tile.addEventListener('dragleave', () => tile.classList.remove('border-indigo-400'));
         tile.addEventListener('drop', (e) => {
             e.preventDefault();
             tile.classList.remove('border-indigo-400');
@@ -821,97 +747,27 @@ function renderReorderList() {
                 draggedReorderIndex = null;
             }
         });
-
-        let touchStartX = 0;
-        let touchStartY = 0;
-        let isTouchDragging = false;
-
-        tile.addEventListener('touchstart', (e) => {
-            if (e.target.closest('button')) return;
-            if (e.touches.length === 1) {
-                touchStartX = e.touches[0].clientX;
-                touchStartY = e.touches[0].clientY;
-                isTouchDragging = true;
-                tile.classList.add('border-indigo-500', 'scale-[0.98]');
-            }
-        }, { passive: true });
-
-        tile.addEventListener('touchmove', (e) => {
-            if (!isTouchDragging || e.touches.length !== 1) return;
-            const dx = e.touches[0].clientX - touchStartX;
-            const dy = e.touches[0].clientY - touchStartY;
-            if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
-                e.preventDefault();
-            }
-            const targetEl = document.elementFromPoint(e.touches[0].clientX, e.touches[0].clientY);
-            const targetTile = targetEl ? targetEl.closest('#reorder-list > div[data-index]') : null;
-            listEl.querySelectorAll(':scope > div[data-index]').forEach(el => {
-                el.classList.remove('ring-2', 'ring-indigo-400');
-            });
-            if (targetTile && targetTile !== tile) {
-                targetTile.classList.add('ring-2', 'ring-indigo-400');
-            }
-        }, { passive: false });
-
-        tile.addEventListener('touchend', (e) => {
-            if (!isTouchDragging) return;
-            isTouchDragging = false;
-            tile.classList.remove('border-indigo-500', 'scale-[0.98]');
-            listEl.querySelectorAll(':scope > div[data-index]').forEach(el => {
-                el.classList.remove('ring-2', 'ring-indigo-400');
-            });
-
-            if (e.changedTouches.length > 0) {
-                const touch = e.changedTouches[0];
-                const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
-                const targetTile = targetEl ? targetEl.closest('#reorder-list > div[data-index]') : null;
-                if (targetTile) {
-                    const dropIdx = Number(targetTile.dataset.index);
-                    if (!Number.isNaN(dropIdx) && dropIdx !== idx) {
-                        moveReorderSlide(idx, dropIdx);
-                    }
-                }
-            }
-        });
-
         listEl.appendChild(tile);
     });
 }
 
 async function saveReorderedSlides() {
-    if (!reorderPostId || !reorderSlides.length) return;
-
+    if (isJsonViewerMode() || !reorderPostId || !reorderSlides.length) return;
     const saveBtn = document.getElementById('save-reorder-btn');
-    if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 保存中...';
-    }
-
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 保存中...'; }
     try {
-        const patch = {
-            src: reorderSlides[0].src,
-            images: reorderSlides
-        };
+        const patch = { src: reorderSlides[0].src, images: reorderSlides };
         await update(ref(db, 'gallery_images/' + reorderPostId), patch);
-
         const existing = cachedImages.find(it => String(it.id) === String(reorderPostId));
-        await putOfflineItem({
-            ...(existing || { id: reorderPostId, timestamp: Date.now() }),
-            ...patch,
-            _savedAt: Date.now()
-        });
+        await putOfflineItem({ ...(existing || { id: reorderPostId, timestamp: Date.now() }), ...patch, _savedAt: Date.now() });
         await loadFromOfflineCacheAndRender();
-
         closeReorderModal();
         showToast('画像の並び順を保存しました');
     } catch (err) {
         console.error('並び順保存エラー:', err);
         showToast('並び順の保存に失敗しました', 'delete');
     } finally {
-        if (saveBtn) {
-            saveBtn.disabled = false;
-            saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> 順番を保存';
-        }
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> 順番を保存'; }
     }
 }
 
@@ -919,183 +775,83 @@ function initGalleryEvents() {
     if (window._galleryEventsBound) return;
     window._galleryEventsBound = true;
 
-    const inputs = ['image-upload-input', 'empty-upload-input', 'footer-upload-input'];
-    inputs.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-            el.addEventListener('change', handleFileSelect);
+    ['image-upload-input', 'empty-upload-input', 'footer-upload-input'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', handleFileSelect);
+    });
+
+    document.getElementById('btn-open-storage-status')?.addEventListener('click', (e) => { e.stopPropagation(); openStorageStatusModal(); });
+    document.getElementById('close-storage-status-modal')?.addEventListener('click', (e) => { e.stopPropagation(); closeStorageStatusModal(); });
+    document.getElementById('close-storage-status-footer-btn')?.addEventListener('click', (e) => { e.stopPropagation(); closeStorageStatusModal(); });
+
+    document.getElementById('resync-storage-btn')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (isJsonViewerMode()) return;
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 同期中...';
+        try {
+            await window.syncGalleryWithDevice(true);
+            await renderStorageStatusDetails();
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-rotate"></i> 端末へ再同期';
         }
     });
 
-    const openStorageStatusBtn = document.getElementById('btn-open-storage-status');
-    if (openStorageStatusBtn) {
-        openStorageStatusBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openStorageStatusModal();
-        });
-    }
+    document.getElementById('close-reorder-modal')?.addEventListener('click', (e) => { e.stopPropagation(); closeReorderModal(); });
+    document.getElementById('cancel-reorder-btn')?.addEventListener('click', (e) => { e.stopPropagation(); closeReorderModal(); });
+    document.getElementById('save-reorder-btn')?.addEventListener('click', (e) => { e.stopPropagation(); saveReorderedSlides(); });
 
-    const closeStorageStatusBtn = document.getElementById('close-storage-status-modal');
-    if (closeStorageStatusBtn) {
-        closeStorageStatusBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            closeStorageStatusModal();
-        });
-    }
+    document.getElementById('btn-scroll-top')?.addEventListener('click', () => {
+        document.getElementById('feed-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
 
-    const closeStorageStatusFooterBtn = document.getElementById('close-storage-status-footer-btn');
-    if (closeStorageStatusFooterBtn) {
-        closeStorageStatusFooterBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            closeStorageStatusModal();
-        });
-    }
+    document.getElementById('btn-reset-demo')?.addEventListener('click', async () => {
+        if (isJsonViewerMode()) return;
+        if (confirm('保存されているすべての画像を完全に削除しますか？')) {
+            await remove(imagesRef);
+            await clearOfflineItems();
+            await loadFromOfflineCacheAndRender();
+            showToast('すべての画像を削除しました', 'delete');
+        }
+    });
 
-    const resyncStorageBtn = document.getElementById('resync-storage-btn');
-    if (resyncStorageBtn) {
-        resyncStorageBtn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            resyncStorageBtn.disabled = true;
-            resyncStorageBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 同期中...';
-            try {
-                await window.syncGalleryWithDevice(true);
-                await renderStorageStatusDetails();
-            } finally {
-                resyncStorageBtn.disabled = false;
-                resyncStorageBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> 端末へ再同期';
-            }
-        });
-    }
-
-    const closeReorderBtn = document.getElementById('close-reorder-modal');
-    if (closeReorderBtn) {
-        closeReorderBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            closeReorderModal();
-        });
-    }
-
-    const cancelReorderBtn = document.getElementById('cancel-reorder-btn');
-    if (cancelReorderBtn) {
-        cancelReorderBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            closeReorderModal();
-        });
-    }
-
-    const saveReorderBtn = document.getElementById('save-reorder-btn');
-    if (saveReorderBtn) {
-        saveReorderBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            saveReorderedSlides();
-        });
-    }
-
-    const scrollTopBtn = document.getElementById('btn-scroll-top');
-    if (scrollTopBtn) {
-        scrollTopBtn.addEventListener('click', () => {
-            const feed = document.getElementById('feed-container');
-            if (feed) feed.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-    }
-
-    const resetDemoBtn = document.getElementById('btn-reset-demo');
-    if (resetDemoBtn) {
-        resetDemoBtn.addEventListener('click', async () => {
-            if (confirm('保存されているすべての画像を完全に削除しますか？')) {
-                await remove(imagesRef);
-                await clearOfflineItems();
-                await loadFromOfflineCacheAndRender();
-                showToast('すべての画像を削除しました', 'delete');
-            }
-        });
-    }
-
-    const closeModalBtn = document.getElementById('close-modal-btn');
-    if (closeModalBtn) {
-        closeModalBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            closeModal();
-        });
-    }
-
-    const modalPrevBtn = document.getElementById('modal-prev-btn');
-    if (modalPrevBtn) {
-        modalPrevBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const step = isWideLandscapeView() && modalSlides.length > 1 ? 2 : 1;
-            if (modalCurrentIndex > 0) {
-                setModalSlide(Math.max(0, modalCurrentIndex - step));
-            }
-        });
-    }
-
-    const modalNextBtn = document.getElementById('modal-next-btn');
-    if (modalNextBtn) {
-        modalNextBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const step = isWideLandscapeView() && modalSlides.length > 1 ? 2 : 1;
-            if (modalCurrentIndex + step < modalSlides.length) {
-                setModalSlide(modalCurrentIndex + step);
-            }
-        });
-    }
+    document.getElementById('close-modal-btn')?.addEventListener('click', (e) => { e.stopPropagation(); closeModal(); });
+    document.getElementById('modal-prev-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const step = isWideLandscapeView() && modalSlides.length > 1 ? 2 : 1;
+        if (modalCurrentIndex > 0) setModalSlide(Math.max(0, modalCurrentIndex - step));
+    });
+    document.getElementById('modal-next-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const step = isWideLandscapeView() && modalSlides.length > 1 ? 2 : 1;
+        if (modalCurrentIndex + step < modalSlides.length) setModalSlide(modalCurrentIndex + step);
+    });
 
     window.addEventListener('resize', () => {
         const modal = document.getElementById('fullmodal');
-        if (modal && !modal.classList.contains('hidden') && modalSlides.length > 0) {
-            setModalSlide(modalCurrentIndex);
+        if (modal && !modal.classList.contains('hidden') && modalSlides.length > 0) setModalSlide(modalCurrentIndex);
+    });
+
+    document.getElementById('modal-img')?.addEventListener('load', () => { if (currentScale === 1) fitModalImagesToViewport(); });
+    document.getElementById('modal-img-second')?.addEventListener('load', () => { if (currentScale === 1) fitModalImagesToViewport(); });
+
+    document.getElementById('fullmodal')?.addEventListener('click', (e) => {
+        if (currentScale === 1 && ['fullmodal', 'modal-viewport', 'modal-slot-first', 'modal-slot-second'].includes(e.target.id)) {
+            closeModal();
         }
     });
 
-    const modalImgEl = document.getElementById('modal-img');
-    const modalImgSecondEl = document.getElementById('modal-img-second');
-    if (modalImgEl) {
-        modalImgEl.addEventListener('load', () => {
-            if (currentScale === 1) fitModalImagesToViewport();
-        });
-    }
-    if (modalImgSecondEl) {
-        modalImgSecondEl.addEventListener('load', () => {
-            if (currentScale === 1) fitModalImagesToViewport();
-        });
-    }
-
-    const fullModal = document.getElementById('fullmodal');
-    if (fullModal) {
-        fullModal.addEventListener('click', (e) => {
-            if (
-                currentScale === 1 &&
-                (
-                    e.target.id === 'fullmodal' ||
-                    e.target.id === 'modal-viewport' ||
-                    e.target.id === 'modal-slot-first' ||
-                    e.target.id === 'modal-slot-second'
-                )
-            ) {
-                closeModal();
-            }
-        });
-    }
-
-    const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
-    if (cancelDeleteBtn) {
-        cancelDeleteBtn.addEventListener('click', closeDeleteModal);
-    }
-
-    const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
-    if (confirmDeleteBtn) {
-        confirmDeleteBtn.addEventListener('click', async () => {
-            if (itemToDeleteId) {
-                const targetId = itemToDeleteId;
-                await remove(ref(db, 'gallery_images/' + targetId));
-                await deleteOfflineItem(targetId);
-                closeDeleteModal();
-                await loadFromOfflineCacheAndRender();
-                showToast('画像を削除しました', 'delete');
-            }
-        });
-    }
+    document.getElementById('cancel-delete-btn')?.addEventListener('click', closeDeleteModal);
+    document.getElementById('confirm-delete-btn')?.addEventListener('click', async () => {
+        if (isJsonViewerMode() || !itemToDeleteId) return;
+        const targetId = itemToDeleteId;
+        await remove(ref(db, 'gallery_images/' + targetId));
+        await deleteOfflineItem(targetId);
+        closeDeleteModal();
+        await loadFromOfflineCacheAndRender();
+        showToast('画像を削除しました', 'delete');
+    });
 
     setupImageZoomAndPan();
 }
@@ -1107,11 +863,16 @@ if (document.readyState === 'loading') {
 }
 
 async function handleFileSelect(e) {
+    if (isJsonViewerMode()) {
+        window.showModal?.('JSON閲覧モード', '新規投稿はDatabase接続モードでのみ利用できます。');
+        e.target.value = '';
+        return;
+    }
+
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
 
     const collectedSlides = [];
-    let loadedImageCount = 0;
     let loadedPdfPagesCount = 0;
 
     for (const file of files) {
@@ -1119,13 +880,10 @@ async function handleFileSelect(e) {
             showLoading('PDFを変換中...', `${file.name} を読み込んでいます`);
             try {
                 const pageImages = await convertPdfToJpg(file);
-                for (let i = 0; i < pageImages.length; i++) {
-                    collectedSlides.push({
-                        src: pageImages[i],
-                        name: `${file.name} - Page ${i + 1}`
-                    });
+                pageImages.forEach((src, i) => {
+                    collectedSlides.push({ src, name: `${file.name} - Page ${i + 1}` });
                     loadedPdfPagesCount++;
-                }
+                });
             } catch (err) {
                 console.error('PDF Conversion Error:', err);
                 showToast('PDFの変換に失敗しました', 'delete');
@@ -1135,11 +893,7 @@ async function handleFileSelect(e) {
         } else if (file.type.startsWith('image/')) {
             try {
                 const dataUrl = await readFileAsDataURL(file);
-                collectedSlides.push({
-                    src: dataUrl,
-                    name: file.name
-                });
-                loadedImageCount++;
+                collectedSlides.push({ src: dataUrl, name: file.name });
             } catch (err) {
                 console.error('File reading error:', err);
             }
@@ -1172,14 +926,9 @@ async function handleFileSelect(e) {
             lastSyncErrorMessage = '一部の画像を端末に保存できませんでした';
         }
 
-        let msg = '';
-        if (collectedSlides.length > 1) {
-            msg = `1つの投稿に ${collectedSlides.length}枚の画像をまとめました`;
-        } else if (loadedPdfPagesCount > 0) {
-            msg = `PDFからJPG画像を保存しました`;
-        } else {
-            msg = `画像を保存しました`;
-        }
+        const msg = collectedSlides.length > 1
+            ? `1つの投稿に ${collectedSlides.length}枚の画像をまとめました`
+            : (loadedPdfPagesCount > 0 ? 'PDFからJPG画像を保存しました' : '画像を保存しました');
         showToast(msg);
     }
 
@@ -1193,19 +942,13 @@ async function convertPdfToJpg(file) {
 
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
         updateLoadingText(`PDFを変換中 (${pageNum}/${pdf.numPages}ページ)...`);
-        
         const page = await pdf.getPage(pageNum);
-        const scale = 2.0;
-        const viewport = page.getViewport({ scale });
-
+        const viewport = page.getViewport({ scale: 2.0 });
         const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d');
         canvas.height = viewport.height;
         canvas.width = viewport.width;
-
-        await page.render({ canvasContext: context, viewport }).promise;
-        const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-        images.push(jpgDataUrl);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        images.push(canvas.toDataURL('image/jpeg', 0.9));
     }
 
     return images;
@@ -1245,30 +988,23 @@ function downloadImageAsJpg(url, filename) {
         const canvas = document.createElement('canvas');
         canvas.width = img.naturalWidth;
         canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-
+        canvas.getContext('2d').drawImage(img, 0, 0);
         const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-
-        let baseName = filename.substring(0, filename.lastIndexOf('.')) || filename;
-        if (!baseName) baseName = 'image';
-        const jpgFilename = `${baseName}.jpg`;
-
+        const baseName = filename.substring(0, filename.lastIndexOf('.')) || filename || 'image';
         const a = document.createElement('a');
         a.href = jpgDataUrl;
-        a.download = jpgFilename;
+        a.download = `${baseName}.jpg`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         showToast('JPEG形式でダウンロードしました');
     };
-    img.onerror = () => {
-        showToast('ダウンロードに失敗しました', 'delete');
-    };
+    img.onerror = () => showToast('ダウンロードに失敗しました', 'delete');
     img.src = url;
 }
 
 function promptDelete(id) {
+    if (isJsonViewerMode()) return;
     itemToDeleteId = id;
     const modal = document.getElementById('delete-modal');
     modal.classList.remove('hidden');
@@ -1291,20 +1027,13 @@ function updateModalNavigationUI(isPairActive = false) {
 
     if (counterEl) {
         counterEl.classList.toggle('hidden', !isMulti);
-        if (isPairActive && modalCurrentIndex + 1 < modalSlides.length) {
-            counterEl.textContent = `${modalCurrentIndex + 1}-${modalCurrentIndex + 2} / ${modalSlides.length}`;
-        } else {
-            counterEl.textContent = `${modalCurrentIndex + 1} / ${modalSlides.length}`;
-        }
+        counterEl.textContent = (isPairActive && modalCurrentIndex + 1 < modalSlides.length)
+            ? `${modalCurrentIndex + 1}-${modalCurrentIndex + 2} / ${modalSlides.length}`
+            : `${modalCurrentIndex + 1} / ${modalSlides.length}`;
     }
-    if (prevBtn) {
-        prevBtn.classList.toggle('hidden', !isMulti || modalCurrentIndex === 0);
-        prevBtn.classList.toggle('flex', isMulti && modalCurrentIndex > 0);
-    }
+    if (prevBtn) { prevBtn.classList.toggle('hidden', !isMulti || modalCurrentIndex === 0); prevBtn.classList.toggle('flex', isMulti && modalCurrentIndex > 0); }
     if (nextBtn) {
-        const hasNext = isPairActive
-            ? modalCurrentIndex + 2 < modalSlides.length
-            : modalCurrentIndex < modalSlides.length - 1;
+        const hasNext = isPairActive ? modalCurrentIndex + 2 < modalSlides.length : modalCurrentIndex < modalSlides.length - 1;
         nextBtn.classList.toggle('hidden', !isMulti || !hasNext);
         nextBtn.classList.toggle('flex', isMulti && hasNext);
     }
@@ -1312,10 +1041,8 @@ function updateModalNavigationUI(isPairActive = false) {
         dotsEl.classList.toggle('hidden', !isMulti);
         dotsEl.classList.toggle('flex', isMulti);
         dotsEl.innerHTML = isMulti ? modalSlides.map((_, idx) => {
-            const isActiveDot = isPairActive
-                ? (idx === modalCurrentIndex || idx === modalCurrentIndex + 1)
-                : (idx === modalCurrentIndex);
-            return `<span class="h-1.5 rounded-full transition-all ${isActiveDot ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}"></span>`;
+            const active = isPairActive ? (idx === modalCurrentIndex || idx === modalCurrentIndex + 1) : (idx === modalCurrentIndex);
+            return `<span class="h-1.5 rounded-full transition-all ${active ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}"></span>`;
         }).join('') : '';
     }
 }
@@ -1323,9 +1050,7 @@ function updateModalNavigationUI(isPairActive = false) {
 function setModalSlide(index) {
     if (index < 0 || index >= modalSlides.length) return;
     const modal = document.getElementById('fullmodal');
-    const isMulti = modalSlides.length > 1;
-    const isPairActive = Boolean(modal && isMulti && isWideLandscapeView());
-
+    const isPairActive = Boolean(modal && modalSlides.length > 1 && isWideLandscapeView());
     if (isPairActive && index > 0 && index === modalSlides.length - 1) {
         index = Math.max(0, modalSlides.length - 2);
     }
@@ -1338,39 +1063,24 @@ function setModalSlide(index) {
     const secondSlot = document.getElementById('modal-slot-second');
     const dlBtn = document.getElementById('modal-download-btn');
 
-    if (modal) {
-        modal.classList.toggle('is-multi-pair', isPairActive);
-    }
-
-    if (img) {
-        img.src = slide.src;
-        img.alt = slide.name || 'Full view';
-    }
+    modal?.classList.toggle('is-multi-pair', isPairActive);
+    if (img) { img.src = slide.src; img.alt = slide.name || 'Full view'; }
 
     if (secondImg && secondSlot) {
         if (nextSlide) {
-            secondImg.src = nextSlide.src;
-            secondImg.alt = nextSlide.name || 'Full view second';
-            secondImg.classList.remove('hidden');
-            secondSlot.classList.remove('hidden', 'is-hidden-slot');
+            secondImg.src = nextSlide.src; secondImg.alt = nextSlide.name || 'Full view second';
+            secondImg.classList.remove('hidden'); secondSlot.classList.remove('hidden', 'is-hidden-slot');
         } else {
-            secondImg.src = '';
-            secondImg.alt = '';
-            secondImg.classList.add('hidden');
-            secondSlot.classList.add('hidden', 'is-hidden-slot');
+            secondImg.src = ''; secondImg.alt = '';
+            secondImg.classList.add('hidden'); secondSlot.classList.add('hidden', 'is-hidden-slot');
         }
     }
 
     if (dlBtn) {
-        dlBtn.onclick = (e) => {
-            e.stopPropagation();
-            downloadImageAsJpg(slide.src, slide.name || 'gallery_image.jpg');
-        };
+        dlBtn.onclick = (e) => { e.stopPropagation(); downloadImageAsJpg(slide.src, slide.name || 'gallery_image.jpg'); };
     }
 
-    if (typeof window.resetZoom === 'function') {
-        window.resetZoom();
-    }
+    window.resetZoom?.();
     fitModalImagesToViewport();
     updateModalNavigationUI(isPairActive);
 }
@@ -1378,26 +1088,16 @@ function setModalSlide(index) {
 function openFullModal(slidesOrSrc, startIndexOrFilename = 0) {
     const modal = document.getElementById('fullmodal');
     if (!modal) return;
-
-    if (Array.isArray(slidesOrSrc)) {
-        modalSlides = slidesOrSrc;
-        modalCurrentIndex = typeof startIndexOrFilename === 'number' ? startIndexOrFilename : 0;
-    } else {
-        modalSlides = [{ src: slidesOrSrc, name: typeof startIndexOrFilename === 'string' ? startIndexOrFilename : 'gallery_image.jpg' }];
-        modalCurrentIndex = 0;
-    }
-
+    modalSlides = Array.isArray(slidesOrSrc)
+        ? slidesOrSrc
+        : [{ src: slidesOrSrc, name: typeof startIndexOrFilename === 'string' ? startIndexOrFilename : 'gallery_image.jpg' }];
+    modalCurrentIndex = Array.isArray(slidesOrSrc) && typeof startIndexOrFilename === 'number' ? startIndexOrFilename : 0;
     if (!modalSlides.length || !modalSlides[0].src) return;
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     setModalSlide(modalCurrentIndex);
-
-    requestAnimationFrame(() => {
-        modal.classList.remove('opacity-0');
-        modal.classList.add('opacity-100');
-        fitModalImagesToViewport();
-    });
+    requestAnimationFrame(() => { modal.classList.remove('opacity-0'); modal.classList.add('opacity-100'); fitModalImagesToViewport(); });
 }
 
 function closeModal() {
@@ -1406,35 +1106,17 @@ function closeModal() {
     const secondImg = document.getElementById('modal-img-second');
     const secondSlot = document.getElementById('modal-slot-second');
     if (!modal) return;
-
     modal.classList.remove('opacity-100');
     modal.classList.add('opacity-0');
     setTimeout(() => {
         modal.classList.add('hidden');
         modal.classList.remove('flex', 'is-multi-pair');
-        if (img) {
-            img.src = '';
-            img.style.width = '';
-            img.style.height = '';
-            img.style.maxWidth = '';
-            img.style.maxHeight = '';
-        }
-        if (secondImg) {
-            secondImg.src = '';
-            secondImg.style.width = '';
-            secondImg.style.height = '';
-            secondImg.style.maxWidth = '';
-            secondImg.style.maxHeight = '';
-            secondImg.classList.add('hidden');
-        }
-        if (secondSlot) {
-            secondSlot.classList.add('hidden', 'is-hidden-slot');
-        }
+        if (img) { img.src = ''; img.style.cssText = ''; }
+        if (secondImg) { secondImg.src = ''; secondImg.style.cssText = ''; secondImg.classList.add('hidden'); }
+        secondSlot?.classList.add('hidden', 'is-hidden-slot');
         modalSlides = [];
         modalCurrentIndex = 0;
-        if (typeof window.resetZoom === 'function') {
-            window.resetZoom();
-        }
+        window.resetZoom?.();
     }, 250);
 }
 
@@ -1444,107 +1126,57 @@ function setupImageZoomAndPan() {
     const viewport = document.getElementById('modal-viewport');
     if (!modalImg || !viewport) return;
 
-    let activeZoomTarget = modalImg;
-    let swipeStartX = 0;
-    let swipeStartY = 0;
-    let isSwipeTracking = false;
+    let activeZoomTarget = modalImg, swipeStartX = 0, swipeStartY = 0, isSwipeTracking = false;
 
-    function getTargetTransformStyle(target) {
-        if (target === activeZoomTarget) {
-            return `translate3d(${translateX}px, ${translateY}px, 0) scale(${currentScale})`;
-        }
-        return 'translate3d(0, 0, 0) scale(1)';
-    }
+    const getTargetTransformStyle = (target) => target === activeZoomTarget
+        ? `translate3d(${translateX}px, ${translateY}px, 0) scale(${currentScale})`
+        : 'translate3d(0, 0, 0) scale(1)';
 
     function updateTransform(withTransition = false) {
-        if (currentScale <= 1) {
-            translateX = 0;
-            translateY = 0;
-        }
+        if (currentScale <= 1) { translateX = 0; translateY = 0; }
         const transitionValue = withTransition ? 'transform 0.2s ease-out' : 'transform 0.04s linear';
         modalImg.style.transition = transitionValue;
         modalImg.style.transform = getTargetTransformStyle(modalImg);
-
         if (modalImgSecond && !modalImgSecond.classList.contains('hidden')) {
             modalImgSecond.style.transition = transitionValue;
             modalImgSecond.style.transform = getTargetTransformStyle(modalImgSecond);
         }
     }
 
-    function resetZoom() {
-        currentScale = 1;
-        translateX = 0;
-        translateY = 0;
-        isDragging = false;
-        isSwipeTracking = false;
-        activeZoomTarget = modalImg;
+    window.resetZoom = () => {
+        currentScale = 1; translateX = 0; translateY = 0; isDragging = false; isSwipeTracking = false; activeZoomTarget = modalImg;
         updateTransform(false);
-    }
+    };
 
-    window.resetZoom = resetZoom;
-
-    function resolveZoomTarget(targetEl) {
-        if (modalImgSecond && !modalImgSecond.classList.contains('hidden') && targetEl === modalImgSecond) {
-            return modalImgSecond;
-        }
-        return modalImg;
-    }
-
-    function getTouchDistance(touches) {
-        const dx = touches[0].clientX - touches[1].clientX;
-        const dy = touches[0].clientY - touches[1].clientY;
-        return Math.hypot(dx, dy);
-    }
+    const resolveZoomTarget = (el) => (modalImgSecond && !modalImgSecond.classList.contains('hidden') && el === modalImgSecond) ? modalImgSecond : modalImg;
+    const getTouchDistance = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 
     viewport.addEventListener('wheel', (e) => {
         e.preventDefault();
         activeZoomTarget = resolveZoomTarget(e.target);
-        const delta = e.deltaY < 0 ? 0.25 : -0.25;
-        currentScale = Math.min(Math.max(currentScale + delta, minScale), maxScale);
-        if (currentScale === 1) {
-            translateX = 0;
-            translateY = 0;
-        }
+        currentScale = Math.min(Math.max(currentScale + (e.deltaY < 0 ? 0.25 : -0.25), minScale), maxScale);
+        if (currentScale === 1) { translateX = 0; translateY = 0; }
         updateTransform(true);
     }, { passive: false });
 
     viewport.addEventListener('touchstart', (e) => {
         activeZoomTarget = resolveZoomTarget(e.target);
         if (e.touches.length === 2) {
-            e.preventDefault();
-            isDragging = false;
-            isSwipeTracking = false;
-            initialPinchDistance = getTouchDistance(e.touches);
-            initialScale = currentScale;
+            e.preventDefault(); isDragging = false; isSwipeTracking = false;
+            initialPinchDistance = getTouchDistance(e.touches); initialScale = currentScale;
         } else if (e.touches.length === 1) {
             const now = Date.now();
             if (now - lastTapTime < 280) {
-                e.preventDefault();
-                isSwipeTracking = false;
-                if (currentScale > 1.05) {
-                    currentScale = 1;
-                    translateX = 0;
-                    translateY = 0;
-                } else {
-                    currentScale = 2.5;
-                    translateX = 0;
-                    translateY = 0;
-                }
-                updateTransform(true);
-                lastTapTime = 0;
-                return;
+                e.preventDefault(); isSwipeTracking = false;
+                currentScale = currentScale > 1.05 ? 1 : 2.5; translateX = 0; translateY = 0;
+                updateTransform(true); lastTapTime = 0; return;
             }
             lastTapTime = now;
-
             if (currentScale > 1) {
-                isDragging = true;
-                isSwipeTracking = false;
-                startX = e.touches[0].clientX - translateX;
-                startY = e.touches[0].clientY - translateY;
+                isDragging = true; isSwipeTracking = false;
+                startX = e.touches[0].clientX - translateX; startY = e.touches[0].clientY - translateY;
             } else {
-                isSwipeTracking = true;
-                swipeStartX = e.touches[0].clientX;
-                swipeStartY = e.touches[0].clientY;
+                isSwipeTracking = true; swipeStartX = e.touches[0].clientX; swipeStartY = e.touches[0].clientY;
             }
         }
     }, { passive: false });
@@ -1552,116 +1184,61 @@ function setupImageZoomAndPan() {
     viewport.addEventListener('touchmove', (e) => {
         if (e.touches.length === 2 && initialPinchDistance > 0) {
             e.preventDefault();
-            const currentDist = getTouchDistance(e.touches);
-            const nextScale = Math.min(Math.max(initialScale * (currentDist / initialPinchDistance), minScale), maxScale);
-            currentScale = nextScale;
-            if (currentScale <= 1.02) {
-                currentScale = 1;
-                translateX = 0;
-                translateY = 0;
-            }
+            currentScale = Math.min(Math.max(initialScale * (getTouchDistance(e.touches) / initialPinchDistance), minScale), maxScale);
+            if (currentScale <= 1.02) { currentScale = 1; translateX = 0; translateY = 0; }
             updateTransform(false);
         } else if (e.touches.length === 1 && isDragging && currentScale > 1) {
             e.preventDefault();
-            translateX = e.touches[0].clientX - startX;
-            translateY = e.touches[0].clientY - startY;
+            translateX = e.touches[0].clientX - startX; translateY = e.touches[0].clientY - startY;
             updateTransform(false);
         } else if (e.touches.length === 1 && isSwipeTracking && currentScale === 1 && modalSlides.length > 1) {
             const dx = e.touches[0].clientX - swipeStartX;
-            const dy = e.touches[0].clientY - swipeStartY;
-            if (Math.abs(dx) > Math.abs(dy)) {
+            if (Math.abs(dx) > Math.abs(e.touches[0].clientY - swipeStartY)) {
                 e.preventDefault();
                 const clampedDx = Math.max(-120, Math.min(120, dx * 0.45));
                 modalImg.style.transition = 'none';
                 modalImg.style.transform = `translate3d(${clampedDx}px, 0, 0) scale(1)`;
-                if (modalImgSecond && !modalImgSecond.classList.contains('hidden')) {
-                    modalImgSecond.style.transition = 'none';
-                    modalImgSecond.style.transform = `translate3d(${clampedDx}px, 0, 0) scale(1)`;
-                }
             }
         }
     }, { passive: false });
 
     viewport.addEventListener('touchend', (e) => {
-        if (e.touches.length < 2) {
-            initialPinchDistance = 0;
-        }
+        if (e.touches.length < 2) initialPinchDistance = 0;
         if (e.touches.length === 0) {
             const step = isWideLandscapeView() && modalSlides.length > 1 ? 2 : 1;
             if (isSwipeTracking && currentScale === 1 && e.changedTouches.length > 0 && modalSlides.length > 1) {
                 const dx = e.changedTouches[0].clientX - swipeStartX;
                 const dy = e.changedTouches[0].clientY - swipeStartY;
                 if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                    if (dx < 0 && modalCurrentIndex + step < modalSlides.length) {
-                        setModalSlide(modalCurrentIndex + step);
-                        isDragging = false;
-                        isSwipeTracking = false;
-                        return;
-                    } else if (dx > 0 && modalCurrentIndex > 0) {
-                        setModalSlide(Math.max(0, modalCurrentIndex - step));
-                        isDragging = false;
-                        isSwipeTracking = false;
-                        return;
-                    }
+                    if (dx < 0 && modalCurrentIndex + step < modalSlides.length) { setModalSlide(modalCurrentIndex + step); return; }
+                    if (dx > 0 && modalCurrentIndex > 0) { setModalSlide(Math.max(0, modalCurrentIndex - step)); return; }
                 }
-                updateTransform(true);
             }
-
-            isDragging = false;
-            isSwipeTracking = false;
-            if (currentScale <= 1) {
-                currentScale = 1;
-                translateX = 0;
-                translateY = 0;
-                updateTransform(true);
-            }
+            isDragging = false; isSwipeTracking = false;
+            if (currentScale <= 1) { currentScale = 1; translateX = 0; translateY = 0; updateTransform(true); }
         }
     });
 
-    let mouseDownX = 0;
-    let mouseDownY = 0;
-    let isMouseSwiping = false;
-
+    let mouseDownX = 0, mouseDownY = 0, isMouseSwiping = false;
     viewport.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
         activeZoomTarget = resolveZoomTarget(e.target);
-        if (currentScale > 1) {
-            e.preventDefault();
-            isDragging = true;
-            startX = e.clientX - translateX;
-            startY = e.clientY - translateY;
-            viewport.style.cursor = 'grabbing';
-        } else if (modalSlides.length > 1) {
-            isMouseSwiping = true;
-            mouseDownX = e.clientX;
-            mouseDownY = e.clientY;
-        }
+        if (currentScale > 1) { e.preventDefault(); isDragging = true; startX = e.clientX - translateX; startY = e.clientY - translateY; viewport.style.cursor = 'grabbing'; }
+        else if (modalSlides.length > 1) { isMouseSwiping = true; mouseDownX = e.clientX; mouseDownY = e.clientY; }
     });
-
     window.addEventListener('mousemove', (e) => {
-        if (isDragging && currentScale > 1) {
-            translateX = e.clientX - startX;
-            translateY = e.clientY - startY;
-            updateTransform(false);
-        }
+        if (isDragging && currentScale > 1) { translateX = e.clientX - startX; translateY = e.clientY - startY; updateTransform(false); }
     });
-
     window.addEventListener('mouseup', (e) => {
         const step = isWideLandscapeView() && modalSlides.length > 1 ? 2 : 1;
         if (isMouseSwiping && currentScale === 1 && modalSlides.length > 1) {
-            const dx = e.clientX - mouseDownX;
-            const dy = e.clientY - mouseDownY;
+            const dx = e.clientX - mouseDownX, dy = e.clientY - mouseDownY;
             if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                if (dx < 0 && modalCurrentIndex + step < modalSlides.length) {
-                    setModalSlide(modalCurrentIndex + step);
-                } else if (dx > 0 && modalCurrentIndex > 0) {
-                    setModalSlide(Math.max(0, modalCurrentIndex - step));
-                }
+                if (dx < 0 && modalCurrentIndex + step < modalSlides.length) setModalSlide(modalCurrentIndex + step);
+                else if (dx > 0 && modalCurrentIndex > 0) setModalSlide(Math.max(0, modalCurrentIndex - step));
             }
         }
-        isMouseSwiping = false;
-        isDragging = false;
-        viewport.style.cursor = 'default';
+        isMouseSwiping = false; isDragging = false; viewport.style.cursor = 'default';
     });
 }
 
@@ -1669,33 +1246,16 @@ function showToast(message, type = 'info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
     const toast = document.createElement('div');
-    
     const icon = type === 'delete' ? 'fa-trash-can' : 'fa-circle-check';
     const iconColor = type === 'delete' ? 'text-red-400' : 'text-emerald-400';
-
     toast.className = 'bg-gray-800/90 border border-gray-700/80 text-gray-100 text-xs py-2.5 px-4 rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-[-10px]';
     toast.innerHTML = `<i class="fa-solid ${icon} ${iconColor}"></i> <span>${escapeHtml(message)}</span>`;
-
     container.appendChild(toast);
-
-    setTimeout(() => {
-        toast.classList.remove('opacity-0', 'translate-y-[-10px]');
-    }, 10);
-
-    setTimeout(() => {
-        toast.classList.add('opacity-0', 'translate-y-[-10px]');
-        setTimeout(() => {
-            toast.remove();
-        }, 300);
-    }, 2500);
+    setTimeout(() => toast.classList.remove('opacity-0', 'translate-y-[-10px]'), 10);
+    setTimeout(() => { toast.classList.add('opacity-0', 'translate-y-[-10px]'); setTimeout(() => toast.remove(), 300); }, 2500);
 }
 
 function escapeHtml(str) {
     if (!str) return '';
-    return str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
