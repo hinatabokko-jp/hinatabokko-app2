@@ -32,16 +32,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&family=Noto+Sans+JP:wght@700;900&family=Zen+Maru+Gothic:wght@700;900&family=Potta+One&family=Dela+Gothic+One&family=Yuji+Boku&family=Hina+Mincho&family=Kiwi+Maru:wght@500;700&family=Shrikhand&display=swap" rel="stylesheet">
-    
-    <!-- Firebase SDK (Compat) -->
+
+    <!-- Firebase SDK (Compat) - Auth 追加 -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
-    
+
     <!-- QRCode Generator Library (qrcodejs) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <style>
-        /* Custom Font Definitions for Text Generator */
         @font-face {
             font-family: 'BananaSlip';
             src: url('YDWbananaslipplus.otf') format('opentype');
@@ -62,10 +62,10 @@
             touch-action: none;
         }
         .checkerboard {
-            background-image: 
-                linear-gradient(45deg, #1e293b 25%, transparent 25%), 
-                linear-gradient(-45deg, #1e293b 25%, transparent 25%), 
-                linear-gradient(45deg, transparent 75%, #1e293b 75%), 
+            background-image:
+                linear-gradient(45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1e293b 75%),
                 linear-gradient(-45deg, transparent 75%, #1e293b 75%);
             background-size: 16px 16px;
             background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
@@ -74,12 +74,11 @@
         .test-checkerboard {
             background-color: #ffffff;
         }
-        /* Text generator modal checkerboard */
         .text-checkerboard {
-            background-image: 
-                linear-gradient(45deg, #1e293b 25%, transparent 25%), 
-                linear-gradient(-45deg, #1e293b 25%, transparent 25%), 
-                linear-gradient(45deg, transparent 75%, #1e293b 75%), 
+            background-image:
+                linear-gradient(45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1e293b 75%),
                 linear-gradient(-45deg, transparent 75%, #1e293b 75%);
             background-size: 20px 20px;
             background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
@@ -125,6 +124,49 @@
 </head>
 <body class="bg-dark-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
 
+    <!-- 入室前あいことば画面（匿名認証＋部屋ID＝2人枠） -->
+    <div id="room-gate-modal" class="fixed inset-0 bg-dark-950/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-dark-900 border border-dark-800 rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-5">
+            <div class="flex items-center gap-3 border-b border-dark-800 pb-3.5">
+                <div class="bg-indigo-600 text-white p-2.5 rounded-2xl shadow-lg">
+                    <i class="fa-solid fa-key text-lg"></i>
+                </div>
+                <div>
+                    <h2 class="font-bold text-base text-slate-100">Canvas Share へ入室</h2>
+                    <p class="text-xs text-slate-400">あいことばを入力して部屋に入ります（最大2人）</p>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <label for="room-passcode-input" class="block text-xs font-bold text-slate-300">あいことば（部屋ID）</label>
+                <input
+                    id="room-passcode-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="例: hana-sora-2026"
+                    class="w-full bg-dark-950 border border-dark-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+                >
+                <p class="text-[11px] text-slate-400">英数字やハイフンなど、ふたりで決めた合言葉を入力してください。</p>
+            </div>
+
+            <div id="room-gate-status" class="text-xs text-slate-400 flex items-center gap-2">
+                <i class="fa-solid fa-circle-notch fa-spin text-indigo-400"></i>
+                <span>匿名認証を準備中...</span>
+            </div>
+
+            <div id="room-gate-error" class="hidden rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs px-3 py-2.5"></div>
+
+            <button
+                id="join-room-btn"
+                type="button"
+                class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl font-bold text-sm shadow-lg transition flex items-center justify-center gap-2"
+            >
+                <i class="fa-solid fa-door-open"></i>
+                <span>このあいことばで入室する</span>
+            </button>
+        </div>
+    </div>
+
     <!-- Header -->
     <header class="bg-dark-900 border-b border-dark-800 px-4 py-2.5 flex items-center justify-between shadow-lg shrink-0 z-10">
         <div class="flex items-center space-x-3">
@@ -132,22 +174,29 @@
                 <i class="fa-solid fa-palette text-base"></i>
             </div>
             <div>
-                <h1 class="font-bold text-sm sm:text-base text-slate-100 flex items-center gap-2">
-                    Canvas Share <span class="text-[10px] bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded-full border border-indigo-500/30">メッセージ送信スタイル</span>
+                <h1 class="font-bold text-sm sm:text-base text-slate-100 flex items-center gap-2 flex-wrap">
+                    Canvas Share
+                    <span class="text-[10px] bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded-full border border-indigo-500/30">メッセージ送信スタイル</span>
+                    <span id="current-room-badge" class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30">部屋: 未入室</span>
+                    <span id="current-slot-badge" class="text-[10px] bg-pink-500/20 text-pink-300 px-2 py-0.5 rounded-full border border-pink-500/30">枠: -</span>
                 </h1>
                 <p class="text-[11px] text-slate-400 hidden sm:block">描いた後に「反映」ボタンを押してキャンバスを共有</p>
             </div>
         </div>
         <div class="flex items-center space-x-2">
-            <button id="qr-modal-btn" class="px-2.5 py-1.5 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-slate-300 text-xs font-medium transition flex items-center gap-1.5">
+            <button id="change-room-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-slate-300 text-xs font-medium transition flex items-center gap-1.5" title="あいことばを変更">
+                <i class="fa-solid fa-key text-amber-400"></i>
+                <span class="hidden sm:inline">部屋変更</span>
+            </button>
+            <button id="qr-modal-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-slate-300 text-xs font-medium transition flex items-center gap-1.5">
                 <i class="fa-solid fa-qrcode text-emerald-400"></i>
                 <span class="hidden sm:inline">QRコード招待</span>
             </button>
-            <button id="help-btn" class="px-2.5 py-1.5 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-slate-300 text-xs font-medium transition flex items-center gap-1.5">
+            <button id="help-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-slate-300 text-xs font-medium transition flex items-center gap-1.5">
                 <i class="fa-solid fa-circle-question text-indigo-400"></i>
                 <span class="hidden sm:inline">使い方</span>
             </button>
-            <button id="view-history-tab-btn" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-lg shadow-indigo-600/20">
+            <button id="view-history-tab-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-lg shadow-indigo-600/20">
                 <i class="fa-solid fa-box-archive"></i>
                 <span>保存済み (<span id="stamp-count">0</span>)</span>
             </button>
@@ -156,7 +205,7 @@
 
     <!-- Main Content Layout -->
     <main class="flex-1 w-full px-2 sm:px-4 py-3 grid grid-cols-1 lg:grid-cols-2 gap-3 items-start max-w-[1500px] mx-auto">
-        
+
         <!-- ================= プレイヤーA (左側) ================= -->
         <div class="bg-dark-900 border border-dark-800 rounded-3xl p-3 sm:p-4 shadow-xl flex flex-col gap-2.5 relative w-full">
             <div class="flex items-center justify-between pb-1.5 border-b border-dark-800">
@@ -277,7 +326,7 @@
 
     </main>
 
-    <!-- Modals (Brush, Layer, Text Generator, History, Help, QR) -->
+    <!-- Modals (Brush, Text Generator, Layer, QR, History, Help) -->
     <div id="brush-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
         <div class="bg-dark-900 border border-dark-800 rounded-3xl shadow-2xl max-w-4xl w-full p-5 space-y-3 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-dark-800 pb-2.5">
@@ -352,9 +401,8 @@
                 <h3 class="font-bold text-slate-200 text-sm sm:text-base"><i class="fa-solid fa-font text-indigo-400 mr-2"></i>二重縁取りテキストメーカー (文字を入力)</h3>
                 <button onclick="closeModal('text-generator-modal')" class="text-slate-400 hover:text-slate-200 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            
+
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                <!-- Controls Column -->
                 <div class="lg:col-span-6 space-y-4 bg-slate-950/60 p-4 rounded-2xl border border-slate-800/80">
                     <div class="space-y-1.5">
                         <label class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
@@ -407,7 +455,6 @@
                         </div>
                     </div>
 
-                    <!-- Text Fill & Strokes -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div class="bg-slate-900 p-2.5 rounded-xl border border-slate-800 flex items-center gap-2">
                             <input type="color" id="tg-textColor" value="#000000" class="w-8 h-8 rounded bg-transparent border-0 cursor-pointer">
@@ -444,7 +491,6 @@
                     </div>
                 </div>
 
-                <!-- Preview Column -->
                 <div class="lg:col-span-6 space-y-4 flex flex-col items-center">
                     <div class="w-full flex justify-between items-center">
                         <span class="text-xs font-bold text-slate-300">プレビュー (キャンバスサイズ内最適化)</span>
@@ -567,5 +613,219 @@
 
     <!-- Application JavaScript -->
     <script src="canvas-share.js"></script>
+    <script>
+      (function () {
+        const STORAGE_KEY = "canvas_share_room_id";
+        const gateModal = document.getElementById("room-gate-modal");
+        const passcodeInput = document.getElementById("room-passcode-input");
+        const joinBtn = document.getElementById("join-room-btn");
+        const statusEl = document.getElementById("room-gate-status");
+        const errorEl = document.getElementById("room-gate-error");
+        const roomBadge = document.getElementById("current-room-badge");
+        const slotBadge = document.getElementById("current-slot-badge");
+        const changeRoomBtn = document.getElementById("change-room-btn");
+
+        let currentUser = null;
+        let currentRoomId = null;
+        let currentSlot = null;
+        let listenersAttached = false;
+
+        function sanitizeRoomId(raw) {
+          return String(raw || "")
+            .trim()
+            .replace(/[.#$/[\]]/g, "_")
+            .slice(0, 64);
+        }
+
+        function showGateError(msg) {
+          errorEl.textContent = msg;
+          errorEl.classList.remove("hidden");
+        }
+
+        function hideGateError() {
+          errorEl.textContent = "";
+          errorEl.classList.add("hidden");
+        }
+
+        function ensureAnonAuth() {
+          return new Promise((resolve, reject) => {
+            if (!window.firebase || !firebase.auth) {
+              reject(new Error("Firebase Auth SDK が読み込まれていません。"));
+              return;
+            }
+            const auth = firebase.auth();
+            const unsub = auth.onAuthStateChanged(async (user) => {
+              unsub();
+              if (user) {
+                resolve(user);
+                return;
+              }
+              try {
+                const cred = await auth.signInAnonymously();
+                resolve(cred.user);
+              } catch (err) {
+                reject(err);
+              }
+            });
+          });
+        }
+
+        function attachRoomListeners(roomId) {
+          if (!window.db) return;
+          if (listenersAttached && currentRoomId === roomId) return;
+
+          if (currentRoomId && currentRoomId !== roomId) {
+            ["a", "b"].forEach((prefix) => {
+              window.db.ref(`canvas_share_message_rooms/${currentRoomId}/${prefix}/syncedImage`).off();
+            });
+          }
+
+          currentRoomId = roomId;
+          listenersAttached = true;
+
+          if (typeof window.lastSyncedDataUrl === "object") {
+            window.lastSyncedDataUrl.a = null;
+            window.lastSyncedDataUrl.b = null;
+          }
+
+          ["a", "b"].forEach((prefix) => {
+            const syncRef = window.db.ref(`canvas_share_message_rooms/${roomId}/${prefix}/syncedImage`);
+            syncRef.on("value", (snapshot) => {
+              const dataUrl = snapshot.val();
+              if (!dataUrl) return;
+              if (window.lastSyncedDataUrl && window.lastSyncedDataUrl[prefix] === dataUrl) return;
+              if (window.lastSyncedDataUrl) window.lastSyncedDataUrl[prefix] = dataUrl;
+
+              const ws = window.workspaces && window.workspaces[prefix];
+              if (!ws) return;
+              const img = new Image();
+              img.onload = () => {
+                const targetLayer = ws.layers.find((l) => l.id === ws.activeLayerId) || ws.layers[ws.layers.length - 1];
+                if (targetLayer && targetLayer.ctx) {
+                  targetLayer.ctx.clearRect(0, 0, window.canvasWidth || 512, window.canvasHeight || 384);
+                  targetLayer.ctx.drawImage(img, 0, 0);
+                  if (typeof window.saveState === "function") window.saveState(prefix);
+                }
+              };
+              img.src = dataUrl;
+            });
+          });
+
+          // sendSyncCanvas を現在の roomId 向けにラップ
+          if (typeof window.sendSyncCanvas === "function" && !window.__roomWrappedSendSync) {
+            const origSend = window.sendSyncCanvas;
+            window.__roomWrappedSendSync = true;
+            window.sendSyncCanvas = function (prefix, silent = false) {
+              if (!currentRoomId) {
+                if (!silent) alert("先にあいことばを入力して入室してください。");
+                return;
+              }
+              const ws = window.workspaces[prefix];
+              const tempCvs = document.createElement("canvas");
+              tempCvs.width = window.canvasWidth || 512;
+              tempCvs.height = window.canvasHeight || 384;
+              const tCtx = tempCvs.getContext("2d");
+              ws.layers.forEach((l) => {
+                if (l.visible && l.canvas) {
+                  tCtx.globalAlpha = l.opacity;
+                  tCtx.drawImage(l.canvas, 0, 0);
+                }
+              });
+              const dataUrl = tempCvs.toDataURL("image/png");
+              if (dataUrl.length >= 2097152) {
+                if (!silent) alert("画像サイズが大きすぎて反映できません（2MB制限）。");
+                return;
+              }
+              if (window.lastSyncedDataUrl) window.lastSyncedDataUrl[prefix] = dataUrl;
+              window.db
+                .ref(`canvas_share_message_rooms/${currentRoomId}/${prefix}/syncedImage`)
+                .set(dataUrl)
+                .then(() => {
+                  if (!silent) alert(`プレイヤー${prefix.toUpperCase()}のキャンバスを反映しました！`);
+                })
+                .catch((err) => {
+                  if (!silent) alert("反映に失敗しました: " + err.message);
+                });
+            };
+          }
+        }
+
+        async function claimSlotAndJoin(rawPasscode) {
+          hideGateError();
+          const roomId = sanitizeRoomId(rawPasscode);
+          if (!roomId) {
+            showGateError("あいことばを入力してください。");
+            return;
+          }
+
+          joinBtn.disabled = true;
+          try {
+            if (!currentUser) {
+              currentUser = await ensureAnonAuth();
+            }
+            const uid = currentUser.uid;
+            const membersRef = window.db.ref(`canvas_share_message_rooms/${roomId}/members`);
+            const snap = await membersRef.get();
+            const members = snap.val() || {};
+
+            let slot = null;
+            if (members.a === uid) {
+              slot = "a";
+            } else if (members.b === uid) {
+              slot = "b";
+            } else if (!members.a) {
+              await window.db.ref(`canvas_share_message_rooms/${roomId}/members/a`).set(uid);
+              slot = "a";
+            } else if (!members.b) {
+              await window.db.ref(`canvas_share_message_rooms/${roomId}/members/b`).set(uid);
+              slot = "b";
+            } else {
+              showGateError("この部屋は満員（2人まで）です。管理画面から退室させるか、別のあいことばをお試しください。");
+              return;
+            }
+
+            currentSlot = slot;
+            localStorage.setItem(STORAGE_KEY, roomId);
+            if (roomBadge) roomBadge.textContent = `部屋: ${roomId}`;
+            if (slotBadge) slotBadge.textContent = `枠: ${slot.toUpperCase()}`;
+
+            attachRoomListeners(roomId);
+            gateModal.classList.add("hidden");
+          } catch (err) {
+            console.error(err);
+            showGateError("入室に失敗しました: " + (err.message || err));
+          } finally {
+            joinBtn.disabled = false;
+          }
+        }
+
+        joinBtn.addEventListener("click", () => claimSlotAndJoin(passcodeInput.value));
+        passcodeInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") claimSlotAndJoin(passcodeInput.value);
+        });
+        if (changeRoomBtn) {
+          changeRoomBtn.addEventListener("click", () => {
+            passcodeInput.value = currentRoomId || localStorage.getItem(STORAGE_KEY) || "";
+            hideGateError();
+            gateModal.classList.remove("hidden");
+          });
+        }
+
+        window.addEventListener("DOMContentLoaded", async () => {
+          const savedRoom = localStorage.getItem(STORAGE_KEY);
+          if (savedRoom) passcodeInput.value = savedRoom;
+          try {
+            currentUser = await ensureAnonAuth();
+            statusEl.innerHTML = `<i class="fa-solid fa-check-circle text-emerald-400"></i><span>匿名認証完了（UID: ${currentUser.uid.slice(0, 8)}...）</span>`;
+            if (savedRoom) {
+              await claimSlotAndJoin(savedRoom);
+            }
+          } catch (err) {
+            statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400"></i><span>認証準備に失敗しました</span>`;
+            showGateError("Firebaseコンソールで匿名認証（Anonymous）が有効になっているか確認してください。");
+          }
+        });
+      })();
+    </script>
 </body>
 </html>
