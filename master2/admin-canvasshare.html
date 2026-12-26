@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Canvas Share - 管理画面</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg-color: #0b0f19;
+      --surface-glass: rgba(19, 27, 46, 0.82);
+      --primary-gradient: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #3b82f6 100%);
+      --border-color: rgba(255, 255, 255, 0.09);
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-color);
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(168, 85, 247, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 90%, rgba(59, 130, 246, 0.12), transparent 42%);
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+    .glass-panel {
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-color);
+    }
+    .brand-gradient-text {
+      background: var(--primary-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-gradient-bg { background: var(--primary-gradient); }
+  </style>
+</head>
+<body class="min-h-screen w-full flex flex-col items-center justify-center p-3 sm:p-6">
+
+  <!-- 1. Googleログイン -->
+  <section id="admin-login-section" class="glass-panel w-full max-w-sm p-6 rounded-2xl shadow-2xl space-y-5">
+    <div class="flex items-center space-x-3 border-b border-white/10 pb-3.5">
+      <div class="w-10 h-10 rounded-xl brand-gradient-bg flex items-center justify-center text-white shadow-lg">
+        <i class="fa-solid fa-shield-halved text-sm"></i>
+      </div>
+      <div>
+        <h1 class="text-base font-bold text-slate-100">管理画面入室確認</h1>
+        <p class="text-[11px] font-extrabold tracking-wide brand-gradient-text">CANVAS SHARE ADMIN</p>
+      </div>
+    </div>
+    <div id="admin-login-error" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs px-3 py-2.5 text-center"></div>
+    <button id="google-login-btn" type="button" class="w-full bg-white hover:bg-slate-100 text-slate-900 font-bold py-2.5 px-4 rounded-xl text-sm shadow-lg transition flex items-center justify-center gap-2">
+      <i class="fa-brands fa-google text-indigo-600"></i>
+      <span>Googleでログイン</span>
+    </button>
+  </section>
+
+  <!-- 2. 管理パネル -->
+  <section id="admin-panel-section" class="hidden glass-panel w-full max-w-5xl p-4 sm:p-6 rounded-2xl shadow-2xl space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl brand-gradient-bg flex items-center justify-center text-white shadow-lg">
+          <i class="fa-solid fa-palette text-sm"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold text-slate-100">Canvas Share 管理画面</h1>
+          <p class="text-[11px] font-bold brand-gradient-text">ROOM &amp; MEMBER CONTROL</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-1.5 text-xs">
+          <div id="admin-display-name" class="font-bold text-slate-100">管理者</div>
+          <div id="admin-email" class="text-[10px] text-slate-400"></div>
+        </div>
+        <button id="btn-admin-logout" type="button" class="bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 px-3 py-2 rounded-xl text-xs font-bold">
+          ログアウト
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-xs font-semibold">
+        <span id="stat-rooms" class="px-2.5 py-1 rounded-full bg-white/10 text-slate-200">部屋 0</span>
+        <span id="stat-occupied" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300">入室中 0枠</span>
+      </div>
+      <input id="room-search-input" type="text" placeholder="部屋ID・UIDで検索..." class="w-full sm:w-64 px-3 py-1.5 bg-[#292930] border border-white/10 rounded-lg text-xs text-white outline-none focus:border-purple-500">
+    </div>
+
+    <div id="rooms-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="text-slate-400 text-sm text-center py-6 col-span-full">読み込み中...</div>
+    </div>
+  </section>
+
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-slate-100 border border-purple-500/80 px-4 py-2 rounded-full text-sm font-semibold"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    const ALLOWED_ADMIN_UID = "YOUR_ADMIN_UID_HERE"; // admin_memo.html と同じ管理者UIDを設定
+
+    const canvasShareFirebaseConfig = {
+      apiKey: "AIzaSyDKrAD162EYHWzB6hTR2vYUuQ7M41RjT8g",
+      authDomain: "canvas-share-b0784.firebaseapp.com",
+      databaseURL: "https://canvas-share-b0784-default-rtdb.firebaseio.com",
+      projectId: "canvas-share-b0784",
+      storageBucket: "canvas-share-b0784.firebasestorage.app",
+      messagingSenderId: "1034578016604",
+      appId: "1:1034578016604:web:79fefa67439c2a32cee999",
+      measurementId: "G-DWMNPSFTVB"
+    };
+
+    const app = initializeApp(canvasShareFirebaseConfig, "canvasShareAdminApp");
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    const loginSection = document.getElementById("admin-login-section");
+    const panelSection = document.getElementById("admin-panel-section");
+    const loginError = document.getElementById("admin-login-error");
+    const roomsListEl = document.getElementById("rooms-list");
+    const searchInput = document.getElementById("room-search-input");
+
+    let latestRooms = {};
+    let unsubRooms = null;
+
+    const showToast = (msg) => {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 2800);
+    };
+
+    const showError = (msg) => {
+      loginError.textContent = msg;
+      loginError.classList.remove("hidden");
+    };
+
+    const notifyParentResize = () => {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: "IFRAME_RESIZE",
+          source: "admin_canvasshare",
+          height: document.documentElement.scrollHeight
+        }, "*");
+      }
+    };
+
+    new ResizeObserver(notifyParentResize).observe(document.body);
+
+    document.getElementById("google-login-btn").addEventListener("click", async () => {
+      loginError.classList.add("hidden");
+      try {
+        const res = await signInWithPopup(auth, provider);
+        if (res.user.uid !== ALLOWED_ADMIN_UID) {
+          await signOut(auth);
+          showError(`このアカウント（UID: ${res.user.uid}）には管理権限がありません。`);
+        }
+      } catch (e) {
+        if (e?.code !== "auth/popup-closed-by-user") {
+          showError("ログイン失敗: " + (e?.message || e));
+        }
+      }
+    });
+
+    document.getElementById("btn-admin-logout").addEventListener("click", () => signOut(auth));
+
+    searchInput.addEventListener("input", () => renderRooms(latestRooms, searchInput.value));
+
+    onAuthStateChanged(auth, async (user) => {
+      if (unsubRooms) { unsubRooms(); unsubRooms = null; }
+      if (!user) {
+        panelSection.classList.add("hidden");
+        loginSection.classList.remove("hidden");
+        notifyParentResize();
+        return;
+      }
+      if (user.uid !== ALLOWED_ADMIN_UID) {
+        await signOut(auth).catch(() => {});
+        panelSection.classList.add("hidden");
+        loginSection.classList.remove("hidden");
+        showError(`このアカウント（UID: ${user.uid}）には管理権限がありません。`);
+        return;
+      }
+      document.getElementById("admin-display-name").textContent = user.displayName || "管理者";
+      document.getElementById("admin-email").textContent = user.email || user.uid;
+      loginSection.classList.add("hidden");
+      panelSection.classList.remove("hidden");
+
+      const roomsRef = ref(db, "canvas_share_message_rooms");
+      unsubRooms = onValue(roomsRef, (snap) => {
+        latestRooms = snap.val() || {};
+        renderRooms(latestRooms, searchInput.value);
+        notifyParentResize();
+      }, (err) => {
+        roomsListEl.innerHTML = `<div class="text-rose-300 text-xs col-span-full text-center py-4">取得エラー: ${err.message}</div>`;
+      });
+    });
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function renderRooms(rooms, keyword = "") {
+      const q = keyword.trim().toLowerCase();
+      const entries = Object.entries(rooms).filter(([roomId, data]) => {
+        if (!q) return true;
+        const m = data?.members || {};
+        return roomId.toLowerCase().includes(q) ||
+          String(m.a || "").toLowerCase().includes(q) ||
+          String(m.b || "").toLowerCase().includes(q);
+      });
+
+      let occupied = 0;
+      Object.values(rooms).forEach((d) => {
+        if (d?.members?.a) occupied++;
+        if (d?.members?.b) occupied++;
+      });
+
+      document.getElementById("stat-rooms").textContent = `部屋 ${Object.keys(rooms).length}`;
+      document.getElementById("stat-occupied").textContent = `入室中 ${occupied}枠`;
+
+      if (!entries.length) {
+        roomsListEl.innerHTML = '<div class="text-slate-400 text-sm text-center py-6 col-span-full">該当する部屋がありません</div>';
+        return;
+      }
+
+      roomsListEl.innerHTML = "";
+      entries.forEach(([roomId, data]) => {
+        const members = data?.members || {};
+        const card = document.createElement("div");
+        card.className = "bg-white/[0.03] border border-white/10 rounded-xl p-4 space-y-3";
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold text-sm text-slate-100 truncate"><i class="fa-solid fa-door-open text-purple-400 mr-1.5"></i>${esc(roomId)}</div>
+            <button type="button" class="btn-del-room px-2.5 py-1 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-300 text-xs font-bold">部屋削除</button>
+          </div>
+          <div class="space-y-2 text-xs">
+            ${["a", "b"].map((slot) => {
+              const uid = members[slot];
+              const imgUrl = data?.[slot]?.syncedImage;
+              return `
+                <div class="flex items-center justify-between gap-2 bg-black/25 rounded-lg p-2.5 border border-white/5">
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-200">枠 ${slot.toUpperCase()}：${uid ? '<span class="text-emerald-300">入室中</span>' : '<span class="text-slate-500">空き</span>'}</div>
+                    <div class="text-[11px] font-mono text-slate-400 truncate">${uid ? esc(uid) : "-"}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${imgUrl ? `<button type="button" data-slot="${slot}" class="btn-clear-img px-2 py-1 rounded bg-amber-600/20 text-amber-300 border border-amber-500/30 font-bold">絵消去</button>` : ""}
+                    ${uid ? `<button type="button" data-slot="${slot}" class="btn-kick px-2 py-1 rounded bg-rose-600/20 text-rose-300 border border-rose-500/30 font-bold">退室</button>` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+
+        card.querySelector(".btn-del-room").addEventListener("click", async () => {
+          if (!confirm(`部屋「${roomId}」を削除しますか？`)) return;
+          await remove(ref(db, `canvas_share_message_rooms/${roomId}`));
+          showToast(`部屋「${roomId}」を削除しました`);
+        });
+
+        card.querySelectorAll(".btn-kick").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const slot = btn.dataset.slot;
+            await remove(ref(db, `canvas_share_message_rooms/${roomId}/members/${slot}`));
+            showToast(`${roomId} の枠 ${slot.toUpperCase()} を退室させました`);
+          });
+        });
+
+        card.querySelectorAll(".btn-clear-img").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const slot = btn.dataset.slot;
+            await remove(ref(db, `canvas_share_message_rooms/${roomId}/${slot}/syncedImage`));
+            showToast(`${roomId} の枠 ${slot.toUpperCase()} の絵を消去しました`);
+          });
+        });
+
+        roomsListEl.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>
