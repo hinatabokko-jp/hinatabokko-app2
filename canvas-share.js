@@ -9,11 +9,46 @@ const firebaseConfig = {
     measurementId: "G-DWMNPSFTVB"
 };
 
+const MAX_SYNCED_IMAGE_LENGTH = 2097152;
+const STORAGE_ARTWORKS_KEY = "canvas_share_artworks";
+
 let db = null;
+let auth = null;
+let authReadyPromise = null;
+let currentRoomId = null;
+let currentMemberSlot = null;
+let activeSyncListeners = {};
+const lastSyncedDataUrl = { a: null, b: null };
+
 try {
-    if (firebaseConfig.apiKey && !firebase.apps.length) {
+    if (firebaseConfig.apiKey && window.firebase && !firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
         db = firebase.database();
+        if (firebase.auth) {
+            auth = firebase.auth();
+            authReadyPromise = new Promise((resolve) => {
+                let settled = false;
+                const finish = (user) => {
+                    if (!settled) {
+                        settled = true;
+                        resolve(user || null);
+                    }
+                };
+                auth.onAuthStateChanged(async (user) => {
+                    if (user) {
+                        finish(user);
+                        return;
+                    }
+                    try {
+                        const cred = await auth.signInAnonymously();
+                        finish(cred.user);
+                    } catch (err) {
+                        console.error("匿名認証エラー:", err);
+                        finish(null);
+                    }
+                });
+            });
+        }
     }
 } catch (e) {
     console.log("Firebase初期化エラー:", e);
@@ -23,10 +58,22 @@ const canvasWidth = 512;
 const canvasHeight = 384;
 let currentActiveUser = 'a';
 
+function sanitizeRoomId(raw) {
+    return String(raw || "")
+        .trim()
+        .replace(/[.#$/[\]]/g, "_")
+        .slice(0, 64);
+}
+
+function getRoomSyncPath(roomId, prefix) {
+    const safeRoom = sanitizeRoomId(roomId) || "room_v1";
+    return `canvas_share_message_rooms/${safeRoom}/${prefix}/syncedImage`;
+}
+
 const createDefaultLayers = () => {
     const l1Canvas = document.createElement('canvas');
     l1Canvas.width = canvasWidth; l1Canvas.height = canvasHeight;
-    
+
     const l2Canvas = document.createElement('canvas');
     l2Canvas.width = canvasWidth; l2Canvas.height = canvasHeight;
     const l2Ctx = l2Canvas.getContext('2d', { willReadFrequently: true });
@@ -101,17 +148,33 @@ function initWorkspace(prefix) {
         setupDrawingEvents(prefix, container);
         container.dataset.initialized = "true";
     }
-
-    if (db) {
-        listenSyncedCanvas(prefix);
-    }
 }
 
-function listenSyncedCanvas(prefix) {
-    const syncRef = db.ref(`canvas_share_message_rooms/room_v1/${prefix}/syncedImage`);
-    syncRef.on('value', (snapshot) => {
+function detachRoomListeners() {
+    Object.entries(activeSyncListeners).forEach(([key, entry]) => {
+        if (entry && entry.ref && entry.callback) {
+            entry.ref.off('value', entry.callback);
+        }
+        delete activeSyncListeners[key];
+    });
+}
+
+async function listenSyncedCanvas(prefix, roomId = currentRoomId) {
+    if (!db) return;
+    if (authReadyPromise) {
+        const user = await authReadyPromise;
+        if (!user) return;
+    }
+
+    const safeRoom = sanitizeRoomId(roomId) || "room_v1";
+    const listenerKey = `${safeRoom}:${prefix}`;
+    if (activeSyncListeners[listenerKey]) return;
+
+    const syncRef = db.ref(getRoomSyncPath(safeRoom, prefix));
+    const callback = (snapshot) => {
         const dataUrl = snapshot.val();
-        if (!dataUrl) return;
+        if (!dataUrl || dataUrl === lastSyncedDataUrl[prefix]) return;
+        lastSyncedDataUrl[prefix] = dataUrl;
 
         const ws = workspaces[prefix];
         const img = new Image();
@@ -124,10 +187,15 @@ function listenSyncedCanvas(prefix) {
             }
         };
         img.src = dataUrl;
+    };
+
+    syncRef.on('value', callback, (err) => {
+        console.error(`受信エラー (${safeRoom}/${prefix}):`, err);
     });
+    activeSyncListeners[listenerKey] = { ref: syncRef, callback };
 }
 
-function sendSyncCanvas(prefix, silent = false) {
+async function sendSyncCanvas(prefix, silent = false) {
     const ws = workspaces[prefix];
     const tempCvs = document.createElement('canvas');
     tempCvs.width = canvasWidth; tempCvs.height = canvasHeight;
@@ -140,19 +208,91 @@ function sendSyncCanvas(prefix, silent = false) {
     });
 
     const dataUrl = tempCvs.toDataURL('image/png');
-
-    if (db) {
-        db.ref(`canvas_share_message_rooms/room_v1/${prefix}/syncedImage`).set(dataUrl)
-            .then(() => {
-                if (!silent) alert(`プレイヤー${prefix.toUpperCase()}のキャンバスを反映しました！`);
-            })
-            .catch((err) => {
-                if (!silent) alert("反映に失敗しました: " + err.message);
-            });
-    } else if (!silent) {
-        alert("Firebaseが設定されていないため、この環境では同期されません。");
+    if (dataUrl.length >= MAX_SYNCED_IMAGE_LENGTH) {
+        if (!silent) alert("画像サイズが大きすぎて反映できません（2MB制限）。");
+        return;
     }
+
+    if (!db) {
+        if (!silent) alert("Firebaseが設定されていないため、この環境では同期されません。");
+        return;
+    }
+
+    const user = authReadyPromise ? await authReadyPromise : auth?.currentUser;
+    if (!user) {
+        if (!silent) alert("認証が完了していないため反映できません。");
+        return;
+    }
+
+    const safeRoom = sanitizeRoomId(currentRoomId) || "room_v1";
+    lastSyncedDataUrl[prefix] = dataUrl;
+
+    db.ref(getRoomSyncPath(safeRoom, prefix)).set(dataUrl)
+        .then(() => {
+            if (!silent) alert(`プレイヤー${prefix.toUpperCase()}のキャンバスを反映しました！`);
+        })
+        .catch((err) => {
+            if (!silent) alert("反映に失敗しました: " + err.message);
+        });
 }
+
+async function enterRoomWithPasscode(rawPasscode) {
+    const safeRoom = sanitizeRoomId(rawPasscode);
+    if (!safeRoom) {
+        throw new Error("あいことばを入力してください。");
+    }
+    if (!db) {
+        throw new Error("Firebaseデータベースが初期化されていません。");
+    }
+
+    const user = authReadyPromise ? await authReadyPromise : auth?.currentUser;
+    if (!user) {
+        throw new Error("匿名認証が完了していません。");
+    }
+
+    const uid = user.uid;
+    const membersRef = db.ref(`canvas_share_message_rooms/${safeRoom}/members`);
+    const snap = await membersRef.get();
+    const members = snap.val() || {};
+
+    let slot = null;
+    if (members.a === uid) {
+        slot = 'a';
+    } else if (members.b === uid) {
+        slot = 'b';
+    } else if (!members.a) {
+        await db.ref(`canvas_share_message_rooms/${safeRoom}/members/a`).set(uid);
+        slot = 'a';
+    } else if (!members.b) {
+        await db.ref(`canvas_share_message_rooms/${safeRoom}/members/b`).set(uid);
+        slot = 'b';
+    } else {
+        throw new Error("この部屋は満員（2人まで）です。管理画面から退室させるか、別のあいことばをお試しください。");
+    }
+
+    if (currentRoomId !== safeRoom) {
+        detachRoomListeners();
+        lastSyncedDataUrl.a = null;
+        lastSyncedDataUrl.b = null;
+    }
+
+    currentRoomId = safeRoom;
+    currentMemberSlot = slot;
+
+    await Promise.all([
+        listenSyncedCanvas('a', safeRoom),
+        listenSyncedCanvas('b', safeRoom)
+    ]);
+
+    return { roomId: safeRoom, slot, uid };
+}
+
+window.CanvasShareRoom = {
+    getAuthUser: async () => (authReadyPromise ? await authReadyPromise : auth?.currentUser || null),
+    enterRoomWithPasscode,
+    getCurrentRoom: () => ({ roomId: currentRoomId, slot: currentMemberSlot }),
+    sanitizeRoomId
+};
 
 // ==========================================
 // 描画・選択・移動イベント処理
@@ -178,6 +318,7 @@ function setupDrawingEvents(prefix, wrapper) {
     };
 
     const startAction = (e) => {
+        currentActiveUser = prefix;
         const coords = getCoords(e);
         const ws = workspaces[prefix];
         const activeLayer = ws.layers.find(l => l.id === ws.activeLayerId);
@@ -494,7 +635,7 @@ function renderBrushStroke(ws, ctx, x1, y1, x2, y2, speed = 5) {
         case 'calligraphy':
             renderCalligraphyPath(ws, ctx, [{x: x1, y: y1}, {x: x2, y: y2}]);
             break;
-        case 'airbrush':
+        case 'airbrush': {
             const dist = Math.hypot(x2 - x1, y2 - y1);
             const steps = Math.max(1, Math.floor(dist));
             for (let i = 0; i <= steps; i++) {
@@ -503,35 +644,32 @@ function renderBrushStroke(ws, ctx, x1, y1, x2, y2, speed = 5) {
                 for (let j = 0; j < 6; j++) {
                     const angle = Math.random() * Math.PI * 2;
                     const r = Math.random() * (ws.size * 1.2);
-                    ctx.fillRect(cx + Math.cos(angle)*r, cy + Math.sin(angle)*r, 1.2, 1.2);
+                    ctx.fillRect(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r, 1.2, 1.2);
                 }
             }
             break;
-        case 'crayon':
+        }
+        case 'crayon': {
             const cDist = Math.hypot(x2 - x1, y2 - y1);
             const cSteps = Math.max(1, Math.floor(cDist));
             const radius = Math.max(2, ws.size * 0.9);
-            
-            ctx.globalAlpha = Math.min(1, ws.opacity * 0.55);
-
             for (let i = 0; i <= cSteps; i++) {
                 const t = cSteps === 0 ? 0 : i / cSteps;
                 const cx = x1 + (x2 - x1) * t;
                 const cy = y1 + (y2 - y1) * t;
-                
                 const particleCount = Math.max(4, Math.floor(radius * 1.8));
                 for (let p = 0; p < particleCount; p++) {
                     const angle = Math.random() * Math.PI * 2;
                     const r = Math.pow(Math.random(), 0.7) * radius;
                     const px = cx + Math.cos(angle) * r;
                     const py = cy + Math.sin(angle) * r;
-                    
                     const pSize = Math.random() * 1.4 + 0.8;
                     ctx.globalAlpha = ws.opacity * (0.3 + Math.random() * 0.5);
                     ctx.fillRect(px, py, pSize, pSize);
                 }
             }
             break;
+        }
         case 'marker':
             ctx.globalAlpha = ws.opacity * 0.4;
             ctx.lineWidth = Math.max(2, ws.size * 1.6);
@@ -546,21 +684,19 @@ function renderBrushStroke(ws, ctx, x1, y1, x2, y2, speed = 5) {
             ctx.globalAlpha = ws.opacity * 0.8;
             ctx.lineWidth = Math.max(1, ws.size * 0.4);
             ctx.beginPath();
-            ctx.moveTo(x1 + (Math.random()-0.5)*1.5, y1 + (Math.random()-0.5)*1.5);
+            ctx.moveTo(x1 + (Math.random() - 0.5) * 1.5, y1 + (Math.random() - 0.5) * 1.5);
             ctx.lineTo(x2, y2);
             ctx.stroke();
             break;
         case 'watercolor':
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-
             ctx.globalAlpha = ws.opacity * 0.12;
             ctx.lineWidth = Math.max(4, ws.size * 1.4);
             ctx.beginPath();
             ctx.moveTo(x1, y1);
             ctx.lineTo(x2, y2);
             ctx.stroke();
-
             ctx.globalAlpha = ws.opacity * 0.28;
             ctx.lineWidth = Math.max(2, ws.size * 0.8);
             ctx.beginPath();
@@ -568,18 +704,16 @@ function renderBrushStroke(ws, ctx, x1, y1, x2, y2, speed = 5) {
             ctx.lineTo(x2, y2);
             ctx.stroke();
             break;
-        case 'brush':
+        case 'brush': {
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             const dynamicSize = Math.max(1.5, ws.size * Math.max(0.2, 1.8 - Math.min(speed * 0.08, 1.2)));
             ctx.lineWidth = dynamicSize;
             ctx.globalAlpha = Math.min(1, ws.opacity * (1.1 - Math.min(speed * 0.03, 0.4)));
-            
             ctx.beginPath();
             ctx.moveTo(x1, y1);
             ctx.lineTo(x2, y2);
             ctx.stroke();
-
             if (ws.size > 4) {
                 ctx.globalAlpha *= 0.4;
                 ctx.lineWidth = dynamicSize * 0.5;
@@ -589,6 +723,7 @@ function renderBrushStroke(ws, ctx, x1, y1, x2, y2, speed = 5) {
                 ctx.stroke();
             }
             break;
+        }
         default:
             ctx.lineWidth = ws.size;
             ctx.lineCap = 'round';
@@ -628,9 +763,9 @@ function floodFill(prefix, startX, startY, fillColorHex, opacity) {
         visited[idx] = 1;
 
         const currIdx = idx * 4;
-        if (data[currIdx] === startR && data[currIdx+1] === startG && data[currIdx+2] === startB && data[currIdx+3] === startA) {
-            data[currIdx] = r; data[currIdx+1] = g; data[currIdx+2] = b; data[currIdx+3] = Math.round(opacity * 255);
-            queue.push([x+1, y], [x-1, y], [x, y+1], [x, y-1]);
+        if (data[currIdx] === startR && data[currIdx + 1] === startG && data[currIdx + 2] === startB && data[currIdx + 3] === startA) {
+            data[currIdx] = r; data[currIdx + 1] = g; data[currIdx + 2] = b; data[currIdx + 3] = Math.round(opacity * 255);
+            queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
         }
     }
     ctx.putImageData(imgData, 0, 0);
@@ -638,12 +773,7 @@ function floodFill(prefix, startX, startY, fillColorHex, opacity) {
 
 function saveState(prefix) {
     const ws = workspaces[prefix];
-    const snapshot = ws.layers.map(l => {
-        if (l.ctx) {
-            return l.ctx.getImageData(0, 0, canvasWidth, canvasHeight);
-        }
-        return null;
-    });
+    const snapshot = ws.layers.map(l => (l.ctx ? l.ctx.getImageData(0, 0, canvasWidth, canvasHeight) : null));
     ws.history.push(snapshot);
     if (ws.history.length > 20) ws.history.shift();
     ws.redoStack = [];
@@ -664,6 +794,55 @@ function updateColorIndicator(prefix) {
     if (indicator) {
         indicator.style.backgroundColor = ws.color;
     }
+}
+
+function getSavedStamps() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_ARTWORKS_KEY) || '[]');
+        return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function updateStampCount() {
+    const el = document.getElementById('stamp-count');
+    if (el) {
+        el.textContent = String(getSavedStamps().length);
+    }
+}
+
+function renderSavedStamps() {
+    const grid = document.getElementById('saved-stamps-grid');
+    if (!grid) return;
+    const stamps = getSavedStamps();
+    grid.innerHTML = '';
+
+    if (stamps.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-center text-slate-400 text-xs py-8">保存された作品はありません</div>';
+        return;
+    }
+
+    stamps.forEach((stamp) => {
+        const card = document.createElement('div');
+        card.className = 'bg-dark-950 border border-dark-800 rounded-2xl p-2.5 flex flex-col gap-2';
+        card.innerHTML = `
+            <img src="${stamp.dataUrl}" alt="${stamp.title}" class="w-full aspect-[4/3] object-cover rounded-xl bg-white">
+            <div class="text-xs font-bold text-slate-200 truncate">${stamp.title}</div>
+            <div class="text-[10px] text-slate-500">${stamp.date || ''}</div>
+            <div class="flex gap-1.5">
+                <a href="${stamp.dataUrl}" download="${stamp.title}.png" class="flex-1 text-center py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[11px] font-bold">DL</a>
+                <button type="button" data-id="${stamp.id}" class="btn-del-stamp px-2.5 py-1.5 bg-rose-600/20 text-rose-300 border border-rose-500/30 rounded-lg text-[11px] font-bold">削除</button>
+            </div>
+        `;
+        card.querySelector('.btn-del-stamp').addEventListener('click', () => {
+            const next = getSavedStamps().filter(item => item.id !== stamp.id);
+            localStorage.setItem(STORAGE_ARTWORKS_KEY, JSON.stringify(next));
+            updateStampCount();
+            renderSavedStamps();
+        });
+        grid.appendChild(card);
+    });
 }
 
 ['a', 'b'].forEach(prefix => {
@@ -722,6 +901,7 @@ function updateColorIndicator(prefix) {
             btn.classList.add(prefix === 'a' ? 'bg-indigo-600' : 'bg-pink-600', 'text-white', 'shadow');
             btn.classList.remove('text-slate-400', 'hover:text-white', 'hover:bg-dark-800');
             workspaces[prefix].tool = btn.getAttribute('data-tool');
+            currentActiveUser = prefix;
         });
     });
 
@@ -740,10 +920,11 @@ function updateColorIndicator(prefix) {
                 }
             });
 
-            const stamps = JSON.parse(localStorage.getItem('canvas_share_artworks') || '[]');
+            const stamps = getSavedStamps();
             stamps.unshift({ id: Date.now(), title, dataUrl: tempCvs.toDataURL('image/png'), date: new Date().toLocaleDateString() });
-            localStorage.setItem('canvas_share_artworks', JSON.stringify(stamps));
+            localStorage.setItem(STORAGE_ARTWORKS_KEY, JSON.stringify(stamps));
             updateStampCount();
+            renderSavedStamps();
             alert(`作品「${title}」を保存しました！`);
         });
     }
@@ -797,11 +978,9 @@ function drawTextWithLetterSpacing(ctx, text, x, y, align, spacing, drawAction) 
         totalWidth += ctx.measureText(text[i]).width + (i < text.length - 1 ? spacing : 0);
     }
     let currentX = x;
-    if (align === 'center') {
-        currentX = x - (totalWidth / 2);
-    } else if (align === 'right') {
-        currentX = x - totalWidth;
-    }
+    if (align === 'center') currentX = x - (totalWidth / 2);
+    else if (align === 'right') currentX = x - totalWidth;
+
     for (let i = 0; i < text.length; i++) {
         const char = text[i];
         drawAction(char, currentX, y);
@@ -840,7 +1019,6 @@ function renderTextGeneratorPreview() {
 
     lines.forEach((line, index) => {
         const currentY = startY + (index * lineHeightPx);
-
         const s2W = parseInt(tgStroke2Width.value, 10);
         const s1W = parseInt(tgStroke1Width.value, 10);
         const totalStroke = s1W + s2W;
@@ -853,7 +1031,6 @@ function renderTextGeneratorPreview() {
                 tgCtx.strokeText(txt, cx, cy);
             });
         }
-
         if (s1W > 0) {
             tgCtx.lineWidth = s1W * 2;
             tgCtx.strokeStyle = tgStroke1Color.value;
@@ -863,7 +1040,6 @@ function renderTextGeneratorPreview() {
                 tgCtx.strokeText(txt, cx, cy);
             });
         }
-
         tgCtx.fillStyle = tgTextColor.value;
         drawTextWithLetterSpacing(tgCtx, line, startX, currentY, align, lSpacing, (txt, cx, cy) => {
             tgCtx.fillText(txt, cx, cy);
@@ -894,9 +1070,7 @@ window.copyGeneratedTextToClipboard = async function() {
                         new ClipboardItem({ 'image/png': blob })
                     ]);
                     copyBtn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> コピーしました！';
-                    setTimeout(() => {
-                        copyBtn.innerHTML = originalHTML;
-                    }, 2000);
+                    setTimeout(() => { copyBtn.innerHTML = originalHTML; }, 2000);
                     resolve(blob);
                 } catch (err) {
                     reject(err);
@@ -922,15 +1096,10 @@ window.pasteGeneratedTextToCanvas = async function() {
                 const activeLayer = ws.layers.find(l => l.id === ws.activeLayerId);
                 if (!activeLayer) return;
                 saveState(currentActiveUser);
-                
-                const pW = img.width;
-                const pH = img.height;
-                const drawX = Math.floor((canvasWidth - pW) / 2);
-                const drawY = Math.floor((canvasHeight - pH) / 2);
-                
+                const drawX = Math.floor((canvasWidth - img.width) / 2);
+                const drawY = Math.floor((canvasHeight - img.height) / 2);
                 activeLayer.ctx.drawImage(img, drawX, drawY);
                 saveState(currentActiveUser);
-                
                 closeModal('text-generator-modal');
                 alert(`プレイヤー${currentActiveUser.toUpperCase()}のキャンバスにテキストを貼り付けました！`);
             };
@@ -946,25 +1115,20 @@ window.pasteGeneratedTextToCanvas = async function() {
 window.addModalLayerAndPaste = function() {
     const ws = workspaces[currentActiveUser];
     const newId = ws.layers.length + 1;
-    const newLayer = {
+    const cvs = document.createElement('canvas');
+    cvs.width = canvasWidth;
+    cvs.height = canvasHeight;
+    ws.layers.push({
         id: newId,
         name: `レイヤー ${newId}`,
         visible: true,
         opacity: 1,
-        canvas: null,
-        ctx: null
-    };
-    const cvs = document.createElement('canvas');
-    cvs.width = canvasWidth;
-    cvs.height = canvasHeight;
-    newLayer.canvas = cvs;
-    newLayer.ctx = cvs.getContext('2d', { willReadFrequently: true });
-
-    ws.layers.push(newLayer);
+        canvas: cvs,
+        ctx: cvs.getContext('2d', { willReadFrequently: true })
+    });
     ws.activeLayerId = newId;
-
     initWorkspace(currentActiveUser);
-    alert(`最上層に「${newLayer.name}」を追加し、選択状態にしました！`);
+    alert(`最上層に「レイヤー ${newId}」を追加し、選択状態にしました！`);
 };
 
 [tgTextInput, tgFontFamily, tgFontSize, tgTextAlign, tgLineHeight, tgLetterSpacing, tgTextColor, tgStroke1Color, tgStroke2Color, tgStroke1Width, tgStroke2Width].forEach(el => {
@@ -1007,9 +1171,7 @@ function initTestCanvas() {
     const start = (e) => {
         const coords = getCoords(e);
         isTestDrawing = true;
-        lastX = coords.x;
-        lastY = coords.y;
-        lastSpeed = 0;
+        lastX = coords.x; lastY = coords.y; lastSpeed = 0;
         testPoints = [{x: coords.x, y: coords.y}];
         renderBrushStroke(workspaces[currentActiveUser], testCtx, coords.x, coords.y, coords.x, coords.y, 0);
     };
@@ -1018,16 +1180,13 @@ function initTestCanvas() {
         if (!isTestDrawing) return;
         const coords = getCoords(e);
         const ws = workspaces[currentActiveUser];
-        const dx = coords.x - lastX;
-        const dy = coords.y - lastY;
-        const dist = Math.hypot(dx, dy);
+        const dist = Math.hypot(coords.x - lastX, coords.y - lastY);
 
         if (ws.shape === 'calligraphy') {
             if (dist >= 1.5) {
                 testPoints.push({x: coords.x, y: coords.y});
-                lastX = coords.x;
-                lastY = coords.y;
-                renderCalligraphySegment(ws, testCtx, testPoints[testPoints.length-2], testPoints[testPoints.length-1]);
+                lastX = coords.x; lastY = coords.y;
+                renderCalligraphySegment(ws, testCtx, testPoints[testPoints.length - 2], testPoints[testPoints.length - 1]);
             }
             return;
         }
@@ -1035,15 +1194,13 @@ function initTestCanvas() {
         const speed = dist;
         const currentSpeed = lastSpeed * 0.7 + speed * 0.3;
         lastSpeed = currentSpeed;
-
         renderBrushStroke(ws, testCtx, lastX, lastY, coords.x, coords.y, currentSpeed);
-        lastX = coords.x;
-        lastY = coords.y;
+        lastX = coords.x; lastY = coords.y;
     };
 
-    const end = () => { 
-        isTestDrawing = false; 
-        lastSpeed = 0; 
+    const end = () => {
+        isTestDrawing = false;
+        lastSpeed = 0;
         if (workspaces[currentActiveUser].shape === 'calligraphy' && testPoints.length > 0) {
             renderCalligraphyPath(workspaces[currentActiveUser], testCtx, testPoints);
         }
@@ -1060,11 +1217,7 @@ function initTestCanvas() {
     wrapper.dataset.initialized = "true";
 }
 
-window.clearTestCanvas = function() {
-    if (testCtx) {
-        testCtx.clearRect(0, 0, testWidth, testHeight);
-    }
-};
+window.clearTestCanvas = () => { if (testCtx) testCtx.clearRect(0, 0, testWidth, testHeight); };
 
 window.openBrushModalFor = function(prefix) {
     currentActiveUser = prefix;
@@ -1080,7 +1233,7 @@ window.openBrushModalFor = function(prefix) {
     if (sizeVal) sizeVal.textContent = ws.size + 'px';
     if (modalOpacity) modalOpacity.value = ws.opacity;
     if (opacityVal) opacityVal.textContent = Math.round(ws.opacity * 100) + '%';
-    
+
     updateBrushShapeUI(ws.shape);
     openModal('brush-modal');
     setTimeout(initTestCanvas, 50);
@@ -1092,36 +1245,37 @@ window.openLayerModalFor = function(prefix) {
     openModal('layer-modal');
 };
 
-window.openModal = function(id) {
+window.openModal = (id) => {
     const m = document.getElementById(id);
     if (m) m.classList.remove('hidden');
+    if (id === 'history-modal') renderSavedStamps();
 };
 
-window.closeModal = function(id) {
+window.closeModal = (id) => {
     const m = document.getElementById(id);
     if (m) m.classList.add('hidden');
 };
 
-window.setBrushColor = function(color) {
+window.setBrushColor = (color) => {
     workspaces[currentActiveUser].color = color;
     const modalColor = document.getElementById('modal-color');
     if (modalColor) modalColor.value = color;
     updateColorIndicator(currentActiveUser);
 };
 
-window.setBrushSize = function(size) {
-    workspaces[currentActiveUser].size = parseInt(size);
+window.setBrushSize = (size) => {
+    workspaces[currentActiveUser].size = parseInt(size, 10);
     const sizeVal = document.getElementById('brush-size-val');
     if (sizeVal) sizeVal.textContent = size + 'px';
 };
 
-window.setBrushOpacity = function(opacity) {
+window.setBrushOpacity = (opacity) => {
     workspaces[currentActiveUser].opacity = parseFloat(opacity);
     const opacityVal = document.getElementById('brush-opacity-val');
     if (opacityVal) opacityVal.textContent = Math.round(opacity * 100) + '%';
 };
 
-window.setBrushShape = function(shape) {
+window.setBrushShape = (shape) => {
     workspaces[currentActiveUser].shape = shape;
     updateBrushShapeUI(shape);
 };
@@ -1130,11 +1284,9 @@ function updateBrushShapeUI(activeShape) {
     ['normal', 'calligraphy', 'airbrush', 'crayon', 'marker', 'pencil', 'watercolor', 'brush'].forEach(s => {
         const btn = document.getElementById(`shape-${s}`);
         if (btn) {
-            if (s === activeShape) {
-                btn.className = "p-2 rounded-xl border border-indigo-500 bg-indigo-950/60 text-indigo-300 text-xs font-bold text-left transition flex items-center space-x-2";
-            } else {
-                btn.className = "p-2 rounded-xl border border-dark-700 bg-dark-800 hover:bg-dark-700 text-slate-300 text-xs font-bold text-left transition flex items-center space-x-2";
-            }
+            btn.className = s === activeShape
+                ? "p-2 rounded-xl border border-indigo-500 bg-indigo-950/60 text-indigo-300 text-xs font-bold text-left transition flex items-center space-x-2"
+                : "p-2 rounded-xl border border-dark-700 bg-dark-800 hover:bg-dark-700 text-slate-300 text-xs font-bold text-left transition flex items-center space-x-2";
         }
     });
 }
@@ -1166,41 +1318,27 @@ window.renderLayerList = function() {
 window.addNewLayer = function() {
     const ws = workspaces[currentActiveUser];
     const newId = ws.layers.length + 1;
-    ws.layers.push({ id: newId, name: `レイヤー ${newId}`, visible: true, opacity: 1, canvas: null, ctx: null });
     const cvs = document.createElement('canvas');
     cvs.width = canvasWidth; cvs.height = canvasHeight;
-    ws.layers[ws.layers.length - 1].canvas = cvs;
-    ws.layers[ws.layers.length - 1].ctx = cvs.getContext('2d', { willReadFrequently: true });
-    
+    ws.layers.push({ id: newId, name: `レイヤー ${newId}`, visible: true, opacity: 1, canvas: cvs, ctx: cvs.getContext('2d', { willReadFrequently: true }) });
     initWorkspace(currentActiveUser);
     renderLayerList();
 };
 
-window.setActiveLayer = function(id) {
-    workspaces[currentActiveUser].activeLayerId = id;
-    renderLayerList();
-};
-
-window.toggleLayerVisibility = function(id) {
-    const ws = workspaces[currentActiveUser];
-    const layer = ws.layers.find(l => l.id === id);
+window.setActiveLayer = (id) => { workspaces[currentActiveUser].activeLayerId = id; renderLayerList(); };
+window.toggleLayerVisibility = (id) => {
+    const layer = workspaces[currentActiveUser].layers.find(l => l.id === id);
     if (layer) {
         layer.visible = !layer.visible;
-        if (layer.canvas) {
-            layer.canvas.classList.toggle('hidden', !layer.visible);
-        }
+        if (layer.canvas) layer.canvas.classList.toggle('hidden', !layer.visible);
         renderLayerList();
     }
 };
-
-window.changeLayerOpacity = function(id, val) {
-    const ws = workspaces[currentActiveUser];
-    const layer = ws.layers.find(l => l.id === id);
+window.changeLayerOpacity = (id, val) => {
+    const layer = workspaces[currentActiveUser].layers.find(l => l.id === id);
     if (layer) {
         layer.opacity = val;
-        if (layer.canvas) {
-            layer.canvas.style.opacity = val;
-        }
+        if (layer.canvas) layer.canvas.style.opacity = val;
     }
 };
 
@@ -1230,18 +1368,29 @@ if (qrModalBtn && qrModal) {
 window.copyInviteUrl = function() {
     const input = document.getElementById('invite-url-input');
     input.select();
-    navigator.clipboard.writeText(input.value).then(() => {
-        alert("招待用URLをコピーしました！");
-    }).catch(err => {
-        alert("コピーに失敗しました");
-    });
+    navigator.clipboard.writeText(input.value)
+        .then(() => alert("招待用URLをコピーしました！"))
+        .catch(() => alert("コピーに失敗しました"));
 };
 
-// 初期化実行
+const viewHistoryBtn = document.getElementById('view-history-tab-btn');
+if (viewHistoryBtn) viewHistoryBtn.addEventListener('click', () => openModal('history-modal'));
+
+const helpBtn = document.getElementById('help-btn');
+if (helpBtn) helpBtn.addEventListener('click', () => openModal('help-modal'));
+
+const clearAllStampsBtn = document.getElementById('clear-all-stamps-btn');
+if (clearAllStampsBtn) {
+    clearAllStampsBtn.addEventListener('click', () => {
+        if (!confirm('保存済み作品をすべて削除しますか？')) return;
+        localStorage.removeItem(STORAGE_ARTWORKS_KEY);
+        updateStampCount();
+        renderSavedStamps();
+    });
+}
+
 window.addEventListener('DOMContentLoaded', () => {
     initWorkspace('a');
     initWorkspace('b');
-    if (typeof updateStampCount === 'function') {
-        updateStampCount();
-    }
+    updateStampCount();
 });
