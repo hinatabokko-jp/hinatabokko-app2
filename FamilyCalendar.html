@@ -123,6 +123,77 @@
       color: var(--text-color);
     }
 
+    /* 月・週・日移動ボタン（視認性・タップ領域強化） */
+    .nav-period-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-period-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      touch-action: manipulation;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .nav-period-btn:hover {
+      background: rgba(99, 102, 241, 0.25);
+      border-color: rgba(129, 140, 248, 0.7);
+    }
+    .nav-period-btn:active {
+      transform: scale(0.96);
+    }
+    @media (max-width: 767px) {
+      .nav-period-btn {
+        min-height: 44px;
+        padding: 9px 15px;
+        font-size: 0.94rem;
+      }
+    }
+
+    /* 保存・復元アクションボタン */
+    .data-io-btn {
+      min-height: 36px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .data-io-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(129, 140, 248, 0.55);
+    }
+    @media (max-width: 767px) {
+      .data-io-btn {
+        min-height: 40px;
+        padding: 8px 13px;
+        font-size: 0.84rem;
+      }
+    }
+
     .secondary-btn {
       background-color: rgba(255, 255, 255, 0.06);
       color: var(--text-color);
@@ -534,28 +605,18 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <button id="cal-todayBtn" type="button" class="btn-logout text-xs font-semibold">今日</button>
-        <div class="flex items-center bg-[#0b0f19] rounded-xl border border-white/10 p-0.5">
-          <button id="cal-prevBtn" type="button" class="p-1.5 hover:bg-white/5 rounded-lg text-slate-300 transition" title="前へ">
-            <i class="fa-solid fa-chevron-left text-xs"></i>
-          </button>
-          <button id="cal-nextBtn" type="button" class="p-1.5 hover:bg-white/5 rounded-lg text-slate-300 transition" title="次へ">
-            <i class="fa-solid fa-chevron-right text-xs"></i>
-          </button>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="cal-todayBtn" type="button" class="nav-period-btn">今日</button>
+        <div class="nav-period-group">
+          <button id="cal-prevBtn" type="button" class="nav-period-btn" title="前月">前月</button>
+          <button id="cal-nextBtn" type="button" class="nav-period-btn" title="翌月">翌月</button>
         </div>
-        <span id="cal-currentDateDisplay" class="text-xs sm:text-sm font-bold text-slate-100 whitespace-nowrap">----年 --月</span>
+        <span id="cal-currentDateDisplay" class="text-sm sm:text-base font-bold text-slate-100 whitespace-nowrap px-1">----年 --月</span>
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <button id="json-export-btn" type="button" class="btn-logout text-xs" title="予定と服薬データをJSONで保存">
-          <i class="fa-solid fa-file-export"></i>
-          <span class="hidden sm:inline">JSON保存</span>
-        </button>
-        <button id="json-import-btn" type="button" class="btn-logout text-xs" title="JSONファイルから予定と服薬データを読み込み">
-          <i class="fa-solid fa-file-import"></i>
-          <span class="hidden sm:inline">JSON読込</span>
-        </button>
+        <button id="json-export-btn" type="button" class="data-io-btn" title="予定と服薬データをJSONで保存">保存</button>
+        <button id="json-import-btn" type="button" class="data-io-btn" title="JSONファイルから予定と服薬データを復元">復元</button>
         <input id="json-file-input" type="file" accept=".json,application/json" class="hidden">
 
         <button id="width-fit-toggle-btn" type="button" class="btn-logout fit-toggle-btn text-xs" title="横幅を画面にフィット / PC比率スワイプを切り替え">
@@ -625,7 +686,7 @@
   <div id="json-import-modal" class="modal-overlay" style="z-index: 10004;">
     <div class="modal-container">
       <div class="px-6 py-4 bg-white/[0.02] border-b border-white/10 flex items-center justify-between">
-        <h2 class="text-lg font-bold" style="background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">JSONデータの読み込み</h2>
+        <h2 class="text-lg font-bold" style="background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">JSONデータの復元</h2>
         <button id="json-import-close-btn" type="button" class="text-slate-400 hover:text-white text-xl transition">✕</button>
       </div>
       <div class="p-6 flex flex-col gap-4">
@@ -1083,7 +1144,7 @@
       }
     });
 
-    /* JSON 保存・読込 */
+    /* JSON 保存・復元 */
     jsonExportBtn.addEventListener("click", () => {
       if (!auth.currentUser) return;
       const exportPayload = {
@@ -1168,7 +1229,7 @@
 
         jsonImportSummary.innerHTML = `
           <div>ファイル: <span class="font-semibold text-white">${escapeHtml(file.name)}</span></div>
-          <div class="mt-1">読み込む予定: <span class="font-bold text-indigo-300">${sanitizedEvents.length}件</span> / 服薬記録: <span class="font-bold text-emerald-300">${Object.keys(sanitizedMedLogs).length}日分</span></div>
+          <div class="mt-1">復元する予定: <span class="font-bold text-indigo-300">${sanitizedEvents.length}件</span> / 服薬記録: <span class="font-bold text-emerald-300">${Object.keys(sanitizedMedLogs).length}日分</span></div>
         `;
         jsonImportModal.classList.add("active");
       } catch (err) {
@@ -1335,6 +1396,25 @@
       return !!getHolidays(y)[dateStr];
     }
 
+    function syncPeriodNavLabels() {
+      if (calSelectedView === "month") {
+        calPrevBtn.textContent = "前月";
+        calNextBtn.textContent = "翌月";
+        calPrevBtn.title = "前月";
+        calNextBtn.title = "翌月";
+      } else if (calSelectedView === "week") {
+        calPrevBtn.textContent = "前週";
+        calNextBtn.textContent = "翌週";
+        calPrevBtn.title = "前週";
+        calNextBtn.title = "翌週";
+      } else {
+        calPrevBtn.textContent = "前日";
+        calNextBtn.textContent = "翌日";
+        calPrevBtn.title = "前日";
+        calNextBtn.title = "翌日";
+      }
+    }
+
     calPrevBtn.addEventListener("click", () => {
       if (calSelectedView === "month") calCurrentDate.setMonth(calCurrentDate.getMonth() - 1);
       else if (calSelectedView === "week") calCurrentDate.setDate(calCurrentDate.getDate() - 7);
@@ -1359,6 +1439,7 @@
         document.querySelectorAll("#calendar-app .view-btn").forEach((b) => b.classList.remove("active"));
         e.target.classList.add("active");
         calSelectedView = e.target.dataset.view;
+        syncPeriodNavLabels();
         renderCalendarApp();
       });
     });
@@ -1431,6 +1512,7 @@
     });
 
     function renderCalendarApp() {
+      syncPeriodNavLabels();
       renderCalHeaderDate();
       renderWeekdayHeader();
       syncCalendarStageHeight();
