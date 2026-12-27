@@ -169,7 +169,7 @@
                         <div class="text-2xl sm:text-3xl font-bold text-white tracking-wide leading-tight">保管</div>
                         <div class="landing-choice-desc text-xs text-slate-300 leading-snug sm:leading-relaxed">
                             6桁番号で保管・受け取り<br class="hidden sm:inline">
-                            （48時間・5MB以下対応）
+                            （48時間・5MB超は分割対応）
                         </div>
                     </div>
                 </button>
@@ -204,7 +204,7 @@
                     <i class="fa-solid fa-hashtag"></i> 6桁番号でお預かり・受け取り
                 </h2>
                 <span class="text-[10px] bg-teal-500/10 text-teal-300 border border-teal-500/30 px-2.5 py-0.5 rounded-full font-medium">
-                    <i class="fa-regular fa-clock mr-1"></i>48時間で自動消滅・5MB以下対応
+                    <i class="fa-regular fa-clock mr-1"></i>48時間で自動消滅・5MB超は4MB単位分割
                 </span>
             </div>
 
@@ -430,6 +430,49 @@
             </div>
         </div>
     </main>
+
+    <!-- 5MB超 分割保存確認モーダル -->
+    <div id="splitConfirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="splitConfirmModalTitle">
+        <div class="glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl border border-amber-500/40 space-y-5">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0 text-lg">
+                    <i class="fa-solid fa-scissors"></i>
+                </div>
+                <div class="space-y-1.5">
+                    <h2 id="splitConfirmModalTitle" class="text-base font-bold text-white">分割保存の確認</h2>
+                    <p class="text-sm text-slate-200 leading-relaxed">
+                        ファイルサイズは5MBを超えるため<br>
+                        ファイルを分割して保存します<br>
+                        よろしいですか？
+                    </p>
+                </div>
+            </div>
+
+            <div id="splitConfirmDetail" class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-slate-300 space-y-2">
+                <div class="space-y-1">
+                    <div>対象: <span id="splitModalFileName" class="text-teal-300">-</span></div>
+                    <div>サイズ: <span id="splitModalFileSize" class="text-slate-100">-</span></div>
+                    <div>分割予定: <span id="splitModalPartsInfo" class="text-amber-300">-</span>（パーツJSON形式・4MB目安）</div>
+                </div>
+                <p class="font-sans text-[11px] leading-relaxed text-slate-400 border-t border-slate-800/80 pt-2">
+                    この方法は、失敗する可能性もあります。<br>
+                    送ろうとしているファイルは<span id="splitModalFileSizeMb" class="font-mono text-slate-200">-</span>MBです。<br>
+                    30MB以上の大きなファイルを分割保存すると、RTDBの通信量や端末メモリが厳しくなるので、その場合はQRモードも併用するのが安心です。
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5">
+                <button id="splitCancelBtn" type="button"
+                    class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-semibold transition">
+                    キャンセル
+                </button>
+                <button id="splitConfirmBtn" type="button"
+                    class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white text-sm font-bold transition shadow-lg shadow-teal-600/20">
+                    決定
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- Storage Share QR Modal -->
     <div id="storageQrModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="storageQrModalTitle">
