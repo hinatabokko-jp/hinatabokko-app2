@@ -108,7 +108,7 @@
 </head>
 <body class="min-h-screen w-full flex flex-col items-center justify-center p-3 sm:p-6">
 
-  <!-- 1. 管理者認証画面 -->
+  <!-- 1. 管理者認証画面（Googleログイン） -->
   <section id="admin-login-section" class="glass-panel w-full max-w-sm p-5 sm:p-6 rounded-2xl shadow-2xl space-y-5">
     <div class="flex items-center space-x-3 border-b border-white/10 pb-3">
       <div class="w-9 h-9 rounded-xl brand-gradient-bg flex items-center justify-center text-white shadow-lg shrink-0">
@@ -121,41 +121,25 @@
     </div>
 
     <div class="space-y-3.5">
-      <div class="space-y-1.5">
-        <label for="adminIdInput" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">管理ID</label>
-        <input
-          type="text"
-          id="adminIdInput"
-          placeholder="管理IDを入力"
-          autocomplete="off"
-          class="w-full px-3.5 py-2.5 bg-[#292930] text-white border border-white/10 rounded-xl text-sm outline-none focus:border-indigo-500 transition"
-        />
-      </div>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        管理パネルを開くには、許可されたGoogleアカウントでログインしてください。
+      </p>
 
-      <div class="space-y-1.5">
-        <label for="adminPassInput" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">マスターパスワード</label>
-        <input
-          type="password"
-          id="adminPassInput"
-          placeholder="マスターパスワードを入力"
-          autocomplete="off"
-          class="w-full px-3.5 py-2.5 bg-[#292930] text-white border border-white/10 rounded-xl text-sm outline-none focus:border-indigo-500 transition"
-        />
-      </div>
-
-      <div id="authErrorMessage" class="hidden text-rose-400 text-xs font-medium text-center py-1">
-        IDまたはパスワードが違います
+      <div id="authErrorMessage" class="hidden text-rose-400 text-xs font-medium text-center py-1.5 px-2 rounded-lg bg-rose-500/10 border border-rose-500/20">
+        このGoogleアカウントは管理者に許可されていません
       </div>
 
       <button
-        id="adminAuthSubmitBtn"
-        class="w-full brand-gradient-bg text-white font-bold py-2.5 rounded-xl text-sm shadow-lg hover:opacity-95 transition active:scale-[0.99]"
+        id="googleLoginBtn"
+        type="button"
+        class="w-full bg-white hover:bg-slate-100 text-slate-900 font-bold py-2.5 px-4 rounded-xl text-sm shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2.5 cursor-pointer"
       >
-        ログイン
+        <i class="fa-brands fa-google text-base text-[#EA4335]"></i>
+        <span>Googleでログイン</span>
       </button>
 
       <div id="authStatusText" class="text-[11px] text-emerald-300/80 text-center">
-        接続状態を確認中...
+        認証状態を確認中...
       </div>
     </div>
   </section>
@@ -170,16 +154,19 @@
         </div>
         <div>
           <h1 class="text-lg font-extrabold text-slate-100 leading-tight">管理パネル（ファミリーチャット）</h1>
-          <p class="text-[11px] font-bold tracking-wide brand-gradient-text">Family Chat 2</p>
+          <p class="text-[11px] font-bold tracking-wide brand-gradient-text">
+            Family Chat 2 • <span id="adminAccountLabel">管理者</span>
+          </p>
         </div>
       </div>
 
       <button
         id="admin-close-btn"
-        class="bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5"
+        type="button"
+        class="bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 cursor-pointer"
       >
         <i class="fa-solid fa-right-from-bracket"></i>
-        <span>ロック（認証画面へ戻る）</span>
+        <span>ログアウト</span>
       </button>
     </div>
 
@@ -210,7 +197,8 @@
           />
           <button
             id="updatePasscodeBtn"
-            class="brand-gradient-bg text-white font-bold px-4 py-2 rounded-lg text-sm shrink-0 hover:opacity-95 transition"
+            type="button"
+            class="brand-gradient-bg text-white font-bold px-4 py-2 rounded-lg text-sm shrink-0 hover:opacity-95 transition cursor-pointer"
           >
             変更
           </button>
@@ -258,8 +246,23 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { getDatabase, ref, onValue, remove, update, get, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    // ★ 管理を許可するGoogleアカウント（小文字で登録）
+    const ALLOWED_ADMIN_EMAILS = [
+       "poroco.nijiiro@gmail.com"
+    ];
+    // 任意：UIDで制限したい場合
+    const ALLOWED_ADMIN_UIDS = [];
 
     const _d = (b64) => atob(b64);
     const firebaseConfig = {
@@ -275,6 +278,8 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
     const db = getDatabase(app);
 
     const passcodeRef = ref(db, "settings/passcode");
@@ -283,11 +288,10 @@
 
     const loginSection = document.getElementById("admin-login-section");
     const adminScreen = document.getElementById("admin-screen");
-    const adminIdInput = document.getElementById("adminIdInput");
-    const adminPassInput = document.getElementById("adminPassInput");
+    const googleLoginBtn = document.getElementById("googleLoginBtn");
     const authErrorMessage = document.getElementById("authErrorMessage");
-    const adminAuthSubmitBtn = document.getElementById("adminAuthSubmitBtn");
     const authStatusText = document.getElementById("authStatusText");
+    const adminAccountLabel = document.getElementById("adminAccountLabel");
     const adminCloseBtn = document.getElementById("admin-close-btn");
 
     const roomLockToggle = document.getElementById("roomLockToggle");
@@ -310,8 +314,9 @@
     const safeDeviceUID = rawDeviceUID.replace(/[.#$[\]]/g, "_");
 
     let registeredUsersList = [];
-    let listenersStarted = false;
+    let unsubscribes = [];
     let presenceInterval = null;
+    let isRejectingUnauthorizedUser = false;
 
     function showToast(msg) {
       const toast = document.getElementById("toast");
@@ -363,21 +368,26 @@
         : "text-[11px] text-emerald-300/80 text-center";
     }
 
-    async function ensureAnonymousAuth() {
-      if (auth.currentUser) return auth.currentUser;
-      const cred = await signInAnonymously(auth);
-      return cred.user;
+    function isAuthorizedAdmin(user) {
+      if (!user) return false;
+      const email = (user.email || "").toLowerCase();
+      const emailAllowed = ALLOWED_ADMIN_EMAILS.length === 0 || ALLOWED_ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(email);
+      const uidAllowed = ALLOWED_ADMIN_UIDS.length === 0 || ALLOWED_ADMIN_UIDS.includes(user.uid);
+      if (ALLOWED_ADMIN_EMAILS.length > 0 && ALLOWED_ADMIN_UIDS.length > 0) {
+        return emailAllowed || uidAllowed;
+      }
+      return emailAllowed && uidAllowed;
     }
 
-    async function updateAdminOpenedPresence() {
+    async function updateAdminOpenedPresence(user) {
       try {
-        await ensureAnonymousAuth();
         const userRef = ref(db, `users/${safeDeviceUID}`);
         const snap = await get(userRef);
         const currentVal = snap.exists() ? (snap.val() || {}) : {};
         await update(userRef, {
           userId: currentVal.userId || safeDeviceUID,
-          nickname: currentVal.nickname || "管理者",
+          nickname: currentVal.nickname || user?.displayName || "管理者",
+          adminEmail: user?.email || "",
           lastAdminOpenAt: Date.now()
         });
       } catch (err) {
@@ -385,11 +395,21 @@
       }
     }
 
-    function startRealtimeListeners() {
-      if (listenersStarted) return;
-      listenersStarted = true;
+    function stopRealtimeListeners() {
+      unsubscribes.forEach((unsub) => {
+        try { unsub(); } catch (_) {}
+      });
+      unsubscribes = [];
+      if (presenceInterval) {
+        clearInterval(presenceInterval);
+        presenceInterval = null;
+      }
+    }
 
-      onValue(usersRef, (snapshot) => {
+    function startRealtimeListeners() {
+      if (unsubscribes.length > 0) return;
+
+      const unsubUsers = onValue(usersRef, (snapshot) => {
         const data = snapshot.val() || {};
         registeredUsersList = Object.keys(data).map((k) => ({ id: k, ...data[k] }));
         renderAdminUserList();
@@ -399,36 +419,41 @@
         adminUserList.innerHTML = '<div class="text-rose-400 text-xs text-center py-4">ユーザーデータの取得に失敗しました</div>';
       });
 
-      onValue(roomConfigRef, (snapshot) => {
+      const unsubConfig = onValue(roomConfigRef, (snapshot) => {
         const data = snapshot.val() || {};
         roomLockToggle.checked = Boolean(data.roomLocked);
       }, (err) => {
         console.error("roomConfig 読込エラー:", err);
       });
 
-      if (!presenceInterval) {
-        presenceInterval = setInterval(() => {
-          if (!adminScreen.classList.contains("hidden")) {
-            renderAdminUserList();
-          }
-        }, 30000);
-      }
+      unsubscribes = [unsubUsers, unsubConfig];
+
+      presenceInterval = setInterval(() => {
+        if (!adminScreen.classList.contains("hidden")) {
+          renderAdminUserList();
+        }
+      }, 30000);
     }
 
-    function openAdminScreen() {
+    function openAdminScreen(user) {
       authErrorMessage.classList.add("hidden");
       loginSection.classList.add("hidden");
       adminScreen.classList.remove("hidden");
       document.body.classList.remove("justify-center");
+      adminAccountLabel.textContent = user.email || user.displayName || "管理者";
       startRealtimeListeners();
       renderAdminUserList();
-      updateAdminOpenedPresence();
+      updateAdminOpenedPresence(user);
       notifyParentResize();
     }
 
-    function lockAdminScreen() {
-      adminIdInput.value = "";
-      adminPassInput.value = "";
+    async function lockAdminScreen() {
+      stopRealtimeListeners();
+      try {
+        await signOut(auth);
+      } catch (err) {
+        console.error("Sign out error:", err);
+      }
       authErrorMessage.classList.add("hidden");
       adminScreen.classList.add("hidden");
       loginSection.classList.remove("hidden");
@@ -436,44 +461,39 @@
       notifyParentResize();
     }
 
-    async function handleAdminLogin() {
-      const id = adminIdInput.value.trim();
-      const pass = adminPassInput.value.trim();
+    async function handleGoogleLogin() {
+      authErrorMessage.classList.add("hidden");
+      googleLoginBtn.disabled = true;
+      setAuthStatus("Google認証画面を開いています...", false);
 
-      if (!id || !pass) {
-        authErrorMessage.textContent = "管理IDとマスターパスワードを入力してください";
-        authErrorMessage.classList.remove("hidden");
-        return;
-      }
-
-      if (id === "master" && pass === "0813") {
-        try {
-          await ensureAnonymousAuth();
-          openAdminScreen();
-        } catch (err) {
-          console.error("Auth error:", err);
-          authErrorMessage.textContent = "認証サーバーとの接続に失敗しました";
-          authErrorMessage.classList.remove("hidden");
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        console.error("Google login error:", err);
+        if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
+          setAuthStatus("リダイレクト認証へ切り替えています...", false);
+          await signInWithRedirect(auth, googleProvider);
+          return;
         }
-      } else {
-        authErrorMessage.textContent = "IDまたはパスワードが違います";
-        authErrorMessage.classList.remove("hidden");
+        if (err.code === "auth/popup-closed-by-user") {
+          setAuthStatus("ログインがキャンセルされました", true);
+        } else {
+          authErrorMessage.textContent = `Googleログインに失敗しました (${err.code || err.message})`;
+          authErrorMessage.classList.remove("hidden");
+          setAuthStatus("認証エラー", true);
+        }
+      } finally {
+        googleLoginBtn.disabled = false;
       }
     }
 
-    adminAuthSubmitBtn.addEventListener("click", handleAdminLogin);
-    adminIdInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") handleAdminLogin();
-    });
-    adminPassInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") handleAdminLogin();
-    });
+    googleLoginBtn.addEventListener("click", handleGoogleLogin);
     adminCloseBtn.addEventListener("click", lockAdminScreen);
 
     roomLockToggle.addEventListener("change", async (e) => {
       const nextLocked = Boolean(e.target.checked);
+      if (!auth.currentUser || !isAuthorizedAdmin(auth.currentUser)) return;
       try {
-        await ensureAnonymousAuth();
         await set(roomConfigRef, { roomLocked: nextLocked });
         showToast(nextLocked ? "新規入室制限（ルームロック）を有効にしました" : "新規入室制限を解除しました");
       } catch (err) {
@@ -495,9 +515,9 @@
         });
         return;
       }
+      if (!auth.currentUser || !isAuthorizedAdmin(auth.currentUser)) return;
 
       try {
-        await ensureAnonymousAuth();
         await set(passcodeRef, newPass);
         newPasscodeInput.value = "";
         showToast("あいことばを変更しました");
@@ -557,7 +577,6 @@
         item.querySelector(".deny-toggle").addEventListener("change", async (e) => {
           const nextDenied = Boolean(e.target.checked);
           try {
-            await ensureAnonymousAuth();
             await update(ref(db, `users/${user.id}`), { accessDenied: nextDenied });
             showToast(`${nickname} のアクセスを${nextDenied ? "拒否" : "許可"}しました`);
           } catch (err) {
@@ -577,7 +596,6 @@
           });
           if (confirmed) {
             try {
-              await ensureAnonymousAuth();
               await remove(ref(db, `users/${user.id}`));
               showToast(`「${nickname}」を削除しました`);
             } catch (err) {
@@ -609,22 +627,38 @@
       }
     }
 
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        setAuthStatus(`匿名認証OK (${user.uid.slice(0, 8)}...)`, false);
-        if (!adminScreen.classList.contains("hidden")) {
-          startRealtimeListeners();
-        }
-      } else {
-        signInAnonymously(auth)
-          .then((cred) => {
-            setAuthStatus(`匿名認証OK (${cred.user.uid.slice(0, 8)}...)`, false);
-          })
-          .catch((err) => {
-            console.warn("匿名認証エラー:", err);
-            setAuthStatus(`認証待機中 (${err.code || err.message})`, true);
-          });
+    getRedirectResult(auth).catch((err) => {
+      console.error("Redirect result error:", err);
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        stopRealtimeListeners();
+        adminScreen.classList.add("hidden");
+        loginSection.classList.remove("hidden");
+        document.body.classList.add("justify-center");
+        setAuthStatus("Googleアカウントでログインしてください", false);
+        notifyParentResize();
+        return;
       }
+
+      if (!isAuthorizedAdmin(user)) {
+        if (isRejectingUnauthorizedUser) return;
+        isRejectingUnauthorizedUser = true;
+        stopRealtimeListeners();
+        authErrorMessage.textContent = `${user.email || "このアカウント"} は管理者に許可されていません`;
+        authErrorMessage.classList.remove("hidden");
+        setAuthStatus("アクセス拒否", true);
+        try {
+          await signOut(auth);
+        } finally {
+          isRejectingUnauthorizedUser = false;
+        }
+        return;
+      }
+
+      setAuthStatus(`認証OK (${user.email || user.uid.slice(0, 8)})`, false);
+      openAdminScreen(user);
     });
 
     setupIframeAutoResize();
