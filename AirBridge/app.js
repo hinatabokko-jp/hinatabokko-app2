@@ -1059,6 +1059,40 @@ async function handlePickupBySixDigitCode() {
             }
         });
 
+        const isComplete = partMap.size === totalParts;
+
+        // 結合不要（1パーツのみ）かつ欠損なしの場合は、結合ボタンを出さず直接ダウンロードを表示
+        if (totalParts <= 1 && isComplete) {
+            const singlePart = partMap.get(0);
+            pickupResultArea.innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-slate-900 border border-teal-500/30 rounded-xl">
+                    <div class="min-w-0">
+                        <p class="text-sm sm:text-base font-semibold text-slate-200 truncate">${escapeHtml(meta.fileName)}</p>
+                        <p class="text-xs text-slate-400 font-mono mt-0.5">
+                            ${formatBytes(meta.fileSize)} ・ 残り約${remainingHours}時間で自動消滅
+                        </p>
+                    </div>
+                    <button id="downloadSinglePartBtn" type="button"
+                        class="w-full sm:w-auto shrink-0 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5 shadow">
+                        <i class="fa-solid fa-download"></i> ダウンロード
+                    </button>
+                </div>
+            `;
+
+            document.getElementById('downloadSinglePartBtn').addEventListener('click', () => {
+                try {
+                    const blob = base64ChunksToBlob(singlePart.chunks, meta.fileType);
+                    addStorageReceivedFile(meta.fileName, blob, meta.fileSize, `6桁:${code}`);
+                    triggerBlobDownload(blob, meta.fileName);
+                    showToast(`リストに追加してダウンロードしました: ${meta.fileName}`, "success");
+                } catch (dlErr) {
+                    console.error("Decode error:", dlErr);
+                    showToast("復元に失敗しました: " + dlErr.message, "error");
+                }
+            });
+            return;
+        }
+
         const partsRowsHtml = Array.from({ length: totalParts }, (_, i) => {
             const p = partMap.get(i);
             const ok = Boolean(p);
@@ -1070,8 +1104,6 @@ async function handlePickupBySixDigitCode() {
                 </div>
             `;
         }).join('');
-
-        const isComplete = partMap.size === totalParts;
 
         pickupResultArea.innerHTML = `
             <div class="p-4 bg-slate-900 border border-teal-500/30 rounded-xl space-y-3">
