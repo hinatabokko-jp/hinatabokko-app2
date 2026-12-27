@@ -4,14 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>朝ごはん</title>
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: 明るくさわやかな雰囲気の丸ゴシック＆ゴシック -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 
-  <!-- Firebase Compat SDK (Auth + Realtime Database) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -52,7 +49,6 @@
       -webkit-tap-highlight-color: transparent;
       user-select: none;
     }
-
     .bg-washi-dark {
       background-color: #161311;
       background-image:
@@ -61,27 +57,20 @@
       background-size: 24px 24px;
       background-position: 0 0, 12px 12px;
     }
-
     .kura-card {
       background: linear-gradient(145deg, #2C2622 0%, #201B18 100%);
       border: 1px solid #423831;
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, box-shadow 0.2s;
     }
-    .kura-card:active:not(.sold-out) {
-      transform: scale(0.97);
-    }
+    .kura-card:active:not(.sold-out) { transform: scale(0.97); }
     .kura-card:hover:not(.sold-out) {
       border-color: rgba(107, 225, 115, 0.6);
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6), 0 0 12px rgba(107, 225, 115, 0.18);
     }
-
-    /* テーマカラーグラデーション（アイコン枠） */
     .theme-icon-grad {
       background: linear-gradient(140deg, #2a9377 0%, #6be173 50%, #b3ffeb 100%);
     }
-
-    /* カテゴリー選択時：黒寄りのグレー ＋ テーマカラーのグラデーション縁 */
     .category-tab-active {
       background:
         linear-gradient(#1f2120, #1f2120) padding-box,
@@ -90,23 +79,13 @@
       color: #F5F0E6;
       box-shadow: 0 4px 14px rgba(42, 147, 119, 0.28);
     }
-
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     @keyframes popIn {
       0% { opacity: 0; transform: scale(0.9) translateY(10px); }
       100% { opacity: 1; transform: scale(1) translateY(0); }
     }
-    .animate-pop-in {
-      animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
+    .animate-pop-in { animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
     @keyframes bellSwing {
       0%, 100% { transform: rotate(0deg); }
       20% { transform: rotate(15deg); }
@@ -114,10 +93,7 @@
       60% { transform: rotate(8deg); }
       80% { transform: rotate(-5deg); }
     }
-    .animate-bell {
-      animation: bellSwing 0.8s ease-in-out;
-    }
-
+    .animate-bell { animation: bellSwing 0.8s ease-in-out; }
     .noren-border {
       border-bottom: 2px solid #2a9377;
       position: relative;
@@ -136,7 +112,6 @@
 </head>
 <body class="bg-washi-dark h-dvh flex flex-col overflow-hidden">
 
-  <!-- ==================== ヘッダー ==================== -->
   <header class="bg-[#1A1614]/95 backdrop-blur-md border-b border-kura-border shrink-0 z-30 px-3 py-2.5 md:px-6 md:py-3 flex items-center justify-between shadow-lg">
     <div class="flex items-center gap-2.5 md:gap-4 min-w-0">
       <div class="w-10 h-10 md:w-12 md:h-12 rounded-xl theme-icon-grad border border-white/40 flex items-center justify-center shadow-md shrink-0">
@@ -146,6 +121,7 @@
         <div class="flex items-center gap-2">
           <h1 class="font-serif font-bold text-lg md:text-2xl text-kura-cream tracking-wide leading-tight">朝ごはん</h1>
           <span class="hidden sm:inline-block text-[11px] font-serif px-2.5 py-0.5 rounded-full border border-[#6be173]/50 text-[#b3ffeb] bg-[#2a9377]/20">おうち注文システム</span>
+          <span id="syncStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full border border-kura-border text-kura-muted bg-kura-surface">同期確認中</span>
         </div>
         <p class="text-[11px] md:text-xs text-kura-muted/80 leading-tight mt-0.5">写真はイメージです</p>
       </div>
@@ -165,12 +141,8 @@
     </div>
   </header>
 
-  <!-- ==================== メインコンテンツ（2カラム・狭い画面は左2:右1・画面有効縦幅におさめる） ==================== -->
   <div class="flex-1 min-h-0 flex flex-row max-w-[1600px] w-full mx-auto overflow-hidden">
-
-    <!-- 左エリア（2）：カテゴリタブ ＋ メニュー一覧（縦スクロール） -->
     <main class="flex-[2] sm:flex-1 min-w-0 min-h-0 flex flex-col p-2.5 sm:p-3 md:p-5 lg:pr-3 overflow-hidden">
-
       <nav aria-label="メニューカテゴリ" class="flex gap-2 overflow-x-auto no-scrollbar pb-2.5 mb-2.5 noren-border shrink-0">
         <div id="categoryTabs" class="flex gap-2 md:gap-3 w-full"></div>
       </nav>
@@ -180,16 +152,18 @@
           <span class="w-1.5 h-5 rounded-full inline-block theme-icon-grad"></span>
           <h2 id="currentCategoryTitle" class="font-serif font-bold text-base md:text-xl text-kura-cream tracking-wide">すべて</h2>
         </div>
-        <span id="menuCountLabel" class="text-xs text-kura-muted bg-kura-surface px-2.5 py-1 rounded-full border border-kura-border">0品</span>
+        <div class="flex items-center gap-2">
+          <button id="retrySyncBtn" onclick="retryAnonymousAuth()" class="hidden text-[11px] px-2.5 py-1 rounded-full bg-kura-vermilion/20 border border-kura-vermilion text-kura-cream hover:bg-kura-vermilion/30 transition">
+            再接続
+          </button>
+          <span id="menuCountLabel" class="text-xs text-kura-muted bg-kura-surface px-2.5 py-1 rounded-full border border-kura-border">0品</span>
+        </div>
       </div>
 
-      <div id="menuGrid" class="flex-1 min-h-0 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 auto-rows-max gap-2 sm:gap-3 md:gap-4 overflow-y-auto pb-6 pr-0.5">
-      </div>
+      <div id="menuGrid" class="flex-1 min-h-0 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 auto-rows-max gap-2 sm:gap-3 md:gap-4 overflow-y-auto pb-6 pr-0.5"></div>
     </main>
 
-    <!-- 右エリア（1）：ご注文トレー ＋ 注文確定ボタン -->
     <aside class="flex-1 min-w-[125px] sm:flex-none sm:w-[310px] md:w-[340px] lg:w-[370px] xl:w-[410px] h-full min-h-0 bg-[#1D1815] border-l border-kura-border flex flex-col shrink-0 z-20 shadow-2xl overflow-hidden">
-
       <div class="px-2.5 sm:px-4 py-3 bg-gradient-to-r from-[#28211D] to-[#1E1916] border-b border-kura-border flex items-center justify-between gap-1.5 shrink-0">
         <div class="flex items-center gap-2 md:gap-2.5 min-w-0">
           <span class="text-lg sm:text-2xl shrink-0">🍱</span>
@@ -198,9 +172,7 @@
             <p class="text-[10px] sm:text-[11px] text-kura-muted leading-tight mt-0.5">決まったら注文ボタンを押してね</p>
           </div>
         </div>
-        <button id="clearCartBtn" onclick="clearCart()" class="hidden text-[11px] sm:text-xs text-kura-muted hover:text-kura-vermilion underline px-1.5 py-1 rounded transition shrink-0">
-          全部消す
-        </button>
+        <button id="clearCartBtn" onclick="clearCart()" class="hidden text-[11px] sm:text-xs text-kura-muted hover:text-kura-vermilion underline px-1.5 py-1 rounded transition shrink-0">全部消す</button>
       </div>
 
       <div id="cartItemsContainer" class="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 space-y-2.5">
@@ -224,14 +196,12 @@
     </aside>
   </div>
 
-  <!-- ==================== モーダル1：メニュー詳細＆数量選択 ==================== -->
+  <!-- モーダル1：メニュー詳細 -->
   <div id="itemDetailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
     <div class="kura-card w-full max-w-md rounded-3xl overflow-hidden animate-pop-in border-2 border-[#6be173]/40">
       <div class="p-5 md:p-6 bg-gradient-to-b from-[#332B26] to-[#241F1C] border-b border-kura-border flex items-start justify-between gap-4">
         <div class="flex items-center gap-4">
-          <div id="modalItemVisual" class="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-[#1A1614] border border-[#6be173]/30 flex items-center justify-center overflow-hidden shadow-inner shrink-0">
-            <span class="text-5xl">🍽️</span>
-          </div>
+          <div id="modalItemVisual" class="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-[#1A1614] border border-[#6be173]/30 flex items-center justify-center overflow-hidden shadow-inner shrink-0"></div>
           <div>
             <span id="modalItemCategory" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#2a9377]/20 text-[#b3ffeb] border border-[#6be173]/40">主菜</span>
             <h3 id="modalItemName" class="font-serif font-bold text-xl md:text-2xl text-kura-cream mt-1.5">メニュー名</h3>
@@ -252,30 +222,21 @@
       </div>
 
       <div class="p-4 md:p-5 bg-[#191513] border-t border-kura-border flex gap-3">
-        <button onclick="closeItemModal()" class="flex-1 py-3.5 rounded-xl bg-kura-surface border border-kura-border text-kura-muted font-bold text-sm hover:text-kura-cream transition">
-          もどる
-        </button>
-        <button onclick="confirmAddToCart()" class="flex-[2] py-3.5 rounded-xl theme-icon-grad text-[#122620] font-serif font-black text-base md:text-lg shadow-lg hover:brightness-110 active:scale-98 transition">
-          決定
-        </button>
+        <button onclick="closeItemModal()" class="flex-1 py-3.5 rounded-xl bg-kura-surface border border-kura-border text-kura-muted font-bold text-sm hover:text-kura-cream transition">もどる</button>
+        <button onclick="confirmAddToCart()" class="flex-[2] py-3.5 rounded-xl theme-icon-grad text-[#122620] font-serif font-black text-base md:text-lg shadow-lg hover:brightness-110 active:scale-98 transition">決定</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== モーダル2：注文確定アニメーション＆確認画面 ==================== -->
+  <!-- モーダル2：注文確定 -->
   <div id="orderSuccessModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
     <div class="kura-card w-full max-w-lg rounded-3xl p-6 md:p-8 text-center border-2 border-[#6be173] animate-pop-in relative overflow-hidden">
       <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-kura-vermilion to-[#8F2418] border-2 border-[#6be173] flex items-center justify-center shadow-xl animate-bell">
         <span class="text-4xl">🛎️</span>
       </div>
-
       <p class="font-serif text-[#b3ffeb] text-sm tracking-widest mb-1">まいどありがとうございます</p>
       <h2 class="font-serif font-black text-2xl md:text-3xl text-kura-cream mb-3">ご注文を承りました！</h2>
-      <p class="text-sm md:text-base text-kura-muted leading-relaxed mb-5">
-        厨房へ注文を送信しました。<br>
-        できあがりまで、席でお待ちくださいね！
-      </p>
-
+      <p class="text-sm md:text-base text-kura-muted leading-relaxed mb-5">厨房へ注文を送信しました。<br>できあがりまで、席でお待ちくださいね！</p>
       <div class="bg-[#161311] border border-kura-border rounded-2xl p-4 mb-6 text-left max-h-56 overflow-y-auto">
         <div class="flex items-center justify-between border-b border-kura-border pb-2 mb-2.5">
           <span class="font-serif text-xs text-[#6be173]">📋 ご注文控え</span>
@@ -283,40 +244,29 @@
         </div>
         <ul id="receiptList" class="space-y-2 text-sm"></ul>
       </div>
-
-      <button onclick="closeSuccessModal()" class="w-full py-4 rounded-2xl theme-icon-grad text-[#122620] font-serif font-bold text-lg shadow-lg hover:brightness-110 active:scale-98 transition">
-        メニュー画面にもどる
-      </button>
+      <button onclick="closeSuccessModal()" class="w-full py-4 rounded-2xl theme-icon-grad text-[#122620] font-serif font-bold text-lg shadow-lg hover:brightness-110 active:scale-98 transition">メニュー画面にもどる</button>
     </div>
   </div>
 
-  <!-- ==================== モーダル：Google認証（厨房・設定ロック） ==================== -->
+  <!-- モーダル：Google認証 -->
   <div id="googleAuthModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
     <div class="kura-card w-full max-w-sm rounded-3xl p-6 text-center border-2 border-[#6be173]/60 animate-pop-in">
       <div class="w-16 h-16 mx-auto mb-3 rounded-2xl theme-icon-grad flex items-center justify-center shadow-lg">
         <span class="text-3xl">🔐</span>
       </div>
       <h2 class="font-serif font-bold text-xl text-kura-cream mb-1">Google認証で入室</h2>
-      <p class="text-xs text-kura-muted mb-5 leading-relaxed">
-        厨房・設定画面を開くには、Googleアカウントでログインしてください。
-      </p>
+      <p class="text-xs text-kura-muted mb-5 leading-relaxed">厨房・設定画面を開くには、Googleアカウントでログインしてください。</p>
       <p id="googleAuthError" class="text-xs text-kura-vermilion font-bold min-h-[1.25rem] mb-4"></p>
-
       <button id="googleSignInBtn" type="button" onclick="signInWithGoogleForKitchen()" class="w-full py-3.5 px-4 rounded-2xl theme-icon-grad text-[#122620] font-serif font-black text-base shadow-lg hover:brightness-110 active:scale-98 transition flex items-center justify-center gap-2 mb-3">
-        <span>G</span>
-        <span>Googleでログイン</span>
+        <span>G</span><span>Googleでログイン</span>
       </button>
-
-      <button type="button" onclick="closeGoogleAuthModal()" class="w-full py-2.5 rounded-xl bg-kura-surface border border-kura-border text-xs font-bold text-kura-muted hover:text-kura-cream transition">
-        キャンセル
-      </button>
+      <button type="button" onclick="closeGoogleAuthModal()" class="w-full py-2.5 rounded-xl bg-kura-surface border border-kura-border text-xs font-bold text-kura-muted hover:text-kura-cream transition">キャンセル</button>
     </div>
   </div>
 
-  <!-- ==================== モーダル3：厨房確認＆メニュー編集モード ==================== -->
+  <!-- モーダル3：厨房・設定 -->
   <div id="kitchenModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4">
     <div class="bg-[#1E1916] border border-[#6be173]/50 w-full max-w-4xl h-[92vh] rounded-3xl flex flex-col overflow-hidden shadow-2xl animate-pop-in">
-
       <div class="px-5 py-4 bg-[#151210] border-b border-kura-border flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-3 min-w-0">
           <span class="text-2xl shrink-0">👩‍🍳</span>
@@ -326,40 +276,25 @@
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button onclick="signOutGoogleKitchen()" class="px-3 py-2 rounded-xl bg-kura-surface border border-kura-border text-kura-muted hover:text-kura-vermilion text-xs font-bold transition">
-            ログアウト
-          </button>
-          <button onclick="closeKitchenModal()" class="px-4 py-2 rounded-xl bg-kura-surface border border-kura-border text-kura-cream hover:border-[#6be173] text-sm font-bold transition">
-            ✕ 閉じる
-          </button>
+          <button onclick="signOutGoogleKitchen()" class="px-3 py-2 rounded-xl bg-kura-surface border border-kura-border text-kura-muted hover:text-kura-vermilion text-xs font-bold transition">ログアウト</button>
+          <button onclick="closeKitchenModal()" class="px-4 py-2 rounded-xl bg-kura-surface border border-kura-border text-kura-cream hover:border-[#6be173] text-sm font-bold transition">✕ 閉じる</button>
         </div>
       </div>
 
       <div class="flex border-b border-kura-border bg-[#191513] px-4 pt-2 gap-2">
-        <button id="tabBtnOrders" onclick="switchKitchenTab('orders')" class="px-4 py-2.5 rounded-t-xl font-serif font-bold text-sm border-t border-x border-[#6be173]/50 bg-[#1E1916] text-[#6be173] transition">
-          📋 本日の注文確認
-        </button>
-        <button id="tabBtnMenu" onclick="switchKitchenTab('menu')" class="px-4 py-2.5 rounded-t-xl font-serif font-bold text-sm border-t border-x border-transparent text-kura-muted hover:text-kura-cream transition">
-          ✏️ メニュー登録・品切れ設定
-        </button>
-        <button id="tabBtnData" onclick="switchKitchenTab('data')" class="px-4 py-2.5 rounded-t-xl font-serif font-bold text-sm border-t border-x border-transparent text-kura-muted hover:text-kura-cream transition">
-          💾 保存・バックアップ
-        </button>
+        <button id="tabBtnOrders" onclick="switchKitchenTab('orders')" class="px-4 py-2.5 rounded-t-xl font-serif font-bold text-sm border-t border-x border-[#6be173]/50 bg-[#1E1916] text-[#6be173] transition">📋 本日の注文確認</button>
+        <button id="tabBtnMenu" onclick="switchKitchenTab('menu')" class="px-4 py-2.5 rounded-t-xl font-serif font-bold text-sm border-t border-x border-transparent text-kura-muted hover:text-kura-cream transition">✏️ メニュー登録・品切れ設定</button>
+        <button id="tabBtnData" onclick="switchKitchenTab('data')" class="px-4 py-2.5 rounded-t-xl font-serif font-bold text-sm border-t border-x border-transparent text-kura-muted hover:text-kura-cream transition">💾 保存・バックアップ</button>
       </div>
 
-      <!-- タブ1：本日の注文確認 -->
       <div id="kitchenTabOrders" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-kura-border/60">
           <h3 class="font-serif font-bold text-base md:text-lg text-kura-cream">入った注文一覧</h3>
-          <button onclick="clearAllOrders()" class="text-xs px-3 py-1.5 rounded-lg bg-kura-surface border border-kura-border text-kura-muted hover:text-kura-vermilion transition">
-            すべての履歴をクリア
-          </button>
+          <button onclick="clearAllOrders()" class="text-xs px-3 py-1.5 rounded-lg bg-kura-surface border border-kura-border text-kura-muted hover:text-kura-vermilion transition">すべての履歴をクリア</button>
         </div>
-
         <div id="kitchenOrdersList" class="space-y-4"></div>
       </div>
 
-      <!-- タブ2：メニュー登録（写真＋名前）・品切れ管理 -->
       <div id="kitchenTabMenu" class="hidden flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
         <div class="bg-[#151210] border border-kura-border rounded-2xl p-4">
           <h3 id="menuFormTitle" class="font-serif font-bold text-base text-[#6be173] mb-3">＋ メニューを登録する（写真＋名前）</h3>
@@ -370,9 +305,7 @@
             <div class="md:col-span-3">
               <label class="block text-[11px] text-kura-muted mb-1">メニュー写真</label>
               <div class="flex items-center gap-2">
-                <div id="formPhotoPreview" class="w-14 h-14 rounded-xl bg-kura-surface border border-kura-border flex items-center justify-center overflow-hidden shrink-0 text-2xl">
-                  📷
-                </div>
+                <div id="formPhotoPreview" class="w-14 h-14 rounded-xl bg-kura-surface border border-kura-border flex items-center justify-center overflow-hidden shrink-0 text-2xl">📷</div>
                 <label class="flex-1 py-2 px-2.5 rounded-xl bg-kura-surface border border-[#6be173]/40 hover:border-[#6be173] text-xs text-[#b3ffeb] text-center cursor-pointer transition">
                   写真を選ぶ
                   <input type="file" id="formPhotoInput" accept="image/*" onchange="handlePhotoFileChange(event)" class="hidden">
@@ -396,12 +329,8 @@
             </div>
 
             <div class="md:col-span-2 flex flex-col gap-1.5">
-              <button type="submit" id="formSubmitBtn" class="w-full py-2.5 px-3 rounded-xl theme-icon-grad text-[#122620] font-bold text-sm hover:brightness-110 transition">
-                登録する
-              </button>
-              <button type="button" id="formCancelEditBtn" onclick="resetMenuForm()" class="hidden w-full py-1.5 px-2 rounded-xl bg-kura-surface border border-kura-border text-xs text-kura-muted hover:text-white">
-                取消
-              </button>
+              <button type="submit" id="formSubmitBtn" class="w-full py-2.5 px-3 rounded-xl theme-icon-grad text-[#122620] font-bold text-sm hover:brightness-110 transition">登録する</button>
+              <button type="button" id="formCancelEditBtn" onclick="resetMenuForm()" class="hidden w-full py-1.5 px-2 rounded-xl bg-kura-surface border border-kura-border text-xs text-kura-muted hover:text-white">取消</button>
             </div>
           </form>
         </div>
@@ -418,58 +347,37 @@
                 <option value="name">並び替え：名前順</option>
                 <option value="soldOut">並び替え：品切れ優先</option>
               </select>
-              <button onclick="resetToDefaultMenu()" class="text-xs text-kura-muted hover:text-[#6be173] underline whitespace-nowrap">
-                初期メニューに戻す
-              </button>
+              <button onclick="resetToDefaultMenu()" class="text-xs text-kura-muted hover:text-[#6be173] underline whitespace-nowrap">初期メニューに戻す</button>
             </div>
           </div>
-
-          <!-- カテゴリー別フィルター -->
           <div id="adminCategoryFilters" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
-
-          <!-- 登録済みメニュー一覧 -->
           <div id="adminMenuList" class="space-y-4"></div>
         </div>
       </div>
 
-      <!-- タブ3：JSONエクスポート / インポート -->
       <div id="kitchenTabData" class="hidden flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
         <div class="bg-[#151210] border border-kura-border rounded-2xl p-5 space-y-4">
           <h3 class="font-serif font-bold text-base text-[#6be173]">設定データの書き出し・読み込み（JSON）</h3>
-          <p class="text-xs md:text-sm text-kura-muted leading-relaxed">
-            Firebase Realtime Database に自動保存されます。バックアップ時はJSONコピーと同時にJSONファイル（<code class="text-[#b3ffeb]">.json</code>）もダウンロードされます。
-          </p>
-
+          <p class="text-xs md:text-sm text-kura-muted leading-relaxed">Firebase Realtime Database に自動保存されます。</p>
           <div class="bg-[#0F0D0B] border border-kura-border/80 rounded-xl p-3 text-xs space-y-1 font-mono">
             <div class="text-[#b3ffeb]">接続先データベース情報</div>
             <div class="text-kura-muted">Project ID: <span id="dbInfoProjectId" class="text-kura-cream">-</span></div>
             <div class="text-kura-muted break-all">RTDB URL: <span id="dbInfoUrl" class="text-kura-cream">-</span></div>
             <div class="text-kura-muted">Paths: <span class="text-kura-cream">asagohan/menu, asagohan/orders</span></div>
           </div>
-
           <div class="flex flex-wrap gap-3">
-            <button onclick="exportDataJson()" class="px-4 py-2.5 rounded-xl theme-icon-grad text-[#122620] font-bold text-sm hover:brightness-110 transition">
-              📤 JSONコピー＆ファイル保存
-            </button>
-            <button onclick="importDataJson()" class="px-4 py-2.5 rounded-xl bg-kura-surface border border-[#6be173]/50 text-[#b3ffeb] font-bold text-sm hover:bg-kura-cardHover transition">
-              📥 JSONテキストから読み込む
-            </button>
+            <button onclick="exportDataJson()" class="px-4 py-2.5 rounded-xl theme-icon-grad text-[#122620] font-bold text-sm hover:brightness-110 transition">📤 JSONコピー＆ファイル保存</button>
+            <button onclick="importDataJson()" class="px-4 py-2.5 rounded-xl bg-kura-surface border border-[#6be173]/50 text-[#b3ffeb] font-bold text-sm hover:bg-kura-cardHover transition">📥 JSONテキストから読み込む</button>
           </div>
-          <textarea id="jsonDataBox" rows="8" placeholder="ここにエクスポートされたJSONが表示されます。読み込む場合はここに貼り付けて「JSONテキストから読み込む」を押してください。" class="w-full p-3 rounded-xl bg-[#0F0D0B] border border-kura-border text-xs font-mono text-kura-cream focus:border-[#6be173] focus:outline-none"></textarea>
+          <textarea id="jsonDataBox" rows="8" class="w-full p-3 rounded-xl bg-[#0F0D0B] border border-kura-border text-xs font-mono text-kura-cream focus:border-[#6be173] focus:outline-none"></textarea>
         </div>
       </div>
-
     </div>
   </div>
 
-  <!-- トースト通知用コンテナ -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2"></div>
 
-  <!-- ==================== JavaScript ロジック ==================== -->
   <script>
-    // -------------------------------------------------------------------------
-    // 1. Firebase 難読化設定＆認証＆初期化
-    // -------------------------------------------------------------------------
     const _fbEncoded = {
       a: "QUl6YVN5Q2ZIRTRneThFRkUzVHhIUWt3NGp0aXVNRDlEM0JyWDZN",
       b: "ZmFtaWx5LWNoYXQtMi1iY2E2ZS5maXJlYmFzZWFwcC5jb20=",
@@ -477,14 +385,9 @@
       d: "ZmFtaWx5LWNoYXQtMi1iY2E2ZQ==",
       e: "ZmFtaWx5LWNoYXQtMi1iY2E2ZS5maXJlYmFzZXN0b3JhZ2UuYXBw",
       f: "NTQyOTM1ODQwMjY0",
-      g: "MTk1NDI5MzU4NDAyNjQ6d2ViOjA1NWQ2NGZiZjMxMGI1MzdmNDAzYmQ=".replace("19", "1:"),
       h: "Ry1GR1ZRMzc4NEVO"
     };
-
-    function _dec(str) {
-      return atob(str);
-    }
-
+    const _dec = (s) => atob(s);
     const firebaseConfig = {
       apiKey: _dec(_fbEncoded.a),
       authDomain: _dec(_fbEncoded.b),
@@ -502,58 +405,6 @@
     let currentAuthUser = null;
     let pendingKitchenTab = 'orders';
 
-    function initFirebaseAndAuth() {
-      try {
-        if (!firebase.apps.length) {
-          firebase.initializeApp(firebaseConfig);
-        }
-        const rtdb = firebase.database();
-        dbRefMenu = rtdb.ref('asagohan/menu');
-        dbRefOrders = rtdb.ref('asagohan/orders');
-
-        updateDbInfoDisplay();
-
-        const auth = firebase.auth();
-        auth.onAuthStateChanged((user) => {
-          currentAuthUser = user;
-          updateKitchenAuthLabel();
-
-          if (user) {
-            if (!firebaseListenersStarted) {
-              firebaseListenersStarted = true;
-              initFirebaseListeners();
-            }
-          } else {
-            auth.signInAnonymously().catch((authErr) => {
-              console.warn('Firebase anonymous sign-in error:', authErr);
-            });
-          }
-        });
-      } catch (err) {
-        console.warn('Firebase init fallback to local:', err);
-      }
-    }
-
-    function updateDbInfoDisplay() {
-      const projEl = document.getElementById('dbInfoProjectId');
-      const urlEl = document.getElementById('dbInfoUrl');
-      if (projEl) projEl.textContent = firebaseConfig.projectId || '-';
-      if (urlEl) urlEl.textContent = firebaseConfig.databaseURL || '-';
-    }
-
-    function updateKitchenAuthLabel() {
-      const label = document.getElementById('kitchenAuthUserLabel');
-      if (!label) return;
-      if (currentAuthUser && !currentAuthUser.isAnonymous) {
-        label.textContent = `Google認証済み：${currentAuthUser.email || currentAuthUser.displayName || 'アカウント'}`;
-      } else {
-        label.textContent = '未認証';
-      }
-    }
-
-    // -------------------------------------------------------------------------
-    // 2. データ定義・初期メニュー
-    // -------------------------------------------------------------------------
     const STORAGE_KEYS = {
       MENU: 'asagohan_menu_v2',
       ORDERS: 'asagohan_orders_v1',
@@ -569,43 +420,24 @@
     ];
 
     function makeSvgPhoto(bgHex, accentHex, label) {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">
-        <rect width="320" height="240" rx="20" fill="${bgHex}"/>
-        <circle cx="160" cy="112" r="58" fill="${accentHex}" fill-opacity="0.22"/>
-        <text x="160" y="132" text-anchor="middle" font-size="56">${label}</text>
-      </svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect width="320" height="240" rx="20" fill="${bgHex}"/><circle cx="160" cy="112" r="58" fill="${accentHex}" fill-opacity="0.22"/><text x="160" y="132" text-anchor="middle" font-size="56">${label}</text></svg>`;
       return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
     }
 
     const DEFAULT_MENU_ITEMS = [
-      // 主菜
       { id: 'main-1', category: 'main', name: 'シュガーバタートースト', photo: makeSvgPhoto('#241E1A', '#6be173', '🍞'), prepTime: 3, soldOut: false },
       { id: 'main-2', category: 'main', name: 'あんバタートースト', photo: makeSvgPhoto('#241E1A', '#2a9377', '🧈'), prepTime: 3, soldOut: false },
       { id: 'main-3', category: 'main', name: 'ツナマヨサンドイッチ', photo: makeSvgPhoto('#241E1A', '#b3ffeb', '🥪'), prepTime: 4, soldOut: false },
       { id: 'main-4', category: 'main', name: 'ふりかけごはん', photo: makeSvgPhoto('#241E1A', '#6be173', '🍚'), prepTime: 2, soldOut: false },
       { id: 'main-5', category: 'main', name: 'ツナマヨごはん', photo: makeSvgPhoto('#241E1A', '#2a9377', '🍙'), prepTime: 2, soldOut: false },
-      // 副菜
       { id: 'side-1', category: 'side', name: '目玉焼き', photo: makeSvgPhoto('#241E1A', '#6be173', '🍳'), prepTime: 4, soldOut: false },
       { id: 'side-2', category: 'side', name: 'オムレツ', photo: makeSvgPhoto('#241E1A', '#b3ffeb', '🥚'), prepTime: 5, soldOut: false },
-      // スープ
       { id: 'soup-1', category: 'soup', name: 'かぼちゃスープ', photo: makeSvgPhoto('#242117', '#6be173', '🎃'), prepTime: 3, soldOut: false },
       { id: 'soup-2', category: 'soup', name: 'コーンスープ', photo: makeSvgPhoto('#242117', '#b3ffeb', '🌽'), prepTime: 3, soldOut: false },
-      { id: 'soup-3', category: 'soup', name: 'きのこのスープ', photo: makeSvgPhoto('#241E1A', '#2a9377', '🍄'), prepTime: 3, soldOut: false },
-      { id: 'soup-4', category: 'soup', name: 'ほうれんそうのポタージュ', photo: makeSvgPhoto('#1E241C', '#6be173', '🥬'), prepTime: 3, soldOut: false },
-      { id: 'soup-5', category: 'soup', name: 'クラムチャウダー', photo: makeSvgPhoto('#1F2226', '#b3ffeb', '🥣'), prepTime: 3, soldOut: false },
-      { id: 'soup-6', category: 'soup', name: 'わかめスープ', photo: makeSvgPhoto('#1E241C', '#2a9377', '🍲'), prepTime: 2, soldOut: false },
-      { id: 'soup-7', category: 'soup', name: '中華スープ', photo: makeSvgPhoto('#241E1A', '#6be173', '🍜'), prepTime: 2, soldOut: false },
-      { id: 'soup-8', category: 'soup', name: 'ほうれんそうスープ', photo: makeSvgPhoto('#1E241C', '#b3ffeb', '🌿'), prepTime: 2, soldOut: false },
-      // 飲みもの
       { id: 'drink-1', category: 'drink', name: 'リンゴジュース', photo: makeSvgPhoto('#261E17', '#6be173', '🍎'), prepTime: 1, soldOut: false },
-      { id: 'drink-2', category: 'drink', name: '麦茶', photo: makeSvgPhoto('#241E1A', '#2a9377', '🍵'), prepTime: 1, soldOut: false },
-      { id: 'drink-3', category: 'drink', name: 'カフェオレ', photo: makeSvgPhoto('#231C18', '#b3ffeb', '☕'), prepTime: 2, soldOut: false },
-      { id: 'drink-4', category: 'drink', name: 'ミロ', photo: makeSvgPhoto('#231C18', '#6be173', '🥤'), prepTime: 2, soldOut: false }
+      { id: 'drink-2', category: 'drink', name: '麦茶', photo: makeSvgPhoto('#241E1A', '#2a9377', '🍵'), prepTime: 1, soldOut: false }
     ];
 
-    // -------------------------------------------------------------------------
-    // 3. アプリケーション状態管理
-    // -------------------------------------------------------------------------
     let menuItems = [];
     let cart = [];
     let orders = [];
@@ -616,9 +448,6 @@
     let modalQty = 1;
     let soundEnabled = true;
 
-    // -------------------------------------------------------------------------
-    // 4. 初期化・Firebase 同期・ストレージ処理
-    // -------------------------------------------------------------------------
     window.addEventListener('DOMContentLoaded', () => {
       loadLocalCache();
       renderCategories();
@@ -629,22 +458,53 @@
       initFirebaseAndAuth();
     });
 
-    function loadLocalCache() {
-      try {
-        const savedMenu = localStorage.getItem(STORAGE_KEYS.MENU);
-        menuItems = savedMenu ? JSON.parse(savedMenu) : structuredClone(DEFAULT_MENU_ITEMS);
-        if (!savedMenu) localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
-
-        const savedOrders = localStorage.getItem(STORAGE_KEYS.ORDERS);
-        orders = savedOrders ? JSON.parse(savedOrders) : [];
-
-        const savedSound = localStorage.getItem(STORAGE_KEYS.SOUND);
-        soundEnabled = savedSound !== null ? JSON.parse(savedSound) : true;
-      } catch (e) {
-        console.error('Cache load error:', e);
-        menuItems = structuredClone(DEFAULT_MENU_ITEMS);
-        orders = [];
+    function setSyncStatus(text, isError = false) {
+      const badge = document.getElementById('syncStatusBadge');
+      const retryBtn = document.getElementById('retrySyncBtn');
+      if (badge) {
+        badge.textContent = text;
+        badge.className = isError
+          ? 'text-[10px] px-2 py-0.5 rounded-full border border-kura-vermilion text-kura-vermilion bg-kura-vermilion/10'
+          : 'text-[10px] px-2 py-0.5 rounded-full border border-[#6be173]/40 text-[#b3ffeb] bg-[#2a9377]/20';
       }
+      if (retryBtn) retryBtn.classList.toggle('hidden', !isError);
+    }
+
+    function initFirebaseAndAuth() {
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const rtdb = firebase.database();
+        dbRefMenu = rtdb.ref('asagohan/menu');
+        dbRefOrders = rtdb.ref('asagohan/orders');
+        updateDbInfoDisplay();
+
+        const auth = firebase.auth();
+        auth.onAuthStateChanged((user) => {
+          currentAuthUser = user;
+          updateKitchenAuthLabel();
+          if (user) {
+            setSyncStatus(user.isAnonymous ? '匿名同期中' : 'Google同期中');
+            if (!firebaseListenersStarted) {
+              firebaseListenersStarted = true;
+              initFirebaseListeners();
+            }
+          } else {
+            setSyncStatus('認証中...');
+            auth.signInAnonymously().catch((err) => {
+              console.warn('Anonymous auth failed:', err);
+              setSyncStatus('未認証（匿名無効）', true);
+            });
+          }
+        });
+      } catch (err) {
+        console.warn('Firebase init error:', err);
+        setSyncStatus('オフライン', true);
+      }
+    }
+
+    function retryAnonymousAuth() {
+      setSyncStatus('再接続中...');
+      firebase.auth().signInAnonymously().catch(() => setSyncStatus('再接続失敗', true));
     }
 
     function initFirebaseListeners() {
@@ -660,9 +520,10 @@
             renderMenuGrid();
             renderAdminMenuList();
           }
-        } else {
-          dbRefMenu.set(menuItems).catch((e) => console.warn('Firebase menu initial set error:', e));
         }
+      }, (err) => {
+        console.warn('Menu read error:', err);
+        setSyncStatus('読込エラー', true);
       });
 
       dbRefOrders.on('value', (snapshot) => {
@@ -676,13 +537,18 @@
         localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
         updateOrderBadge();
         renderKitchenOrders();
+      }, (err) => {
+        console.warn('Orders read error:', err);
       });
     }
 
     function persistMenu() {
       localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
       if (dbRefMenu) {
-        dbRefMenu.set(menuItems).catch((e) => console.warn('Firebase menu save error:', e));
+        dbRefMenu.set(menuItems).catch((e) => {
+          console.warn('Menu write error:', e);
+          showToast('⚠️ DB保存にはGoogle管理者ログインが必要です');
+        });
       }
     }
 
@@ -690,53 +556,68 @@
       localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
       updateOrderBadge();
       if (dbRefOrders) {
-        dbRefOrders.set(orders).catch((e) => console.warn('Firebase orders save error:', e));
+        dbRefOrders.set(orders).catch((e) => console.warn('Orders write error:', e));
       }
     }
 
-    // -------------------------------------------------------------------------
-    // 5. Web Audio API 呼び出しベル音
-    // -------------------------------------------------------------------------
+    function loadLocalCache() {
+      try {
+        const savedMenu = localStorage.getItem(STORAGE_KEYS.MENU);
+        menuItems = savedMenu ? JSON.parse(savedMenu) : structuredClone(DEFAULT_MENU_ITEMS);
+        const savedOrders = localStorage.getItem(STORAGE_KEYS.ORDERS);
+        orders = savedOrders ? JSON.parse(savedOrders) : [];
+        const savedSound = localStorage.getItem(STORAGE_KEYS.SOUND);
+        soundEnabled = savedSound !== null ? JSON.parse(savedSound) : true;
+      } catch {
+        menuItems = structuredClone(DEFAULT_MENU_ITEMS);
+        orders = [];
+      }
+    }
+
+    function updateDbInfoDisplay() {
+      const p = document.getElementById('dbInfoProjectId');
+      const u = document.getElementById('dbInfoUrl');
+      if (p) p.textContent = firebaseConfig.projectId || '-';
+      if (u) u.textContent = firebaseConfig.databaseURL || '-';
+    }
+
+    function updateKitchenAuthLabel() {
+      const label = document.getElementById('kitchenAuthUserLabel');
+      if (!label) return;
+      if (currentAuthUser && !currentAuthUser.isAnonymous) {
+        label.textContent = `Google認証済み：${currentAuthUser.email || 'アカウント'}`;
+      } else {
+        label.textContent = '未認証（Googleログインが必要）';
+      }
+    }
+
     function playChimeSound() {
       if (!soundEnabled) return;
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
         const now = ctx.currentTime;
-        const frequencies = [1046.5, 2093.0, 3135.96];
-        const gains = [0.35, 0.15, 0.08];
-
-        frequencies.forEach((freq, idx) => {
+        [1046.5, 2093.0, 3135.96].forEach((freq, i) => {
           const osc = ctx.createOscillator();
-          const gainNode = ctx.createGain();
+          const gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now);
-
-          gainNode.gain.setValueAtTime(0.001, now);
-          gainNode.gain.exponentialRampToValueAtTime(gains[idx], now + 0.015);
-          gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
-
-          osc.connect(gainNode);
-          gainNode.connect(ctx.destination);
-
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime([0.35, 0.15, 0.08][i], now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+          osc.connect(gain).connect(ctx.destination);
           osc.start(now);
           osc.stop(now + 1.65);
         });
-      } catch (e) {
-        console.warn('Web Audio API playback failed:', e);
-      }
+      } catch {}
     }
 
     function toggleSound() {
       soundEnabled = !soundEnabled;
       localStorage.setItem(STORAGE_KEYS.SOUND, JSON.stringify(soundEnabled));
       updateSoundUI();
-      if (soundEnabled) {
-        playChimeSound();
-        showToast('🔔 呼び出しベルをONにしました');
-      } else {
-        showToast('🔕 呼び出しベルをOFFにしました');
-      }
+      if (soundEnabled) playChimeSound();
+      showToast(soundEnabled ? '🔔 呼び出しベルをONにしました' : '🔕 呼び出しベルをOFFにしました');
     }
 
     function updateSoundUI() {
@@ -744,172 +625,67 @@
       document.getElementById('soundLabel').textContent = soundEnabled ? 'ベルON' : 'ベルOFF';
     }
 
-    // -------------------------------------------------------------------------
-    // 6. メニュー画面レンダリング（写真＋名前のみ）
-    // -------------------------------------------------------------------------
     function renderCategories() {
-      const container = document.getElementById('categoryTabs');
-      container.innerHTML = CATEGORIES.map(cat => {
-        const isActive = cat.id === currentCategory;
-        return `
-          <button onclick="selectCategory('${cat.id}')"
-            class="px-3.5 py-2 md:px-5 md:py-2.5 rounded-2xl font-serif font-bold text-xs md:text-base whitespace-nowrap flex items-center gap-1.5 md:gap-2 transition-all active:scale-95 shrink-0
-            ${isActive
-              ? 'category-tab-active'
-              : 'bg-kura-surface text-kura-cream/80 border-2 border-kura-border hover:border-[#6be173]/50 hover:text-kura-cream'}">
-            <span class="text-base md:text-lg">${cat.icon}</span>
-            <span>${cat.name}</span>
-          </button>
-        `;
-      }).join('');
+      document.getElementById('categoryTabs').innerHTML = CATEGORIES.map(cat => `
+        <button onclick="selectCategory('${cat.id}')" class="px-3.5 py-2 md:px-5 md:py-2.5 rounded-2xl font-serif font-bold text-xs md:text-base whitespace-nowrap flex items-center gap-1.5 md:gap-2 transition-all active:scale-95 shrink-0 ${cat.id === currentCategory ? 'category-tab-active' : 'bg-kura-surface text-kura-cream/80 border-2 border-kura-border hover:border-[#6be173]/50'}">
+          <span>${cat.icon}</span><span>${cat.name}</span>
+        </button>
+      `).join('');
     }
 
     function selectCategory(catId) {
       currentCategory = catId;
-      const catObj = CATEGORIES.find(c => c.id === catId);
-      document.getElementById('currentCategoryTitle').textContent = catObj ? catObj.name : 'すべて';
+      document.getElementById('currentCategoryTitle').textContent = (CATEGORIES.find(c => c.id === catId) || CATEGORIES[0]).name;
       renderCategories();
       renderMenuGrid();
     }
 
     function renderMenuGrid() {
       const grid = document.getElementById('menuGrid');
-      const filtered = currentCategory === 'all'
-        ? menuItems
-        : menuItems.filter(item => item.category === currentCategory);
-
+      const filtered = currentCategory === 'all' ? menuItems : menuItems.filter(i => i.category === currentCategory);
       document.getElementById('menuCountLabel').textContent = `${filtered.length}品`;
-
-      if (filtered.length === 0) {
-        grid.innerHTML = `
-          <div class="col-span-full py-12 text-center text-kura-muted bg-kura-surface/40 rounded-2xl border border-kura-border">
-            <p class="font-serif text-base">このカテゴリーにはまだメニューがありません</p>
-          </div>
-        `;
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center text-kura-muted bg-kura-surface/40 rounded-2xl border border-kura-border">メニューがありません</div>`;
         return;
       }
-
-      const renderCard = (item) => {
-        const inCartQty = cart
-          .filter(c => c.itemId === item.id)
-          .reduce((sum, c) => sum + c.qty, 0);
+      grid.innerHTML = filtered.map(item => {
+        const inCartQty = cart.filter(c => c.itemId === item.id).reduce((s, c) => s + c.qty, 0);
         const photoSrc = item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-
         return `
-          <div onclick="${item.soldOut ? '' : `openItemModal('${item.id}')`}"
-            class="kura-card rounded-2xl p-3.5 md:p-4 flex flex-col justify-between relative overflow-hidden cursor-pointer ${item.soldOut ? 'sold-out opacity-55 cursor-not-allowed' : ''}">
-
-            ${inCartQty > 0 ? `
-              <div class="absolute top-2.5 right-2.5 bg-kura-vermilion text-white text-xs font-bold px-2.5 py-1 rounded-full border border-[#6be173]/60 shadow-md z-10">
-                トレーに ${inCartQty}個
-              </div>
-            ` : ''}
-
-            ${item.soldOut ? `
-              <div class="absolute inset-0 bg-black/60 z-10 flex items-center justify-center">
-                <span class="font-serif font-bold text-sm md:text-base px-4 py-1.5 rounded-lg border-2 border-kura-vermilion text-kura-vermilion bg-[#161311]/90 tracking-widest -rotate-6">
-                  本日品切れ
-                </span>
-              </div>
-            ` : ''}
-
+          <div onclick="${item.soldOut ? '' : `openItemModal('${item.id}')`}" class="kura-card rounded-2xl p-3.5 md:p-4 flex flex-col justify-between relative overflow-hidden cursor-pointer ${item.soldOut ? 'sold-out opacity-55 cursor-not-allowed' : ''}">
+            ${inCartQty > 0 ? `<div class="absolute top-2.5 right-2.5 bg-kura-vermilion text-white text-xs font-bold px-2.5 py-1 rounded-full border border-[#6be173]/60 shadow-md z-10">トレーに ${inCartQty}個</div>` : ''}
+            ${item.soldOut ? `<div class="absolute inset-0 bg-black/60 z-10 flex items-center justify-center"><span class="font-serif font-bold text-sm px-4 py-1.5 rounded-lg border-2 border-kura-vermilion text-kura-vermilion bg-[#161311]/90 -rotate-6">本日品切れ</span></div>` : ''}
             <div>
-              <div class="w-full h-28 md:h-32 rounded-xl bg-gradient-to-b from-[#1D1815] to-[#14110F] border border-kura-border/80 flex items-center justify-center mb-3 overflow-hidden relative group">
-                <img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105">
+              <div class="w-full h-28 md:h-32 rounded-xl bg-[#14110F] border border-kura-border/80 overflow-hidden mb-3">
+                <img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover">
               </div>
-
-              <h3 class="font-serif font-bold text-base md:text-lg text-kura-cream leading-snug text-center">${escapeHtml(item.name)}</h3>
+              <h3 class="font-serif font-bold text-base md:text-lg text-kura-cream text-center">${escapeHtml(item.name)}</h3>
             </div>
           </div>
         `;
-      };
-
-      if (currentCategory === 'all') {
-        const displayCategories = CATEGORIES.filter(c => c.id !== 'all');
-        let sectionIndex = 0;
-
-        grid.innerHTML = displayCategories.map(cat => {
-          const catItems = filtered.filter(item => item.category === cat.id);
-          if (catItems.length === 0) return '';
-
-          const dividerHtml = sectionIndex > 0
-            ? `<div class="col-span-full border-t border-kura-border/80 my-2"></div>`
-            : '';
-
-          const headerHtml = `
-            <div class="col-span-full flex items-center gap-2 pt-1">
-              <span class="text-base">${cat.icon}</span>
-              <span class="font-serif font-bold text-sm md:text-base text-[#b3ffeb]">${cat.name}</span>
-              <span class="text-xs text-kura-muted">(${catItems.length}品)</span>
-            </div>
-          `;
-
-          sectionIndex++;
-          return dividerHtml + headerHtml + catItems.map(renderCard).join('');
-        }).join('');
-        return;
-      }
-
-      grid.innerHTML = filtered.map(renderCard).join('');
+      }).join('');
     }
 
-    // -------------------------------------------------------------------------
-    // 7. メニュー詳細モーダル＆トレー操作
-    // -------------------------------------------------------------------------
     function openItemModal(itemId) {
       const item = menuItems.find(m => m.id === itemId);
       if (!item || item.soldOut) return;
-
       selectedModalItem = item;
       modalQty = 1;
-
-      const catObj = CATEGORIES.find(c => c.id === item.category);
-      const photoSrc = item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-
-      document.getElementById('modalItemVisual').innerHTML = `<img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover">`;
-      document.getElementById('modalItemCategory').textContent = catObj ? catObj.name : 'メニュー';
+      document.getElementById('modalItemVisual').innerHTML = `<img src="${item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️')}" class="w-full h-full object-cover">`;
+      document.getElementById('modalItemCategory').textContent = (CATEGORIES.find(c => c.id === item.category) || { name: 'メニュー' }).name;
       document.getElementById('modalItemName').textContent = item.name;
       document.getElementById('modalQtyValue').textContent = modalQty;
-
-      const modal = document.getElementById('itemDetailModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      const m = document.getElementById('itemDetailModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
     }
-
-    function closeItemModal() {
-      const modal = document.getElementById('itemDetailModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      selectedModalItem = null;
-    }
-
-    function changeModalQty(delta) {
-      modalQty = Math.max(1, Math.min(10, modalQty + delta));
-      document.getElementById('modalQtyValue').textContent = modalQty;
-    }
-
+    function closeItemModal() { const m = document.getElementById('itemDetailModal'); m.classList.add('hidden'); m.classList.remove('flex'); selectedModalItem = null; }
+    function changeModalQty(d) { modalQty = Math.max(1, Math.min(10, modalQty + d)); document.getElementById('modalQtyValue').textContent = modalQty; }
     function confirmAddToCart() {
       if (!selectedModalItem) return;
-
-      const existing = cart.find(c => c.itemId === selectedModalItem.id && !c.note);
-      if (existing) {
-        existing.qty += modalQty;
-      } else {
-        cart.push({
-          cartId: 'cart-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          itemId: selectedModalItem.id,
-          name: selectedModalItem.name,
-          photo: selectedModalItem.photo || '',
-          prepTime: selectedModalItem.prepTime || 3,
-          qty: modalQty,
-          note: ''
-        });
-      }
-
-      showToast(`🍱 「${selectedModalItem.name}」をトレーに入れました`);
-      closeItemModal();
-      renderCart();
-      renderMenuGrid();
+      const ex = cart.find(c => c.itemId === selectedModalItem.id);
+      if (ex) ex.qty += modalQty;
+      else cart.push({ cartId: 'c-' + Date.now(), itemId: selectedModalItem.id, name: selectedModalItem.name, photo: selectedModalItem.photo || '', qty: modalQty });
+      closeItemModal(); renderCart(); renderMenuGrid();
     }
 
     function renderCart() {
@@ -917,689 +693,178 @@
       const emptyMsg = document.getElementById('emptyCartMessage');
       const clearBtn = document.getElementById('clearCartBtn');
       const submitBtn = document.getElementById('submitOrderBtn');
-
-      if (cart.length === 0) {
-        emptyMsg.classList.remove('hidden');
-        clearBtn.classList.add('hidden');
-        submitBtn.disabled = true;
-        Array.from(container.children).forEach(child => {
-          if (child.id !== 'emptyCartMessage') child.remove();
-        });
+      if (!cart.length) {
+        emptyMsg.classList.remove('hidden'); clearBtn.classList.add('hidden'); submitBtn.disabled = true;
+        Array.from(container.children).forEach(el => { if (el.id !== 'emptyCartMessage') el.remove(); });
         document.getElementById('totalCountDisplay').textContent = '0';
         return;
       }
-
-      emptyMsg.classList.add('hidden');
-      clearBtn.classList.remove('hidden');
-      submitBtn.disabled = false;
-
-      const itemsHtml = cart.map(item => {
-        const photoSrc = item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-        return `
-          <div class="bg-[#26201C] border border-kura-border rounded-2xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-pop-in">
-            <div class="flex items-center gap-2 min-w-0">
-              <img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-cover border border-kura-border shrink-0">
-              <div class="min-w-0">
-                <p class="font-serif font-bold text-xs sm:text-sm text-kura-cream leading-tight line-clamp-2">${escapeHtml(item.name)}</p>
-                ${item.note ? `<p class="text-[11px] text-[#6be173] mt-0.5 truncate">📝 ${escapeHtml(item.note)}</p>` : ''}
-              </div>
-            </div>
-
-            <div class="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
-              <button onclick="updateCartItemQty('${item.cartId}', -1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-kura-surface border border-kura-border text-kura-cream font-bold text-sm hover:border-[#6be173] active:scale-90 transition">−</button>
-              <span class="font-serif font-bold text-sm sm:text-base text-kura-goldLight w-5 sm:w-6 text-center">${item.qty}</span>
-              <button onclick="updateCartItemQty('${item.cartId}', 1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-kura-surface border border-kura-border text-kura-cream font-bold text-sm hover:border-[#6be173] active:scale-90 transition">＋</button>
-            </div>
+      emptyMsg.classList.add('hidden'); clearBtn.classList.remove('hidden'); submitBtn.disabled = false;
+      const html = cart.map(item => `
+        <div class="bg-[#26201C] border border-kura-border rounded-2xl p-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <img src="${item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️')}" class="w-10 h-10 rounded-xl object-cover shrink-0">
+            <p class="font-serif font-bold text-xs sm:text-sm text-kura-cream truncate">${escapeHtml(item.name)}</p>
           </div>
-        `;
-      }).join('');
-
-      container.innerHTML = '';
-      container.appendChild(emptyMsg);
-      container.insertAdjacentHTML('beforeend', itemsHtml);
-
-      const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
-      document.getElementById('totalCountDisplay').textContent = totalQty;
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="updateCartItemQty('${item.cartId}', -1)" class="w-7 h-7 rounded-lg bg-kura-surface border border-kura-border">−</button>
+            <span class="w-5 text-center font-bold">${item.qty}</span>
+            <button onclick="updateCartItemQty('${item.cartId}', 1)" class="w-7 h-7 rounded-lg bg-kura-surface border border-kura-border">＋</button>
+          </div>
+        </div>
+      `).join('');
+      container.innerHTML = ''; container.appendChild(emptyMsg); container.insertAdjacentHTML('beforeend', html);
+      document.getElementById('totalCountDisplay').textContent = cart.reduce((s, c) => s + c.qty, 0);
     }
 
-    function updateCartItemQty(cartId, delta) {
-      const idx = cart.findIndex(c => c.cartId === cartId);
-      if (idx === -1) return;
-
-      cart[idx].qty += delta;
-      if (cart[idx].qty <= 0) {
-        cart.splice(idx, 1);
-      }
-      renderCart();
-      renderMenuGrid();
+    function updateCartItemQty(id, d) {
+      const i = cart.findIndex(c => c.cartId === id);
+      if (i === -1) return;
+      cart[i].qty += d;
+      if (cart[i].qty <= 0) cart.splice(i, 1);
+      renderCart(); renderMenuGrid();
     }
+    function clearCart() { cart = []; renderCart(); renderMenuGrid(); }
 
-    function clearCart() {
-      cart = [];
-      renderCart();
-      renderMenuGrid();
-      showToast('トレーを空にしました');
-    }
-
-    // -------------------------------------------------------------------------
-    // 8. 注文確定＆送信処理
-    // -------------------------------------------------------------------------
     function submitOrder() {
-      if (cart.length === 0) return;
-
+      if (!cart.length) return;
       const now = new Date();
       const timeStr = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
       const dateStr = now.toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' });
-
-      const newOrder = {
-        orderId: 'ORD-' + Date.now(),
-        createdAt: now.getTime(),
-        timestamp: `${dateStr} ${timeStr}`,
-        items: structuredClone(cart),
-        status: 'pending'
-      };
-
+      const newOrder = { orderId: 'ORD-' + Date.now(), createdAt: now.getTime(), timestamp: `${dateStr} ${timeStr}`, items: structuredClone(cart), status: 'pending' };
       orders.unshift(newOrder);
       persistOrders();
       playChimeSound();
-
       document.getElementById('receiptTime').textContent = `${timeStr} 受付`;
-      document.getElementById('receiptList').innerHTML = newOrder.items.map(item => `
-        <li class="flex items-start justify-between border-b border-kura-border/40 pb-1.5 last:border-none">
-          <div>
-            <span class="font-bold text-kura-cream">${escapeHtml(item.name)}</span>
-            ${item.note ? `<span class="block text-xs text-[#6be173] ml-2">└ ${escapeHtml(item.note)}</span>` : ''}
-          </div>
-          <span class="font-serif font-bold text-kura-goldLight shrink-0">× ${item.qty}</span>
-        </li>
-      `).join('');
-
-      const modal = document.getElementById('orderSuccessModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-
-      cart = [];
-      renderCart();
-      renderMenuGrid();
+      document.getElementById('receiptList').innerHTML = newOrder.items.map(i => `<li class="flex justify-between"><span>${escapeHtml(i.name)}</span><strong>× ${i.qty}</strong></li>`).join('');
+      const m = document.getElementById('orderSuccessModal'); m.classList.remove('hidden'); m.classList.add('flex');
+      cart = []; renderCart(); renderMenuGrid();
     }
+    function closeSuccessModal() { const m = document.getElementById('orderSuccessModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
 
-    function closeSuccessModal() {
-      const modal = document.getElementById('orderSuccessModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    // -------------------------------------------------------------------------
-    // 9. Google認証＆厨房・設定モード
-    // -------------------------------------------------------------------------
-    function requestKitchenAccess(defaultTab = 'orders') {
-      pendingKitchenTab = defaultTab;
-
-      if (currentAuthUser && !currentAuthUser.isAnonymous) {
-        openKitchenModal(pendingKitchenTab);
-        return;
-      }
-
+    function requestKitchenAccess(tab = 'orders') {
+      pendingKitchenTab = tab;
+      if (currentAuthUser && !currentAuthUser.isAnonymous) return openKitchenModal(tab);
       document.getElementById('googleAuthError').textContent = '';
-      const modal = document.getElementById('googleAuthModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      const m = document.getElementById('googleAuthModal'); m.classList.remove('hidden'); m.classList.add('flex');
     }
-
-    function closeGoogleAuthModal() {
-      const modal = document.getElementById('googleAuthModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      document.getElementById('googleAuthError').textContent = '';
-    }
-
+    function closeGoogleAuthModal() { const m = document.getElementById('googleAuthModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
     async function signInWithGoogleForKitchen() {
-      const errEl = document.getElementById('googleAuthError');
-      const btn = document.getElementById('googleSignInBtn');
-      errEl.textContent = '';
-
-      if (!firebase.apps.length) {
-        errEl.textContent = 'Firebaseが初期化されていません';
-        return;
-      }
-
       try {
-        btn.disabled = true;
-        btn.classList.add('opacity-60');
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
-
-        const result = await firebase.auth().signInWithPopup(provider);
-        currentAuthUser = result.user;
+        const res = await firebase.auth().signInWithPopup(provider);
+        currentAuthUser = res.user;
         updateKitchenAuthLabel();
         closeGoogleAuthModal();
         openKitchenModal(pendingKitchenTab);
-        showToast('✅ Google認証が完了しました');
-      } catch (err) {
-        console.error('Google sign-in error:', err);
-        errEl.textContent = err?.code === 'auth/popup-closed-by-user'
-          ? 'ログインがキャンセルされました'
-          : 'Googleログインに失敗しました（認証設定をご確認ください）';
-      } finally {
-        btn.disabled = false;
-        btn.classList.remove('opacity-60');
+      } catch {
+        document.getElementById('googleAuthError').textContent = 'Googleログインに失敗しました';
       }
     }
-
-    async function signOutGoogleKitchen() {
-      try {
-        await firebase.auth().signOut();
-        closeKitchenModal();
-        showToast('ログアウトしました');
-      } catch (err) {
-        console.warn('Sign-out error:', err);
-      }
-    }
-
+    async function signOutGoogleKitchen() { await firebase.auth().signOut(); closeKitchenModal(); }
     function updateOrderBadge() {
-      const pendingCount = orders.filter(o => o.status === 'pending').length;
-      const badge = document.getElementById('activeOrderBadge');
-      if (pendingCount > 0) {
-        badge.textContent = pendingCount;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
+      const n = orders.filter(o => o.status === 'pending').length;
+      const b = document.getElementById('activeOrderBadge');
+      b.textContent = n; b.classList.toggle('hidden', n === 0);
     }
-
-    function openKitchenModal(defaultTab = 'orders') {
-      updateKitchenAuthLabel();
-      const modal = document.getElementById('kitchenModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      switchKitchenTab(defaultTab);
-    }
-
-    function closeKitchenModal() {
-      const modal = document.getElementById('kitchenModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      resetMenuForm();
-    }
-
-    function switchKitchenTab(tabName) {
-      const tabs = ['orders', 'menu', 'data'];
-      tabs.forEach(t => {
-        const panel = document.getElementById(`kitchenTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
-        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
-        if (t === tabName) {
-          panel.classList.remove('hidden');
-          btn.classList.add('bg-[#1E1916]', 'text-[#6be173]', 'border-[#6be173]/50');
-          btn.classList.remove('text-kura-muted', 'border-transparent');
-        } else {
-          panel.classList.add('hidden');
-          btn.classList.remove('bg-[#1E1916]', 'text-[#6be173]', 'border-[#6be173]/50');
-          btn.classList.add('text-kura-muted', 'border-transparent');
-        }
+    function openKitchenModal(tab = 'orders') { updateKitchenAuthLabel(); const m = document.getElementById('kitchenModal'); m.classList.remove('hidden'); m.classList.add('flex'); switchKitchenTab(tab); }
+    function closeKitchenModal() { const m = document.getElementById('kitchenModal'); m.classList.add('hidden'); m.classList.remove('flex'); resetMenuForm(); }
+    function switchKitchenTab(tab) {
+      ['orders', 'menu', 'data'].forEach(t => {
+        document.getElementById(`kitchenTab${t[0].toUpperCase()+t.slice(1)}`).classList.toggle('hidden', t !== tab);
       });
-
-      if (tabName === 'orders') renderKitchenOrders();
-      if (tabName === 'menu') renderAdminMenuList();
-      if (tabName === 'data') updateDbInfoDisplay();
+      if (tab === 'orders') renderKitchenOrders();
+      if (tab === 'menu') renderAdminMenuList();
+      if (tab === 'data') updateDbInfoDisplay();
     }
-
     function renderKitchenOrders() {
-      const container = document.getElementById('kitchenOrdersList');
-      if (!container) return;
-
-      if (orders.length === 0) {
-        container.innerHTML = `
-          <div class="py-12 text-center bg-[#151210] rounded-2xl border border-kura-border">
-            <span class="text-4xl block mb-2">🍵</span>
-            <p class="font-serif text-base text-kura-muted">現在入っている注文はありません</p>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = orders.map(order => {
-        const isDone = order.status === 'completed';
-        return `
-          <div class="rounded-2xl p-4 md:p-5 border transition ${isDone ? 'bg-[#161311]/60 border-kura-border/50 opacity-65' : 'bg-[#26201C] border-[#6be173]/60 shadow-lg'}">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-kura-border">
-              <div class="flex items-center gap-2.5">
-                <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${isDone ? 'bg-kura-surface text-kura-muted' : 'bg-kura-vermilion text-white animate-pulse'}">
-                  ${isDone ? '✓ 提供済み' : '🔥 調理待ち'}
-                </span>
-                <span class="font-serif text-sm text-kura-goldLight">${order.timestamp} のご注文</span>
-              </div>
-
-              <div class="flex items-center gap-2">
-                ${!isDone ? `
-                  <button onclick="completeOrder('${order.orderId}')" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-bold text-xs md:text-sm shadow transition active:scale-95">
-                    ✓ 調理完了にする
-                  </button>
-                ` : ''}
-                <button onclick="deleteOrder('${order.orderId}')" class="px-2.5 py-2 rounded-xl bg-kura-surface border border-kura-border text-xs text-kura-muted hover:text-kura-vermilion transition">
-                  削除
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              ${order.items.map(item => {
-                const photoSrc = item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-                return `
-                  <div class="bg-[#161311] border border-kura-border/80 rounded-xl p-3 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                      <img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-12 h-12 rounded-xl object-cover border border-kura-border">
-                      <div>
-                        <p class="font-serif font-bold text-base text-kura-cream">${escapeHtml(item.name)}</p>
-                        ${item.note ? `<p class="text-xs font-bold text-[#6be173] mt-0.5">★ ${escapeHtml(item.note)}</p>` : ''}
-                      </div>
-                    </div>
-                    <span class="font-serif font-black text-xl text-kura-goldLight bg-kura-surface px-3 py-1 rounded-lg border border-kura-border">
-                      ×${item.qty}
-                    </span>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
+      const el = document.getElementById('kitchenOrdersList');
+      if (!orders.length) { el.innerHTML = '<div class="py-12 text-center text-kura-muted">注文はありません</div>'; return; }
+      el.innerHTML = orders.map(o => `
+        <div class="rounded-2xl p-4 border border-kura-border bg-[#26201C]">
+          <div class="flex justify-between mb-2"><span>${o.timestamp}</span><button onclick="completeOrder('${o.orderId}')" class="text-xs px-3 py-1 rounded bg-emerald-700 text-white">完了</button></div>
+          ${o.items.map(i => `<div class="text-sm">${escapeHtml(i.name)} ×${i.qty}</div>`).join('')}
+        </div>
+      `).join('');
     }
+    function completeOrder(id) { const o = orders.find(x => x.orderId === id); if (o) { o.status = 'completed'; persistOrders(); renderKitchenOrders(); } }
+    function clearAllOrders() { orders = []; persistOrders(); renderKitchenOrders(); }
 
-    function completeOrder(orderId) {
-      const order = orders.find(o => o.orderId === orderId);
-      if (order) {
-        order.status = 'completed';
-        persistOrders();
-        renderKitchenOrders();
-        showToast('✨ 調理完了にしました！');
-      }
-    }
-
-    function deleteOrder(orderId) {
-      orders = orders.filter(o => o.orderId !== orderId);
-      persistOrders();
-      renderKitchenOrders();
-    }
-
-    function clearAllOrders() {
-      orders = [];
-      persistOrders();
-      renderKitchenOrders();
-      showToast('注文履歴をすべてクリアしました');
-    }
-
-    // -------------------------------------------------------------------------
-    // 10. メニュー登録（写真＋名前）・編集・品切れ管理（フィルター＆並び替え対応）
-    // -------------------------------------------------------------------------
-    function handlePhotoFileChange(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
+    function handlePhotoFileChange(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const maxSize = 480;
-          let width = img.width;
-          let height = img.height;
-
-          if (width > height && width > maxSize) {
-            height = Math.round((height * maxSize) / width);
-            width = maxSize;
-          } else if (height > maxSize) {
-            width = Math.round((width * maxSize) / height);
-            height = maxSize;
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-          const resizedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
-
-          document.getElementById('formPhotoData').value = resizedDataUrl;
-          document.getElementById('formPhotoPreview').innerHTML = `<img src="${resizedDataUrl}" alt="プレビュー" class="w-full h-full object-cover">`;
+          const c = document.createElement('canvas');
+          const max = 480;
+          let w = img.width, h = img.height;
+          if (w > h && w > max) { h = Math.round(h * max / w); w = max; }
+          else if (h > max) { w = Math.round(w * max / h); h = max; }
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          const url = c.toDataURL('image/jpeg', 0.82);
+          document.getElementById('formPhotoData').value = url;
+          document.getElementById('formPhotoPreview').innerHTML = `<img src="${url}" class="w-full h-full object-cover">`;
         };
-        img.src = e.target.result;
+        img.src = ev.target.result;
       };
-      reader.readAsDataURL(file);
+      r.readAsDataURL(file);
     }
 
-    function setAdminCategoryFilter(catId) {
-      adminCategoryFilter = catId;
-      renderAdminMenuList();
-    }
-
-    function changeAdminMenuSort(sortMode) {
-      adminMenuSort = sortMode;
-      renderAdminMenuList();
-    }
-
-    function sortAdminItems(items) {
-      const list = [...items];
-      if (adminMenuSort === 'name') {
-        list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ja'));
-      } else if (adminMenuSort === 'soldOut') {
-        list.sort((a, b) => Number(Boolean(b.soldOut)) - Number(Boolean(a.soldOut)));
-      }
-      return list;
-    }
-
-    function renderAdminCategoryFilters() {
-      const container = document.getElementById('adminCategoryFilters');
-      if (!container) return;
-
-      container.innerHTML = CATEGORIES.map(cat => {
-        const count = cat.id === 'all'
-          ? menuItems.length
-          : menuItems.filter(item => item.category === cat.id).length;
-        const isActive = adminCategoryFilter === cat.id;
-
-        return `
-          <button type="button" onclick="setAdminCategoryFilter('${cat.id}')"
-            class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 border transition shrink-0
-            ${isActive
-              ? 'category-tab-active'
-              : 'bg-[#151210] text-kura-muted border-kura-border hover:border-[#6be173]/50 hover:text-kura-cream'}">
-            <span>${cat.icon}</span>
-            <span>${cat.name}</span>
-            <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-[#6be173]/20 text-[#b3ffeb]' : 'bg-kura-surface text-kura-muted'}">${count}</span>
-          </button>
-        `;
-      }).join('');
-    }
-
-    function renderAdminMenuItemCard(item) {
-      const catObj = CATEGORIES.find(c => c.id === item.category);
-      const photoSrc = item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-      return `
+    function setAdminCategoryFilter(c) { adminCategoryFilter = c; renderAdminMenuList(); }
+    function changeAdminMenuSort(s) { adminMenuSort = s; renderAdminMenuList(); }
+    function renderAdminMenuList() {
+      document.getElementById('adminMenuCountLabel').textContent = `${menuItems.length}品`;
+      document.getElementById('adminMenuList').innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">` + menuItems.map(item => `
         <div class="bg-[#151210] border border-kura-border rounded-xl p-3 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-12 h-12 rounded-xl object-cover border border-kura-border shrink-0">
-            <div class="min-w-0">
-              <p class="font-serif font-bold text-sm text-kura-cream truncate ${item.soldOut ? 'line-through text-kura-muted' : ''}">${escapeHtml(item.name)}</p>
-              <span class="text-[11px] text-kura-muted">${catObj ? catObj.name : ''}</span>
-            </div>
+            <img src="${item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️')}" class="w-12 h-12 rounded-xl object-cover shrink-0">
+            <span class="font-serif font-bold text-sm truncate">${escapeHtml(item.name)}</span>
           </div>
-
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="toggleSoldOut('${item.id}')"
-              class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition
-              ${item.soldOut
-                ? 'bg-kura-vermilion/20 border-kura-vermilion text-kura-vermilion'
-                : 'bg-emerald-950/60 border-emerald-600/50 text-emerald-400'}">
-              ${item.soldOut ? '品切れ中' : '販売中'}
-            </button>
-            <button onclick="startEditMenuItem('${item.id}')" class="p-1.5 rounded-lg bg-kura-surface border border-kura-border text-xs text-kura-goldLight hover:border-[#6be173]" title="編集">
-              ✏️
-            </button>
-            <button onclick="deleteMenuItem('${item.id}')" class="p-1.5 rounded-lg bg-kura-surface border border-kura-border text-xs text-kura-muted hover:text-kura-vermilion" title="削除">
-              🗑️
-            </button>
+          <div class="flex gap-1.5">
+            <button onclick="toggleSoldOut('${item.id}')" class="px-2.5 py-1 rounded text-xs border ${item.soldOut ? 'border-kura-vermilion text-kura-vermilion' : 'border-emerald-600 text-emerald-400'}">${item.soldOut ? '品切れ' : '販売中'}</button>
+            <button onclick="deleteMenuItem('${item.id}')" class="px-2 py-1 rounded bg-kura-surface text-xs">🗑️</button>
           </div>
         </div>
-      `;
+      `).join('') + `</div>`;
     }
-
-    function renderAdminMenuList() {
-      const container = document.getElementById('adminMenuList');
-      if (!container) return;
-
-      renderAdminCategoryFilters();
-
-      const sortSelect = document.getElementById('adminSortSelect');
-      if (sortSelect && sortSelect.value !== adminMenuSort) {
-        sortSelect.value = adminMenuSort;
-      }
-
-      const filtered = adminCategoryFilter === 'all'
-        ? menuItems
-        : menuItems.filter(item => item.category === adminCategoryFilter);
-
-      const countLabel = document.getElementById('adminMenuCountLabel');
-      if (countLabel) {
-        countLabel.textContent = `${filtered.length}品`;
-      }
-
-      if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="py-10 text-center bg-[#151210] rounded-2xl border border-kura-border text-sm text-kura-muted">
-            このカテゴリーにはまだメニューがありません
-          </div>
-        `;
-        return;
-      }
-
-      if (adminCategoryFilter === 'all') {
-        const displayCategories = CATEGORIES.filter(c => c.id !== 'all');
-        const sections = displayCategories.map(cat => {
-          const catItems = sortAdminItems(filtered.filter(item => item.category === cat.id));
-          if (catItems.length === 0) return '';
-          return `
-            <section class="space-y-2">
-              <div class="flex items-center gap-2 pb-1 border-b border-kura-border/60">
-                <span class="text-sm">${cat.icon}</span>
-                <h4 class="font-serif font-bold text-sm text-[#b3ffeb]">${cat.name}</h4>
-                <span class="text-[11px] text-kura-muted">(${catItems.length}品)</span>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                ${catItems.map(renderAdminMenuItemCard).join('')}
-              </div>
-            </section>
-          `;
-        }).filter(Boolean);
-
-        container.innerHTML = sections.join('');
-        return;
-      }
-
-      const sorted = sortAdminItems(filtered);
-      container.innerHTML = `
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          ${sorted.map(renderAdminMenuItemCard).join('')}
-        </div>
-      `;
-    }
-
-    function toggleSoldOut(itemId) {
-      const item = menuItems.find(m => m.id === itemId);
-      if (item) {
-        item.soldOut = !item.soldOut;
-        persistMenu();
-        renderAdminMenuList();
-        renderMenuGrid();
-        showToast(item.soldOut ? `「${item.name}」を品切れにしました` : `「${item.name}」を販売中に戻しました`);
-      }
-    }
-
+    function toggleSoldOut(id) { const i = menuItems.find(m => m.id === id); if (i) { i.soldOut = !i.soldOut; persistMenu(); renderAdminMenuList(); renderMenuGrid(); } }
     function saveMenuItem(e) {
       e.preventDefault();
-      const editId = document.getElementById('editItemId').value;
       const name = document.getElementById('formName').value.trim();
       const category = document.getElementById('formCategory').value;
-      const photoInputVal = document.getElementById('formPhotoData').value;
-
+      const photo = document.getElementById('formPhotoData').value || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
       if (!name) return;
-
-      if (editId) {
-        const idx = menuItems.findIndex(m => m.id === editId);
-        if (idx !== -1) {
-          const nextPhoto = photoInputVal || menuItems[idx].photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-          menuItems[idx] = { ...menuItems[idx], name, category, photo: nextPhoto };
-          showToast(`✏️ 「${name}」を更新しました`);
-        }
-      } else {
-        const nextPhoto = photoInputVal || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-        menuItems.unshift({
-          id: 'custom-' + Date.now(),
-          name,
-          category,
-          photo: nextPhoto,
-          prepTime: 3,
-          soldOut: false
-        });
-        showToast(`✨ 「${name}」を登録しました`);
-      }
-
-      persistMenu();
-      resetMenuForm();
-      renderAdminMenuList();
-      renderMenuGrid();
+      menuItems.unshift({ id: 'custom-' + Date.now(), name, category, photo, prepTime: 3, soldOut: false });
+      persistMenu(); resetMenuForm(); renderAdminMenuList(); renderMenuGrid();
     }
+    function resetMenuForm() { document.getElementById('menuItemForm').reset(); document.getElementById('formPhotoData').value = ''; document.getElementById('formPhotoPreview').innerHTML = '📷'; }
+    function deleteMenuItem(id) { menuItems = menuItems.filter(m => m.id !== id); persistMenu(); renderAdminMenuList(); renderMenuGrid(); }
+    function resetToDefaultMenu() { menuItems = structuredClone(DEFAULT_MENU_ITEMS); persistMenu(); renderAdminMenuList(); renderMenuGrid(); }
 
-    function startEditMenuItem(itemId) {
-      const item = menuItems.find(m => m.id === itemId);
-      if (!item) return;
-
-      const photoSrc = item.photo || makeSvgPhoto('#241E1A', '#6be173', '🍽️');
-      document.getElementById('editItemId').value = item.id;
-      document.getElementById('formName').value = item.name;
-      document.getElementById('formCategory').value = item.category;
-      document.getElementById('formPhotoData').value = item.photo || '';
-      document.getElementById('formPhotoPreview').innerHTML = `<img src="${photoSrc}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover">`;
-
-      document.getElementById('menuFormTitle').textContent = `✏️ 「${item.name}」を編集中`;
-      document.getElementById('formSubmitBtn').textContent = '更新保存';
-      document.getElementById('formCancelEditBtn').classList.remove('hidden');
-
-      document.getElementById('kitchenTabMenu').scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function resetMenuForm() {
-      document.getElementById('menuItemForm').reset();
-      document.getElementById('editItemId').value = '';
-      document.getElementById('formPhotoData').value = '';
-      document.getElementById('formPhotoInput').value = '';
-      document.getElementById('formPhotoPreview').innerHTML = '📷';
-      document.getElementById('menuFormTitle').textContent = '＋ メニューを登録する（写真＋名前）';
-      document.getElementById('formSubmitBtn').textContent = '登録する';
-      document.getElementById('formCancelEditBtn').classList.add('hidden');
-    }
-
-    function deleteMenuItem(itemId) {
-      const item = menuItems.find(m => m.id === itemId);
-      if (!item) return;
-      menuItems = menuItems.filter(m => m.id !== itemId);
-      persistMenu();
-      renderAdminMenuList();
-      renderMenuGrid();
-      showToast(`🗑️ 「${item.name}」を削除しました`);
-    }
-
-    function resetToDefaultMenu() {
-      menuItems = structuredClone(DEFAULT_MENU_ITEMS);
-      persistMenu();
-      renderAdminMenuList();
-      renderMenuGrid();
-      showToast('初期メニューに戻しました');
-    }
-
-    // -------------------------------------------------------------------------
-    // 11. JSONエクスポート（コピー＋ダウンロード）・インポート
-    // -------------------------------------------------------------------------
     function exportDataJson() {
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        database: {
-          projectId: firebaseConfig.projectId,
-          databaseURL: firebaseConfig.databaseURL
-        },
-        menu: menuItems,
-        orders: orders
-      };
-      const jsonText = JSON.stringify(payload, null, 2);
-      const box = document.getElementById('jsonDataBox');
-      box.value = jsonText;
-
-      // JSONファイルダウンロード
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
-      const filename = `asagohan-backup-${yyyy}-${mm}-${dd}.json`;
-
-      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-      // クリップボードコピー
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(jsonText).catch(() => {});
-      } else {
-        box.select();
-        try { document.execCommand('copy'); } catch (e) {}
-      }
-
-      showToast(`💾 コピー＆${filename} を保存しました`);
+      const jsonText = JSON.stringify({ exportedAt: new Date().toISOString(), menu: menuItems, orders }, null, 2);
+      document.getElementById('jsonDataBox').value = jsonText;
+      navigator.clipboard?.writeText(jsonText).catch(() => {});
+      showToast('💾 JSONをコピーしました');
     }
-
     function importDataJson() {
-      const box = document.getElementById('jsonDataBox');
       try {
-        const parsed = JSON.parse(box.value);
-
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          menuItems = parsed;
-          persistMenu();
-          renderMenuGrid();
-          renderAdminMenuList();
-          showToast(`✅ ${parsed.length}品のメニューを読み込みました！`);
-          return;
-        }
-
-        if (parsed && Array.isArray(parsed.menu) && parsed.menu.length > 0) {
-          menuItems = parsed.menu;
-          persistMenu();
-          if (Array.isArray(parsed.orders)) {
-            orders = parsed.orders;
-            persistOrders();
-            renderKitchenOrders();
-          }
-          renderMenuGrid();
-          renderAdminMenuList();
-          showToast(`✅ ${parsed.menu.length}品のメニューを読み込みました！`);
-          return;
-        }
-
-        throw new Error('Invalid format');
-      } catch (e) {
-        showToast('⚠️ JSONの形式が正しくありません');
-      }
+        const parsed = JSON.parse(document.getElementById('jsonDataBox').value);
+        if (Array.isArray(parsed.menu)) { menuItems = parsed.menu; persistMenu(); renderMenuGrid(); renderAdminMenuList(); showToast('✅ 読み込み完了'); }
+      } catch { showToast('⚠️ JSONが不正です'); }
     }
 
-    // -------------------------------------------------------------------------
-    // 12. ユーティリティ
-    // -------------------------------------------------------------------------
-    function showToast(message) {
-      const container = document.getElementById('toastContainer');
-      const toast = document.createElement('div');
-      toast.className = 'bg-[#2C2520] text-kura-cream border border-[#6be173]/70 px-4 py-2.5 rounded-full shadow-2xl text-xs md:text-sm font-medium animate-pop-in whitespace-nowrap';
-      toast.textContent = message;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.3s ease';
-        setTimeout(() => toast.remove(), 300);
-      }, 2400);
+    function showToast(msg) {
+      const t = document.createElement('div');
+      t.className = 'bg-[#2C2520] text-kura-cream border border-[#6be173]/70 px-4 py-2 rounded-full text-xs shadow-xl';
+      t.textContent = msg;
+      document.getElementById('toastContainer').appendChild(t);
+      setTimeout(() => t.remove(), 2400);
     }
-
-    function escapeHtml(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
+    function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[m])); }
   </script>
 </body>
 </html>
