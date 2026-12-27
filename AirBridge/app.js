@@ -21,7 +21,8 @@ const ADMIN_UID = "rGcXVFYgflbzBIYk6A4MFtKhQ0C3";
 const STORAGE_SHARE_URL = "https://hinatabokko-jp.github.io/hinatabokko-app2/AirBridge.html";
 
 const EXPIRATION_MS = 48 * 60 * 60 * 1000; // 48時間
-const MAX_RTDB_FILE_BYTES = 5 * 1024 * 1024; // 5MB（保管モード用）
+const SPLIT_THRESHOLD_BYTES = 5 * 1024 * 1024; // 5MB超で分割確認モーダル
+const PART_TARGET_BYTES = 4 * 1024 * 1024; // 1パーツあたり約4MB目安（Base64換算）
 const RTDB_CHUNK_CHARS = 32000; // Base64チャンク分割サイズ（保管モード用）
 const RTDB_PATH = "airbridge_codes";
 const CHUNK_SIZE = 16 * 1024; // QR直接転送チャンクサイズ
@@ -49,6 +50,16 @@ const storageQrCodeBox = document.getElementById('storageQrCodeBox');
 const copyStorageUrlBtn = document.getElementById('copyStorageUrlBtn');
 const selectStorageBtn = document.getElementById('selectStorageBtn');
 const selectQrBtn = document.getElementById('selectQrBtn');
+
+// Split Confirm Modal DOM
+const splitConfirmModal = document.getElementById('splitConfirmModal');
+const splitModalFileName = document.getElementById('splitModalFileName');
+const splitModalFileSize = document.getElementById('splitModalFileSize');
+const splitModalFileSizeMb = document.getElementById('splitModalFileSizeMb');
+const splitModalPartsInfo = document.getElementById('splitModalPartsInfo');
+const splitCancelBtn = document.getElementById('splitCancelBtn');
+const splitConfirmBtn = document.getElementById('splitConfirmBtn');
+let splitModalResolver = null;
 
 function switchView(view) {
     if (currentView === 'qr' && view !== 'qr') {
@@ -101,6 +112,29 @@ function openStorageQrModal() {
 
 function closeStorageQrModal() {
     storageQrModal.classList.add('hidden');
+}
+
+function openSplitConfirmModal(file, partCount) {
+    return new Promise((resolve) => {
+        splitModalResolver = resolve;
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+        splitModalFileName.textContent = file.name;
+        splitModalFileSize.textContent = formatBytes(file.size);
+        if (splitModalFileSizeMb) {
+            splitModalFileSizeMb.textContent = sizeMb;
+        }
+        splitModalPartsInfo.textContent = `${partCount} パーツ`;
+        splitConfirmModal.classList.remove('hidden');
+    });
+}
+
+function closeSplitConfirmModal(confirmed) {
+    splitConfirmModal.classList.add('hidden');
+    if (splitModalResolver) {
+        const resolver = splitModalResolver;
+        splitModalResolver = null;
+        resolver(Boolean(confirmed));
+    }
 }
 
 function isAdminUser(user) {
@@ -198,11 +232,13 @@ async function loadIssuedHistory() {
         const items = [];
         snap.forEach((childSnap) => {
             const val = childSnap.val();
-            if (val && val.ownerUid === currentUser.uid) {
-                if (isExpired(val)) {
+            if (!val) return;
+            const meta = val.meta || val;
+            if (meta && meta.ownerUid === currentUser.uid) {
+                if (isExpired(meta)) {
                     deleteExpiredEntry(childSnap.key);
                 } else {
-                    items.push({ code: childSnap.key, ...val });
+                    items.push({ code: childSnap.key, ...meta });
                 }
             }
         });
@@ -219,6 +255,9 @@ async function loadIssuedHistory() {
             const expDate = new Date(item.expiresAt);
             const expFormatted = `${expDate.getMonth() + 1}/${expDate.getDate()} ${String(expDate.getHours()).padStart(2, '0')}:${String(expDate.getMinutes()).padStart(2, '0')}`;
             const remainingHours = Math.max(0, Math.ceil((item.expiresAt - Date.now()) / (1000 * 60 * 60)));
+            const partBadge = (item.totalParts && item.totalParts > 1)
+                ? `<span class="text-[10px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded">${item.totalParts}分割</span>`
+                : '';
 
             const row = document.createElement('div');
             row.className = 'flex items-center justify-between gap-3 p-3 bg-slate-950/80 border border-slate-800 rounded-xl';
@@ -226,6 +265,7 @@ async function loadIssuedHistory() {
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-mono text-sm font-bold tracking-[0.15em] text-teal-300 bg-teal-500/10 border border-teal-500/30 px-2 py-0.5 rounded-lg">${escapeHtml(item.code)}</span>
+                        ${partBadge}
                         <span class="text-xs font-semibold text-slate-200 truncate">${escapeHtml(item.fileName)}</span>
                     </div>
                     <p class="text-[10px] text-slate-500 font-mono mt-1">
@@ -254,7 +294,7 @@ async function loadIssuedHistory() {
         historyList.querySelectorAll('.history-delete-btn').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 const code = btn.getAttribute('data-delete');
-                if (!confirm(`6桁番号「${code}」の保管データを削除（取り消し）しますか？`)) return;
+                if (!confirm(`6桁番号「${code}」の保管データ（分割パーツ含む）を削除しますか？`)) return;
                 try {
                     await rtdb.ref(`${RTDB_PATH}/${code}`).remove();
                     showToast(`6桁番号「${code}」を削除しました`, 'info');
@@ -699,7 +739,7 @@ async function sendFilesOverConnection(conn, files, progressEls) {
 }
 
 // ==========================================
-// 4. 6桁番号お預かり・受け取り (Realtime Database)
+// 4. 6桁番号お預かり・受け取り (Realtime Database + パーツJSON分割/結合)
 // ==========================================
 function generateSixDigitCode() {
     return String(Math.floor(100000 + Math.random() * 900000));
@@ -727,7 +767,8 @@ async function cleanupExpiredCodes() {
         const promises = [];
         snap.forEach((childSnap) => {
             const val = childSnap.val();
-            if (isExpired(val)) {
+            const meta = val && (val.meta || val);
+            if (isExpired(meta)) {
                 promises.push(deleteExpiredEntry(childSnap.key));
             }
         });
@@ -747,7 +788,8 @@ async function reserveUniqueSixDigitCode() {
         }
 
         const existing = snap.val();
-        if (isExpired(existing)) {
+        const meta = existing && (existing.meta || existing);
+        if (isExpired(meta)) {
             await deleteExpiredEntry(code);
             return code;
         }
@@ -760,7 +802,7 @@ function fileToBase64Chunks(file, onProgress) {
         const reader = new FileReader();
         reader.onprogress = (e) => {
             if (e.lengthComputable && typeof onProgress === 'function') {
-                onProgress((e.loaded / e.total) * 50);
+                onProgress((e.loaded / e.total) * 40);
             }
         };
         reader.onload = () => {
@@ -776,6 +818,32 @@ function fileToBase64Chunks(file, onProgress) {
         reader.onerror = () => reject(new Error("ファイルの読み込みに失敗しました。"));
         reader.readAsDataURL(file);
     });
+}
+
+function buildPartJsonRecords(code, file, base64Chunks, now, expiresAt, ownerUid) {
+    const chunksPerPart = Math.max(1, Math.floor(PART_TARGET_BYTES / RTDB_CHUNK_CHARS));
+    const records = [];
+
+    for (let partIndex = 0, idx = 0; idx < base64Chunks.length; idx += chunksPerPart, partIndex++) {
+        const partChunks = base64Chunks.slice(idx, idx + chunksPerPart);
+        const approxBytes = partChunks.reduce((sum, s) => sum + s.length, 0);
+        records.push({
+            format: "airbridge-part-json-v1",
+            code,
+            index: partIndex,
+            fileName: file.name,
+            fileSize: file.size,
+            fileType: file.type || 'application/octet-stream',
+            partApproxBytes: approxBytes,
+            chunks: partChunks,
+            createdAt: now,
+            expiresAt,
+            ownerUid
+        });
+    }
+
+    const totalParts = records.length;
+    return records.map((rec) => ({ ...rec, total: totalParts }));
 }
 
 function base64ChunksToBlob(chunks, mimeType) {
@@ -814,9 +882,13 @@ async function handleUploadWithSixDigitCode() {
         return;
     }
 
-    if (file.size > MAX_RTDB_FILE_BYTES) {
-        showToast(`保管（6桁番号）は5MB以下に対応しています（選択: ${formatBytes(file.size)}）。大きなファイルは「QR」モードをお試しください。`, "error");
-        return;
+    const estimatedParts = Math.max(1, Math.ceil(file.size / PART_TARGET_BYTES));
+    if (file.size > SPLIT_THRESHOLD_BYTES) {
+        const confirmed = await openSplitConfirmModal(file, estimatedParts);
+        if (!confirmed) {
+            showToast("分割保存をキャンセルしました。", "info");
+            return;
+        }
     }
 
     uploadCodeBtn.disabled = true;
@@ -838,42 +910,64 @@ async function handleUploadWithSixDigitCode() {
         cloudUploadPercent.textContent = "10%";
         cloudUploadBar.style.width = "10%";
 
-        const chunks = await fileToBase64Chunks(file, (pct) => {
+        const base64Chunks = await fileToBase64Chunks(file, (pct) => {
             cloudUploadBar.style.width = `${pct.toFixed(0)}%`;
             cloudUploadPercent.textContent = `${pct.toFixed(0)}%`;
         });
 
-        cloudUploadStatusText.textContent = "6桁番号を発行・保存中...";
-        cloudUploadBar.style.width = "65%";
-        cloudUploadPercent.textContent = "65%";
+        cloudUploadStatusText.textContent = "6桁番号を発行中...";
+        cloudUploadBar.style.width = "45%";
+        cloudUploadPercent.textContent = "45%";
 
         const code = await reserveUniqueSixDigitCode();
         const now = Date.now();
         const expiresAt = now + EXPIRATION_MS;
 
-        await rtdb.ref(`${RTDB_PATH}/${code}`).set({
+        const partRecords = buildPartJsonRecords(code, file, base64Chunks, now, expiresAt, user.uid);
+        const totalParts = partRecords.length;
+        const isSplit = totalParts > 1;
+
+        await rtdb.ref(`${RTDB_PATH}/${code}/meta`).set({
             code,
             fileName: file.name,
             fileSize: file.size,
             fileType: file.type || 'application/octet-stream',
-            chunks,
+            isSplit,
+            totalParts,
             createdAt: now,
             expiresAt,
             ownerUid: user.uid
         });
 
-        cloudUploadBar.style.width = "100%";
-        cloudUploadPercent.textContent = "100%";
+        for (let i = 0; i < partRecords.length; i++) {
+            const partJsonStr = JSON.stringify(partRecords[i]);
+            const parsedPart = JSON.parse(partJsonStr);
+            await rtdb.ref(`${RTDB_PATH}/${code}/parts/${i}`).set(parsedPart);
+
+            const pct = 45 + Math.round(((i + 1) / totalParts) * 55);
+            cloudUploadStatusText.textContent = isSplit
+                ? `パーツJSON保存中 (${i + 1}/${totalParts})...`
+                : "データベースへ保存中...";
+            cloudUploadBar.style.width = `${pct}%`;
+            cloudUploadPercent.textContent = `${pct}%`;
+        }
 
         const expDate = new Date(expiresAt);
         const expFormatted = `${expDate.getMonth() + 1}/${expDate.getDate()} ${String(expDate.getHours()).padStart(2, '0')}:${String(expDate.getMinutes()).padStart(2, '0')}`;
 
         issuedCodeText.textContent = code;
-        issuedExpireText.textContent = `自動消滅予定: ${expFormatted}（48時間後）`;
+        issuedExpireText.textContent = isSplit
+            ? `分割保存 (${totalParts}パーツ) ・ 自動消滅: ${expFormatted}（48時間後）`
+            : `自動消滅予定: ${expFormatted}（48時間後）`;
         issuedCodeBox.classList.remove('hidden');
         cloudUploadStatusText.textContent = "お預かり完了！";
 
-        showToast(`6桁番号「${code}」を発行しました（48時間有効）`, "success");
+        showToast(
+            isSplit
+                ? `6桁番号「${code}」を発行しました（${totalParts}パーツに分割保存）`
+                : `6桁番号「${code}」を発行しました（48時間有効）`,
+            "success"
+        );
         cloudFileInput.value = "";
         loadIssuedHistory();
     } catch (err) {
@@ -911,41 +1005,136 @@ async function handlePickupBySixDigitCode() {
             return;
         }
 
-        const data = snap.val();
-        if (isExpired(data)) {
+        const entry = snap.val();
+        const meta = entry.meta || entry;
+
+        if (isExpired(meta)) {
             await deleteExpiredEntry(code);
             pickupResultArea.innerHTML = `<p class="text-sm text-amber-300">この6桁番号は有効期限（48時間）を過ぎたため消滅しました。</p>`;
             return;
         }
 
-        const remainingHours = Math.max(0, Math.ceil((data.expiresAt - Date.now()) / (1000 * 60 * 60)));
+        const remainingHours = Math.max(0, Math.ceil((meta.expiresAt - Date.now()) / (1000 * 60 * 60)));
+
+        // 旧単一保存データ互換
+        if (!entry.parts && Array.isArray(entry.chunks)) {
+            pickupResultArea.innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-slate-900 border border-teal-500/30 rounded-xl">
+                    <div class="min-w-0">
+                        <p class="text-sm sm:text-base font-semibold text-slate-200 truncate">${escapeHtml(meta.fileName)}</p>
+                        <p class="text-xs text-slate-400 font-mono mt-0.5">
+                            ${formatBytes(meta.fileSize)} ・ 残り約${remainingHours}時間で自動消滅
+                        </p>
+                    </div>
+                    <button id="downloadCloudFileBtn" type="button"
+                        class="w-full sm:w-auto shrink-0 px-4 py-2.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 shadow">
+                        <i class="fa-solid fa-download"></i> ダウンロード
+                    </button>
+                </div>
+            `;
+            document.getElementById('downloadCloudFileBtn').addEventListener('click', () => {
+                try {
+                    const blob = base64ChunksToBlob(entry.chunks, meta.fileType);
+                    addStorageReceivedFile(meta.fileName, blob, meta.fileSize, `6桁:${code}`);
+                    triggerBlobDownload(blob, meta.fileName);
+                    showToast(`リストに追加してダウンロードしました: ${meta.fileName}`, "success");
+                } catch (dlErr) {
+                    console.error("Decode error:", dlErr);
+                    showToast("復元に失敗しました: " + dlErr.message, "error");
+                }
+            });
+            return;
+        }
+
+        // パーツJSON分割データ
+        const totalParts = Number(meta.totalParts || 1);
+        const rawParts = Array.isArray(entry.parts)
+            ? entry.parts
+            : Object.values(entry.parts || {});
+
+        const partMap = new Map();
+        rawParts.forEach((p) => {
+            if (p && typeof p.index === 'number' && Array.isArray(p.chunks)) {
+                partMap.set(p.index, p);
+            }
+        });
+
+        const partsRowsHtml = Array.from({ length: totalParts }, (_, i) => {
+            const p = partMap.get(i);
+            const ok = Boolean(p);
+            const approx = p && p.partApproxBytes ? formatBytes(p.partApproxBytes) : '未取得';
+            return `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-950/80 border ${ok ? 'border-slate-800' : 'border-rose-500/40'} text-xs font-mono">
+                    <span class="text-slate-200">part_${i + 1}_of_${totalParts}.json</span>
+                    <span class="${ok ? 'text-teal-300' : 'text-rose-300'}">${ok ? `取得済 (${approx})` : '欠損'}</span>
+                </div>
+            `;
+        }).join('');
+
+        const isComplete = partMap.size === totalParts;
 
         pickupResultArea.innerHTML = `
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-slate-900 border border-teal-500/30 rounded-xl">
-                <div class="min-w-0">
-                    <p class="text-sm sm:text-base font-semibold text-slate-200 truncate">${escapeHtml(data.fileName)}</p>
-                    <p class="text-xs text-slate-400 font-mono mt-0.5">
-                        ${formatBytes(data.fileSize)} ・ 残り約${remainingHours}時間で自動消滅
-                    </p>
+            <div class="p-4 bg-slate-900 border border-teal-500/30 rounded-xl space-y-3">
+                <div class="flex items-start justify-between gap-2 flex-wrap">
+                    <div class="min-w-0">
+                        <p class="text-sm sm:text-base font-semibold text-slate-200 truncate">${escapeHtml(meta.fileName)}</p>
+                        <p class="text-xs text-slate-400 font-mono mt-0.5">
+                            ${formatBytes(meta.fileSize)} ・ ${totalParts}パーツ (${partMap.size}/${totalParts}取得済) ・ 残り約${remainingHours}時間
+                        </p>
+                    </div>
                 </div>
-                <button id="downloadCloudFileBtn" type="button"
-                    class="w-full sm:w-auto shrink-0 px-4 py-2.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 shadow">
-                    <i class="fa-solid fa-download"></i> ダウンロード
-                </button>
+
+                <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    ${partsRowsHtml}
+                </div>
+
+                <div id="mergeActionArea" class="flex flex-col sm:flex-row gap-2">
+                    <button id="mergePartsBtn" type="button" ${isComplete ? '' : 'disabled'}
+                        class="w-full py-3 px-4 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 shadow">
+                        <i class="fa-solid fa-object-group"></i> ${isComplete ? 'ファイルを結合' : 'パーツ不足のため結合不可'}
+                    </button>
+                </div>
             </div>
         `;
 
-        document.getElementById('downloadCloudFileBtn').addEventListener('click', () => {
-            try {
-                const blob = base64ChunksToBlob(data.chunks, data.fileType);
-                addStorageReceivedFile(data.fileName, blob, data.fileSize, `6桁:${code}`);
-                triggerBlobDownload(blob, data.fileName);
-                showToast(`リストに追加してダウンロードしました: ${data.fileName}`, "success");
-            } catch (dlErr) {
-                console.error("Decode error:", dlErr);
-                showToast("復元に失敗しました: " + dlErr.message, "error");
-            }
-        });
+        const mergeBtn = document.getElementById('mergePartsBtn');
+        if (isComplete && mergeBtn) {
+            mergeBtn.addEventListener('click', () => {
+                try {
+                    mergeBtn.disabled = true;
+                    mergeBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 結合中...`;
+
+                    const allChunks = [];
+                    for (let i = 0; i < totalParts; i++) {
+                        const p = partMap.get(i);
+                        allChunks.push(...p.chunks);
+                    }
+
+                    const mergedBlob = base64ChunksToBlob(allChunks, meta.fileType);
+                    addStorageReceivedFile(meta.fileName, mergedBlob, meta.fileSize, `6桁:${code} (${totalParts}分割結合)`);
+
+                    const mergeActionArea = document.getElementById('mergeActionArea');
+                    mergeActionArea.innerHTML = `
+                        <button id="downloadMergedFileBtn" type="button"
+                            class="w-full py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-sm font-extrabold transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
+                            <i class="fa-solid fa-download"></i> ダウンロード
+                        </button>
+                    `;
+
+                    document.getElementById('downloadMergedFileBtn').addEventListener('click', () => {
+                        triggerBlobDownload(mergedBlob, meta.fileName);
+                        showToast(`ダウンロードを開始しました: ${meta.fileName}`, "success");
+                    });
+
+                    showToast(`結合完了！「ダウンロード」ボタンから保存できます。`, "success");
+                } catch (mergeErr) {
+                    console.error("Merge error:", mergeErr);
+                    showToast("ファイルの結合に失敗しました: " + mergeErr.message, "error");
+                    mergeBtn.disabled = false;
+                    mergeBtn.innerHTML = `<i class="fa-solid fa-object-group"></i> ファイルを結合`;
+                }
+            });
+        }
     } catch (err) {
         console.error("Pickup error:", err);
         pickupResultArea.innerHTML = `<p class="text-sm text-rose-300">確認中にエラーが発生しました。</p>`;
@@ -1044,6 +1233,13 @@ function setupEventListeners() {
     selectQrBtn.addEventListener('click', () => switchView('qr'));
     backToMenuBtn.addEventListener('click', () => switchView('landing'));
     homeLogoBtn.addEventListener('click', () => switchView('landing'));
+
+    // Split Confirm Modal
+    splitCancelBtn.addEventListener('click', () => closeSplitConfirmModal(false));
+    splitConfirmBtn.addEventListener('click', () => closeSplitConfirmModal(true));
+    splitConfirmModal.addEventListener('click', (e) => {
+        if (e.target === splitConfirmModal) closeSplitConfirmModal(false);
+    });
 
     // QR Direct P2P Events
     qrDropZone.addEventListener('click', () => qrFileInput.click());
