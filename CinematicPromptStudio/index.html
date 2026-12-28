@@ -1,0 +1,635 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10101c">
+
+  <title>CINEMATIC PROMPT STUDIO</title>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- =================================
+       OPENING SCREEN
+  ================================== -->
+
+  <section id="introScreen" class="intro-screen">
+
+    <div class="intro-background"></div>
+
+    <div id="introSparkles" class="intro-sparkles"></div>
+
+    <div class="intro-content">
+
+      <div class="intro-subtitle">
+        THE ART OF VISUAL STORYTELLING
+      </div>
+
+      <h1 class="intro-title">
+        CINEMATIC
+        <span>PROMPT STUDIO</span>
+      </h1>
+
+      <p class="intro-description">
+        Create your own cinematic world.
+      </p>
+
+      <button id="startButton" class="start-button">
+        START
+      </button>
+
+      <div class="intro-footer">
+        A little magic in every frame.
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- =================================
+       MAIN APPLICATION
+  ================================== -->
+
+  <div id="mainApp" class="main-app" hidden>
+
+
+    <!-- HEADER -->
+
+    <header class="app-header">
+
+      <div class="header-brand">
+
+        <div class="brand-mark">✦</div>
+
+        <div>
+          <h1>CINEMATIC PROMPT STUDIO</h1>
+          <p>Visual Storytelling & Prompt Builder</p>
+        </div>
+
+      </div>
+
+      <div class="header-actions">
+
+        <button id="openRegisterButton" class="header-button">
+          ＋ 演出を登録
+        </button>
+
+        <button id="exportJsonButton" class="header-button">
+          JSON保存
+        </button>
+
+        <button id="importJsonButton" class="header-button">
+          JSON読込
+        </button>
+
+        <input
+          type="file"
+          id="importJsonInput"
+          accept=".json,application/json"
+          hidden
+        >
+
+      </div>
+
+    </header>
+
+
+    <!-- =================================
+         THREE COLUMN WORKSPACE
+    ================================== -->
+
+    <main class="workspace">
+
+
+      <!-- =================================
+           LEFT COLUMN
+           INPUT
+      ================================== -->
+
+      <section class="left-column">
+
+        <div class="section-heading">
+
+          <span class="section-number">01</span>
+
+          <div>
+            <h2>SCENE BUILDER</h2>
+            <p>映像のシチュエーションを設定</p>
+          </div>
+
+        </div>
+
+
+        <!-- SCENE -->
+
+        <div class="input-section">
+
+          <label for="sceneInput">
+            <span class="field-number">01</span>
+            SCENE
+            <small>場所・状況</small>
+          </label>
+
+          <textarea
+            id="sceneInput"
+            placeholder="例：夕暮れの海辺。柔らかな風が吹いている。"
+            rows="3"
+          ></textarea>
+
+        </div>
+
+
+        <!-- SUBJECT ACTION -->
+
+        <div class="input-section">
+
+          <label for="actionInput">
+            <span class="field-number">02</span>
+            SUBJECT ACTION
+            <small>人物・被写体の動作</small>
+          </label>
+
+          <textarea
+            id="actionInput"
+            placeholder="例：女性がゆっくり振り返り、微笑む。"
+            rows="3"
+          ></textarea>
+
+        </div>
+
+
+        <!-- CATEGORY SELECTORS -->
+
+        <div class="category-section">
+
+          <div class="section-heading small-heading">
+
+            <span class="section-number">02</span>
+
+            <div>
+              <h2>VISUAL DIRECTION</h2>
+              <p>映像演出を選択</p>
+            </div>
+
+          </div>
+
+
+          <!-- JSでカテゴリーを生成 -->
+
+          <div id="categoryList" class="category-list">
+
+            <button
+              class="category-button active"
+              data-category="camera"
+              type="button"
+            >
+              <span class="category-icon">🎥</span>
+
+              <span class="category-text">
+                <strong>CAMERA MOVEMENT</strong>
+                <small>カメラワーク</small>
+              </span>
+
+              <span class="category-arrow">›</span>
+            </button>
+
+            <button
+              class="category-button"
+              data-category="focus"
+              type="button"
+            >
+              <span class="category-icon">◎</span>
+
+              <span class="category-text">
+                <strong>FOCUS</strong>
+                <small>ピント・焦点</small>
+              </span>
+
+              <span class="category-arrow">›</span>
+            </button>
+
+            <button
+              class="category-button"
+              data-category="atmosphere"
+              type="button"
+            >
+              <span class="category-icon">✨</span>
+
+              <span class="category-text">
+                <strong>ATMOSPHERE</strong>
+                <small>光・色・雰囲気</small>
+              </span>
+
+              <span class="category-arrow">›</span>
+            </button>
+
+            <button
+              class="category-button"
+              data-category="effects"
+              type="button"
+            >
+              <span class="category-icon">✧</span>
+
+              <span class="category-text">
+                <strong>VISUAL EFFECTS</strong>
+                <small>映像エフェクト</small>
+              </span>
+
+              <span class="category-arrow">›</span>
+            </button>
+
+            <button
+              class="category-button"
+              data-category="motion"
+              type="button"
+            >
+              <span class="category-icon">➤</span>
+
+              <span class="category-text">
+                <strong>MOTION</strong>
+                <small>動き・速度・時間表現</small>
+              </span>
+
+              <span class="category-arrow">›</span>
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <!-- SELECTED EFFECTS -->
+
+        <div class="selected-section">
+
+          <div class="selected-heading">
+
+            <h3>SELECTED EFFECTS</h3>
+
+            <span id="selectedCount">0</span>
+
+          </div>
+
+          <div id="selectedEffects" class="selected-list">
+
+            <p class="empty-message">
+              まだ演出が選択されていません。
+            </p>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- =================================
+           CENTER COLUMN
+           VISUAL LIBRARY
+      ================================== -->
+
+      <section class="library-column">
+
+        <div class="library-header">
+
+          <div class="section-heading">
+
+            <span class="section-number">03</span>
+
+            <div>
+              <h2 id="libraryTitle">CAMERA MOVEMENT</h2>
+
+              <p id="libraryDescription">
+                カメラの動きを選択してください
+              </p>
+            </div>
+
+          </div>
+
+          <div class="library-count">
+
+            <span id="libraryCount">0</span>
+
+            <small> EFFECTS</small>
+
+          </div>
+
+        </div>
+
+
+        <!-- SEARCH -->
+
+        <div class="library-toolbar">
+
+          <input
+            type="search"
+            id="effectSearch"
+            placeholder="演出名・説明を検索..."
+          >
+
+          <button id="clearSearchButton" type="button">
+            CLEAR
+          </button>
+
+        </div>
+
+
+        <!-- GIF CARD LIST -->
+
+        <div id="effectLibrary" class="effect-library">
+
+          <div class="library-empty">
+
+            <div class="empty-icon">✧</div>
+
+            <h3>YOUR VISUAL LIBRARY</h3>
+
+            <p>
+              演出を登録すると、ここにGIF画像付きで表示されます。
+            </p>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- =================================
+           RIGHT COLUMN
+           PROMPT OUTPUT
+      ================================== -->
+
+      <section class="output-column">
+
+        <div class="output-header">
+
+          <div class="section-heading">
+
+            <span class="section-number">04</span>
+
+            <div>
+              <h2>PROMPT OUTPUT</h2>
+              <p>生成された動画プロンプト</p>
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <!-- GENERATE BUTTON -->
+
+        <button
+          id="generatePromptButton"
+          class="generate-button"
+          type="button"
+        >
+          GENERATE PROMPT ✦
+        </button>
+
+
+        <!-- PROMPT TEXT -->
+
+        <div class="output-body">
+
+          <textarea
+            id="promptOutput"
+            placeholder="ここに完成した英語プロンプトが表示されます。"
+            rows="12"
+            readonly
+          ></textarea>
+
+          <div class="output-actions">
+
+            <button
+              id="copyPromptButton"
+              type="button"
+            >
+              COPY PROMPT
+            </button>
+
+            <button
+              id="clearPromptButton"
+              type="button"
+            >
+              CLEAR
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <!-- OUTPUT FOOTNOTE -->
+
+        <div class="output-note">
+
+          <span>✦</span>
+
+          <p>
+            Combine visual elements to create your own cinematic world.
+          </p>
+
+        </div>
+
+      </section>
+
+    </main>
+
+
+    <!-- =================================
+         EFFECT REGISTER / EDIT MODAL
+    ================================== -->
+
+    <div
+      id="registerModal"
+      class="modal-overlay"
+      hidden
+    >
+
+      <div class="register-modal">
+
+        <div class="modal-header">
+
+          <div>
+            <h2>ADD NEW EFFECT</h2>
+            <p>映像演出をライブラリに登録</p>
+          </div>
+
+          <button
+            id="closeRegisterButton"
+            class="modal-close"
+            type="button"
+          >
+            ×
+          </button>
+
+        </div>
+
+
+        <form id="effectForm">
+
+          <input
+            type="hidden"
+            id="effectId"
+          >
+
+
+          <!-- CATEGORY -->
+
+          <div class="form-group">
+
+            <label for="effectCategory">
+              CATEGORY / カテゴリー
+            </label>
+
+            <select id="effectCategory" required>
+
+              <option value="camera">Camera Movement</option>
+              <option value="focus">Focus</option>
+              <option value="atmosphere">Atmosphere</option>
+              <option value="effects">Visual Effects</option>
+              <option value="motion">Motion</option>
+
+            </select>
+
+          </div>
+
+
+          <!-- CUSTOM CATEGORY -->
+
+          <div class="form-group">
+
+            <label for="customCategory">
+              カテゴリー追加（任意）
+            </label>
+
+            <input
+              type="text"
+              id="customCategory"
+              placeholder="新しいカテゴリー名"
+            >
+
+          </div>
+
+
+          <!-- EFFECT NAME -->
+
+          <div class="form-group">
+
+            <label for="effectName">
+              PROMPT NAME / 英語名
+            </label>
+
+            <input
+              type="text"
+              id="effectName"
+              placeholder="例：Arc Shot"
+              required
+            >
+
+          </div>
+
+
+          <!-- JAPANESE DESCRIPTION -->
+
+          <div class="form-group">
+
+            <label for="effectDescription">
+              DESCRIPTION / 日本語説明
+            </label>
+
+            <textarea
+              id="effectDescription"
+              placeholder="演出の意味や特徴を入力してください。"
+              rows="3"
+            ></textarea>
+
+          </div>
+
+
+          <!-- GIF UPLOAD -->
+
+          <div class="form-group">
+
+            <label for="effectGif">
+              GIF IMAGE / 演出画像
+            </label>
+
+            <input
+              type="file"
+              id="effectGif"
+              accept="image/gif"
+            >
+
+            <div id="gifPreview" class="gif-preview">
+
+              <span>GIF PREVIEW</span>
+
+            </div>
+
+          </div>
+
+
+          <!-- FORM BUTTONS -->
+
+          <div class="modal-actions">
+
+            <button
+              type="button"
+              id="cancelRegisterButton"
+            >
+              CANCEL
+            </button>
+
+            <button
+              type="submit"
+              id="saveEffectButton"
+            >
+              SAVE EFFECT
+            </button>
+
+          </div>
+
+        </form>
+
+      </div>
+
+    </div>
+
+
+    <!-- =================================
+         TOAST MESSAGE
+    ================================== -->
+
+    <div id="toastMessage" class="toast-message"></div>
+
+
+    <!-- FOOTER -->
+
+    <footer class="app-footer">
+
+      <p>
+        CINEMATIC PROMPT STUDIO
+        <span>— A little magic in every frame.</span>
+      </p>
+
+    </footer>
+
+  </div>
+
+
+  <!-- =================================
+       JAVASCRIPT
+  ================================== -->
+
+  <script src="script.js"></script>
+
+</body>
+</html>
