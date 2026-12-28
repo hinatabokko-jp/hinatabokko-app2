@@ -253,9 +253,18 @@
 
         <!-- SELECTED EFFECTS -->
         <div class="mt-6 pt-4 border-t border-gold/20">
-          <div class="flex items-center justify-between mb-2.5">
-            <h3 class="text-[10px] tracking-[0.15em] text-gold">SELECTED EFFECTS</h3>
-            <span id="selectedCount" class="text-[11px] px-2 py-0.5 rounded-full bg-gold/15 text-gold-light">0</span>
+          <div class="flex items-center justify-between mb-2.5 gap-2">
+            <div class="flex items-center gap-2">
+              <h3 class="text-[10px] tracking-[0.15em] text-gold">SELECTED EFFECTS</h3>
+              <span id="selectedCount" class="text-[11px] px-2 py-0.5 rounded-full bg-gold/15 text-gold-light">0</span>
+            </div>
+            <button
+              id="clearSelectedButton"
+              type="button"
+              class="hidden text-[10px] px-2 py-0.5 rounded-md text-ink-muted hover:text-red-300 border border-white/10 hover:border-red-400/30 transition"
+            >
+              全解除
+            </button>
           </div>
           <div id="selectedEffects" class="flex flex-wrap gap-1.5">
             <p class="text-[11px] text-ink-muted">まだ演出が選択されていません。</p>
@@ -375,7 +384,7 @@
           </div>
           <div>
             <label for="effectIdInput" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">ID <span class="text-ink-muted">(空欄で自動生成)</span></label>
-            <input type="text" id="effectIdInput" placeholder="例: cm12" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none" />
+            <input type="text" id="effectIdInput" placeholder="例: lf07" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none" />
           </div>
         </div>
 
@@ -452,9 +461,14 @@
           <input type="text" id="categoryNameJaInput" placeholder="例: 特殊エフェクト" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none" />
         </div>
 
-        <div class="flex justify-end gap-2.5 pt-3 border-t border-gold/15">
-          <button type="button" id="cancelCategoryButton" class="px-4 py-2 text-[10px] tracking-[0.12em] text-ink-sub border border-gold/25 rounded-lg hover:text-gold-light transition">CANCEL</button>
-          <button type="submit" class="btn-gold px-5 py-2 text-[10px] font-bold tracking-[0.12em] rounded-lg transition">SAVE CATEGORY</button>
+        <div class="flex items-center justify-between gap-2.5 pt-3 border-t border-gold/15">
+          <button type="button" id="deleteCategoryButton" class="hidden px-3 py-2 text-[10px] tracking-[0.1em] text-red-300 border border-red-400/30 rounded-lg hover:bg-red-500/15 transition">
+            DELETE
+          </button>
+          <div class="flex justify-end gap-2.5 ml-auto">
+            <button type="button" id="cancelCategoryButton" class="px-4 py-2 text-[10px] tracking-[0.12em] text-ink-sub border border-gold/25 rounded-lg hover:text-gold-light transition">CANCEL</button>
+            <button type="submit" class="btn-gold px-5 py-2 text-[10px] font-bold tracking-[0.12em] rounded-lg transition">SAVE CATEGORY</button>
+          </div>
         </div>
       </form>
     </div>
@@ -486,6 +500,7 @@
         { id: "visual-style", name: "Visual Style", nameJa: "画風・映像ジャンル", icon: "🎨" },
         { id: "lighting-mood", name: "Lighting & Mood", nameJa: "光・色調・空気感", icon: "🌅" },
         { id: "camera-movement", name: "Camera Movement", nameJa: "カメラワーク", icon: "🎥" },
+        { id: "lens-focus", name: "Lens & Focus", nameJa: "レンズ・ピント表現", icon: "🔍" },
         { id: "camera-angle", name: "Camera Angle & Composition", nameJa: "アングル・構図", icon: "📐" },
         { id: "body-movement", name: "Body Movement", nameJa: "身体・基本動作", icon: "🏃" },
         { id: "combat-action", name: "Combat & Action", nameJa: "戦闘・格闘アクション", icon: "⚔️" },
@@ -534,6 +549,54 @@
           gifData: null
         },
         {
+          id: "lf01",
+          categoryId: "lens-focus",
+          name: "Shallow depth of field",
+          description: "被写界深度が浅い。ピントの合う範囲を狭くして奥行きを強調する表現。",
+          promptText: "shallow depth of field",
+          gifData: null
+        },
+        {
+          id: "lf02",
+          categoryId: "lens-focus",
+          name: "Background blur",
+          description: "背景のぼかし。背景を自然にぼかして被写体を見やすくする表現。",
+          promptText: "background blur",
+          gifData: null
+        },
+        {
+          id: "lf03",
+          categoryId: "lens-focus",
+          name: "Bokeh",
+          description: "ボケ味・ボケの表現。背景の光が丸く柔らかく滲む美しいボケ描写。",
+          promptText: "bokeh",
+          gifData: null
+        },
+        {
+          id: "lf04",
+          categoryId: "lens-focus",
+          name: "Soft focus",
+          description: "柔らかいピント表現。輪郭を優しく滲ませ、幻想的で繊細な空気感にする。",
+          promptText: "soft focus",
+          gifData: null
+        },
+        {
+          id: "lf05",
+          categoryId: "lens-focus",
+          name: "Subject isolation",
+          description: "被写体を際立たせる。背景との分離を強めて主役の存在感を強調する。",
+          promptText: "subject isolation",
+          gifData: null
+        },
+        {
+          id: "lf06",
+          categoryId: "lens-focus",
+          name: "Cinematic focus",
+          description: "映画的なピント表現。シネマレンズのような自然で印象的なフォーカス描写。",
+          promptText: "cinematic focus",
+          gifData: null
+        },
+        {
           id: "le06",
           categoryId: "light-effects",
           name: "God Rays",
@@ -563,6 +626,7 @@
     const totalEffectCountBadge = document.getElementById("totalEffectCountBadge");
     const selectedEffectsArea = document.getElementById("selectedEffects");
     const selectedCount = document.getElementById("selectedCount");
+    const clearSelectedButton = document.getElementById("clearSelectedButton");
 
     const libraryTitle = document.getElementById("libraryTitle");
     const libraryDescription = document.getElementById("libraryDescription");
@@ -603,6 +667,7 @@
     const categoryIdInput = document.getElementById("categoryIdInput");
     const categoryNameInput = document.getElementById("categoryNameInput");
     const categoryNameJaInput = document.getElementById("categoryNameJaInput");
+    const deleteCategoryButton = document.getElementById("deleteCategoryButton");
 
     const deleteModal = document.getElementById("deleteModal");
     const deleteModalMessage = document.getElementById("deleteModalMessage");
@@ -768,6 +833,7 @@
     function renderSelectedEffects() {
       const items = appData.effects.filter((e) => selectedEffects.has(e.id));
       selectedCount.textContent = items.length;
+      clearSelectedButton.classList.toggle("hidden", items.length === 0);
       selectedEffectsArea.innerHTML = "";
 
       if (items.length === 0) {
@@ -793,6 +859,13 @@
         selectedEffectsArea.appendChild(tag);
       });
     }
+
+    clearSelectedButton.addEventListener("click", () => {
+      selectedEffects.clear();
+      renderSelectedEffects();
+      renderLibrary();
+      showToast("選択中の演出をすべて解除しました。");
+    });
 
     /* ---------------------------------------------------------
        6. 中央カラム：1列の演出ライブラリ
@@ -1079,7 +1152,7 @@
     });
 
     /* ---------------------------------------------------------
-       9. モーダル：カテゴリー追加・編集
+       9. モーダル：カテゴリー追加・編集・削除
     --------------------------------------------------------- */
     function openCategoryModal(cat = null) {
       categoryForm.reset();
@@ -1090,11 +1163,13 @@
         categoryIconInput.value = cat.icon || "✨";
         categoryNameInput.value = cat.name || "";
         categoryNameJaInput.value = cat.nameJa || "";
+        deleteCategoryButton.classList.remove("hidden");
       } else {
         categoryModalTitle.textContent = "ADD CATEGORY";
         categoryOriginalId.value = "";
         categoryIdInput.value = "";
         categoryIconInput.value = "✨";
+        deleteCategoryButton.classList.add("hidden");
       }
       categoryModal.classList.remove("hidden");
       categoryModal.classList.add("flex");
@@ -1104,6 +1179,32 @@
       categoryModal.classList.add("hidden");
       categoryModal.classList.remove("flex");
     }
+
+    deleteCategoryButton.addEventListener("click", () => {
+      const origId = categoryOriginalId.value;
+      const cat = appData.categories.find((c) => c.id === origId);
+      if (!cat) return;
+
+      const count = appData.effects.filter((e) => e.categoryId === origId).length;
+      const msg = count > 0
+        ? `カテゴリー「${cat.name}」を削除しますか？\n（このカテゴリーに含まれる ${count} 件の演出も削除されます）`
+        : `カテゴリー「${cat.name}」を削除しますか？`;
+
+      closeCategoryModal();
+      openDeleteModal(msg, () => {
+        const removedIds = new Set(
+          appData.effects.filter((e) => e.categoryId === origId).map((e) => e.id)
+        );
+        appData.categories = appData.categories.filter((c) => c.id !== origId);
+        appData.effects = appData.effects.filter((e) => e.categoryId !== origId);
+        removedIds.forEach((id) => selectedEffects.delete(id));
+        if (selectedCategory === origId) selectedCategory = "ALL";
+        renderCategories();
+        renderSelectedEffects();
+        renderLibrary();
+        showToast(`カテゴリー「${cat.name}」を削除しました。`);
+      });
+    });
 
     categoryForm.addEventListener("submit", (e) => {
       e.preventDefault();
