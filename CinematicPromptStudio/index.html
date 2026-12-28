@@ -1,638 +1,1279 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#10101c">
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10101c" />
   <title>CINEMATIC PROMPT STUDIO</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            studio: {
+              bg: '#10101c',
+              deep: '#090a13',
+              panel: '#191a2b',
+              light: '#22243a',
+              hover: '#292b43',
+            },
+            gold: {
+              DEFAULT: '#d8bd82',
+              light: '#f3dfad',
+              dark: '#9c8050',
+            },
+            ink: {
+              DEFAULT: '#f1f0ec',
+              sub: '#aaa9b5',
+              muted: '#77788c',
+            },
+          },
+          fontFamily: {
+            serif: ['Georgia', 'serif'],
+            sans: ['"Segoe UI"', '"Yu Gothic"', '"Meiryo"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 基本・背景 */
+    body {
+      background: radial-gradient(ellipse at 50% 0%, #25233d 0%, #10101c 45%, #090a13 100%);
+      color: #f1f0ec;
+      letter-spacing: 0.03em;
+    }
 
-  <link rel="stylesheet" href="style.css">
+    /* オープニング演出 */
+    .intro-screen {
+      background: radial-gradient(ellipse at center, #302a4b 0%, #17182b 45%, #080912 100%);
+    }
+    .intro-ring::before,
+    .intro-ring::after {
+      content: "";
+      position: absolute;
+      border-radius: 9999px;
+      border: 1px solid rgba(216, 189, 130, 0.09);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .intro-ring::before {
+      width: min(600px, 90vw);
+      height: min(600px, 90vw);
+    }
+    .intro-ring::after {
+      width: min(850px, 125vw);
+      height: min(850px, 125vw);
+      border-color: rgba(216, 189, 130, 0.045);
+    }
+    .sparkle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #fff4cf;
+      box-shadow: 0 0 8px 3px rgba(255, 230, 170, 0.65), 0 0 20px 7px rgba(216, 189, 130, 0.25);
+      animation: sparkleFloat 3s ease-in-out forwards;
+    }
+    @keyframes sparkleFloat {
+      0% { opacity: 0; transform: translateY(35px) scale(0); }
+      30% { opacity: 1; transform: translateY(0) scale(1.3); }
+      100% { opacity: 0; transform: translateY(-100px) scale(0.2); }
+    }
+    @keyframes introAppear {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-intro {
+      animation: introAppear 1.2s ease both;
+    }
+
+    /* カスタムスクロールバー */
+    .studio-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .studio-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.025);
+      border-radius: 9999px;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb {
+      background: rgba(216, 189, 130, 0.35);
+      border-radius: 9999px;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(216, 189, 130, 0.65);
+    }
+
+    /* ゴールドのグラデーションボタン */
+    .btn-gold {
+      background: linear-gradient(120deg, #b99b64, #f2dfb0, #b99b64);
+      color: #17131a;
+    }
+    .btn-gold:hover {
+      box-shadow: 0 6px 24px rgba(216, 189, 130, 0.28);
+    }
+  </style>
 </head>
-
-<body>
+<body class="font-sans antialiased min-h-screen lg:h-screen lg:overflow-hidden selection:bg-gold/30 selection:text-gold-light">
 
   <!-- =================================
        OPENING SCREEN
   ================================== -->
+  <section id="introScreen" class="intro-screen intro-ring fixed inset-0 z-50 flex items-center justify-center overflow-hidden transition-opacity duration-700">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(218,187,127,0.13),transparent_38%)] pointer-events-none"></div>
+    <div id="introSparkles" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
 
-  <section id="introScreen" class="intro-screen">
-
-    <div class="intro-background"></div>
-
-    <div id="introSparkles" class="intro-sparkles"></div>
-
-    <div class="intro-content">
-
-      <div class="intro-subtitle">
+    <div class="relative z-10 text-center px-6 animate-intro">
+      <div class="text-gold text-[11px] tracking-[0.42em] mb-6 uppercase">
         THE ART OF VISUAL STORYTELLING
       </div>
-
-      <h1 class="intro-title">
+      <h1 class="font-serif text-4xl sm:text-6xl md:text-7xl font-normal tracking-[0.09em] text-gold-light leading-tight drop-shadow-[0_0_24px_rgba(216,189,130,0.28)]">
         CINEMATIC
-        <span>PROMPT STUDIO</span>
+        <span class="block text-[0.46em] tracking-[0.28em] mt-3">PROMPT STUDIO</span>
       </h1>
-
-      <p class="intro-description">
+      <p class="font-serif italic text-ink-sub text-sm sm:text-base mt-8 tracking-[0.12em]">
         Create your own cinematic world.
       </p>
-
-      <button id="startButton" class="start-button">
+      <button
+        id="startButton"
+        type="button"
+        class="mt-12 min-w-[190px] px-10 py-4 text-gold-light bg-gold/5 hover:bg-gold/15 border border-gold-dark rounded-sm text-xs tracking-[0.4em] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_30px_rgba(216,189,130,0.2)] active:scale-95"
+      >
         START
       </button>
-
-      <div class="intro-footer">
+      <div class="mt-14 text-[10px] text-ink-muted tracking-[0.25em]">
         A little magic in every frame.
       </div>
-
     </div>
-
   </section>
-
 
   <!-- =================================
        MAIN APPLICATION
   ================================== -->
-
-  <div id="mainApp" class="main-app" hidden>
-
+  <div id="mainApp" class="hidden flex-col min-h-screen lg:h-dvh w-full max-w-[1800px] mx-auto px-3 sm:px-5 lg:px-6 pt-3 pb-2 transition-opacity duration-700 opacity-0">
 
     <!-- HEADER -->
-
-    <header class="app-header">
-
-      <div class="header-brand">
-
-        <div class="brand-mark">✦</div>
-
+    <header class="shrink-0 flex flex-wrap items-center justify-between gap-3 pb-3 mb-3.5 border-b border-gold/20">
+      <div class="flex items-center gap-3">
+        <div class="text-3xl text-gold drop-shadow-[0_0_16px_rgba(216,189,130,0.45)] leading-none">✦</div>
         <div>
-          <h1>CINEMATIC PROMPT STUDIO</h1>
-          <p>Visual Storytelling & Prompt Builder</p>
+          <h1 class="font-serif text-base sm:text-lg lg:text-xl font-normal tracking-[0.14em] text-gold-light leading-tight">
+            CINEMATIC PROMPT STUDIO
+          </h1>
+          <p class="text-[10px] text-ink-muted tracking-[0.14em] mt-0.5">
+            Visual Storytelling &amp; Prompt Builder
+          </p>
         </div>
-
       </div>
 
-      <div class="header-actions">
-
-        <button id="openRegisterButton" class="header-button">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="openRegisterButton" type="button" class="px-3.5 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
           ＋ 演出を登録
         </button>
-
-        <button id="exportJsonButton" class="header-button">
+        <button id="openCategoryButton" type="button" class="px-3.5 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
+          ＋ カテゴリー追加
+        </button>
+        <button id="exportJsonButton" type="button" class="px-3.5 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
           JSON保存
         </button>
-
-        <button id="importJsonButton" class="header-button">
+        <button id="importJsonButton" type="button" class="px-3.5 py-2 text-xs font-medium text-gold-light bg-gold/10 hover:bg-gold/20 border border-gold/40 rounded-lg transition">
           JSON読込
         </button>
-
-        <input
-          type="file"
-          id="importJsonInput"
-          accept=".json,application/json"
-          hidden
-        >
-
+        <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
       </div>
-
     </header>
 
-
-    <!-- =================================
-         THREE COLUMN WORKSPACE
-    ================================== -->
-
-    <main class="workspace">
-
+    <!-- THREE COLUMN WORKSPACE -->
+    <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(270px,0.9fr)_minmax(340px,1.5fr)_minmax(280px,1fr)] gap-4 items-stretch">
 
       <!-- =================================
-           LEFT COLUMN
-           INPUT
+           LEFT COLUMN: SCENE BUILDER & VISUAL DIRECTION
       ================================== -->
+      <section class="studio-scroll bg-studio-panel/85 border border-gold/20 rounded-2xl p-4 sm:p-5 shadow-2xl lg:overflow-y-auto min-h-0 flex flex-col">
 
-      <section class="left-column">
+        <!-- 01 SCENE BUILDER -->
+        <div class="flex items-center gap-3 mb-4">
+          <span class="font-serif text-2xl text-gold/80">01</span>
+          <div>
+            <h2 class="font-serif text-sm tracking-[0.15em] text-gold-light">SCENE BUILDER</h2>
+            <p class="text-[10px] text-ink-muted">映像のシチュエーションを設定</p>
+          </div>
+        </div>
 
-        <div class="section-heading">
-
-          <span class="section-number">01</span>
+        <div class="space-y-4">
+          <div>
+            <label for="sceneInput" class="flex items-center flex-wrap gap-2 mb-1.5 text-[11px] text-gold-light tracking-[0.12em]">
+              <span class="font-serif text-gold-dark">01</span> SCENE
+              <small class="text-[10px] text-ink-muted tracking-normal">場所・状況</small>
+            </label>
+            <textarea
+              id="sceneInput"
+              rows="3"
+              placeholder="例：夕暮れの海辺。柔らかな風が吹いている。"
+              class="w-full bg-studio-deep/75 border border-gold/15 focus:border-gold-dark rounded-lg px-3 py-2 text-xs text-ink placeholder-[#9aa2b2] leading-relaxed outline-none resize-y transition"
+            ></textarea>
+          </div>
 
           <div>
-            <h2>SCENE BUILDER</h2>
-            <p>映像のシチュエーションを設定</p>
+            <label for="actionInput" class="flex items-center flex-wrap gap-2 mb-1.5 text-[11px] text-gold-light tracking-[0.12em]">
+              <span class="font-serif text-gold-dark">02</span> SUBJECT ACTION
+              <small class="text-[10px] text-ink-muted tracking-normal">人物・被写体の動作</small>
+            </label>
+            <textarea
+              id="actionInput"
+              rows="3"
+              placeholder="例：女性がゆっくり振り返り、微笑む。"
+              class="w-full bg-studio-deep/75 border border-gold/15 focus:border-gold-dark rounded-lg px-3 py-2 text-xs text-ink placeholder-[#9aa2b2] leading-relaxed outline-none resize-y transition"
+            ></textarea>
           </div>
-
         </div>
 
-
-        <!-- SCENE -->
-
-        <div class="input-section">
-
-          <label for="sceneInput">
-            <span class="field-number">01</span>
-            SCENE
-            <small>場所・状況</small>
-          </label>
-
-          <textarea
-            id="sceneInput"
-            placeholder="例：夕暮れの海辺。柔らかな風が吹いている。"
-            rows="3"
-          ></textarea>
-
-        </div>
-
-
-        <!-- SUBJECT ACTION -->
-
-        <div class="input-section">
-
-          <label for="actionInput">
-            <span class="field-number">02</span>
-            SUBJECT ACTION
-            <small>人物・被写体の動作</small>
-          </label>
-
-          <textarea
-            id="actionInput"
-            placeholder="例：女性がゆっくり振り返り、微笑む。"
-            rows="3"
-          ></textarea>
-
-        </div>
-
-
-        <!-- CATEGORY SELECTORS -->
-
-        <div class="category-section">
-
-          <div class="section-heading small-heading">
-
-            <span class="section-number">02</span>
-
-            <div>
-              <h2>VISUAL DIRECTION</h2>
-              <p>映像演出を選択</p>
+        <!-- 02 VISUAL DIRECTION -->
+        <div class="mt-6 pt-5 border-t border-gold/20">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="font-serif text-xl text-gold/80">02</span>
+              <div>
+                <h2 class="font-serif text-sm tracking-[0.15em] text-gold-light">VISUAL DIRECTION</h2>
+                <p class="text-[10px] text-ink-muted">カテゴリーで演出を絞り込み</p>
+              </div>
             </div>
-
+            <span id="totalEffectCountBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-gold/15 text-gold-light whitespace-nowrap">0件</span>
           </div>
 
-
-          <!-- JSでカテゴリーを生成 -->
-
-          <div id="categoryList" class="category-list">
-
-            <button
-              class="category-button active"
-              data-category="camera"
-              type="button"
-            >
-              <span class="category-icon">🎥</span>
-
-              <span class="category-text">
-                <strong>CAMERA MOVEMENT</strong>
-                <small>カメラワーク</small>
-              </span>
-
-              <span class="category-arrow">›</span>
-            </button>
-
-            <button
-              class="category-button"
-              data-category="focus"
-              type="button"
-            >
-              <span class="category-icon">◎</span>
-
-              <span class="category-text">
-                <strong>FOCUS</strong>
-                <small>ピント・焦点</small>
-              </span>
-
-              <span class="category-arrow">›</span>
-            </button>
-
-            <button
-              class="category-button"
-              data-category="atmosphere"
-              type="button"
-            >
-              <span class="category-icon">✨</span>
-
-              <span class="category-text">
-                <strong>ATMOSPHERE</strong>
-                <small>光・色・雰囲気</small>
-              </span>
-
-              <span class="category-arrow">›</span>
-            </button>
-
-            <button
-              class="category-button"
-              data-category="effects"
-              type="button"
-            >
-              <span class="category-icon">✧</span>
-
-              <span class="category-text">
-                <strong>VISUAL EFFECTS</strong>
-                <small>映像エフェクト</small>
-              </span>
-
-              <span class="category-arrow">›</span>
-            </button>
-
-            <button
-              class="category-button"
-              data-category="motion"
-              type="button"
-            >
-              <span class="category-icon">➤</span>
-
-              <span class="category-text">
-                <strong>MOTION</strong>
-                <small>動き・速度・時間表現</small>
-              </span>
-
-              <span class="category-arrow">›</span>
-            </button>
-
-          </div>
-
+          <nav id="categoryList" class="space-y-1.5">
+            <!-- JSで ALL + カテゴリー一覧を描画 -->
+          </nav>
         </div>
-
 
         <!-- SELECTED EFFECTS -->
-
-        <div class="selected-section">
-
-          <div class="selected-heading">
-
-            <h3>SELECTED EFFECTS</h3>
-
-            <span id="selectedCount">0</span>
-
+        <div class="mt-6 pt-4 border-t border-gold/20">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-[10px] tracking-[0.15em] text-gold">SELECTED EFFECTS</h3>
+            <span id="selectedCount" class="text-[11px] px-2 py-0.5 rounded-full bg-gold/15 text-gold-light">0</span>
           </div>
-
-          <div id="selectedEffects" class="selected-list">
-
-            <p class="empty-message">
-              まだ演出が選択されていません。
-            </p>
-
+          <div id="selectedEffects" class="flex flex-wrap gap-1.5">
+            <p class="text-[11px] text-ink-muted">まだ演出が選択されていません。</p>
           </div>
-
         </div>
-
       </section>
 
-
       <!-- =================================
-           CENTER COLUMN
-           VISUAL LIBRARY
+           CENTER COLUMN: VISUAL LIBRARY (1 Column)
       ================================== -->
-
-      <section class="library-column">
-
-        <div class="library-header">
-
-          <div class="section-heading">
-
-            <span class="section-number">03</span>
-
-            <div>
-              <h2 id="libraryTitle">CAMERA MOVEMENT</h2>
-
-              <p id="libraryDescription">
-                カメラの動きを選択してください
-              </p>
+      <section class="bg-studio-panel/85 border border-gold/20 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col min-h-0">
+        <!-- 03 HEADER -->
+        <div class="shrink-0 flex items-start justify-between gap-3 pb-3.5 border-b border-gold/20">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="font-serif text-2xl text-gold/80 shrink-0">03</span>
+            <div class="min-w-0">
+              <h2 id="libraryTitle" class="font-serif text-sm sm:text-base tracking-[0.12em] text-gold-light truncate">ALL EFFECTS</h2>
+              <p id="libraryDescription" class="text-[10px] text-ink-muted truncate">すべてのカテゴリーの演出を表示中</p>
             </div>
-
           </div>
-
-          <div class="library-count">
-
+          <div class="shrink-0 whitespace-nowrap font-serif text-xl text-gold-light">
             <span id="libraryCount">0</span>
-
-            <small> EFFECTS</small>
-
+            <small class="font-sans text-[9px] text-ink-muted tracking-wider">EFFECTS</small>
           </div>
-
         </div>
 
-
-        <!-- SEARCH -->
-
-        <div class="library-toolbar">
-
+        <!-- SEARCH BAR -->
+        <div class="shrink-0 flex gap-2 my-3.5">
           <input
             type="search"
             id="effectSearch"
-            placeholder="演出名・説明を検索..."
-          >
-
-          <button id="clearSearchButton" type="button">
+            placeholder="演出名・説明・プロンプトを検索..."
+            class="flex-1 bg-studio-deep/75 border border-gold/15 focus:border-gold-dark rounded-lg px-3 py-2 text-xs text-ink placeholder-[#9aa2b2] outline-none transition"
+          />
+          <button id="clearSearchButton" type="button" class="px-3.5 py-2 text-[10px] tracking-[0.12em] text-ink-sub hover:text-gold-light bg-studio-light border border-gold/20 rounded-lg transition">
             CLEAR
           </button>
-
         </div>
 
-
-        <!-- GIF CARD LIST -->
-
-        <div id="effectLibrary" class="effect-library">
-
-          <div class="library-empty">
-
-            <div class="empty-icon">✧</div>
-
-            <h3>YOUR VISUAL LIBRARY</h3>
-
-            <p>
-              演出を登録すると、ここにGIF画像付きで表示されます。
-            </p>
-
-          </div>
-
+        <!-- 1 COLUMN CARD LIST -->
+        <div id="effectLibrary" class="studio-scroll flex-1 min-h-0 grid grid-cols-1 gap-3.5 lg:overflow-y-auto pr-1 content-start">
+          <!-- JSで描画 -->
         </div>
-
       </section>
 
-
       <!-- =================================
-           RIGHT COLUMN
-           PROMPT OUTPUT
+           RIGHT COLUMN: PROMPT OUTPUT
       ================================== -->
-
-      <section class="output-column">
-
-        <div class="output-header">
-
-          <div class="section-heading">
-
-            <span class="section-number">04</span>
-
-            <div>
-              <h2>PROMPT OUTPUT</h2>
-              <p>生成された動画プロンプト</p>
-            </div>
-
+      <section class="bg-studio-panel/85 border border-gold/20 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col min-h-0">
+        <div class="shrink-0 flex items-center gap-3 mb-4">
+          <span class="font-serif text-2xl text-gold/80">04</span>
+          <div>
+            <h2 class="font-serif text-sm tracking-[0.15em] text-gold-light">PROMPT OUTPUT</h2>
+            <p class="text-[10px] text-ink-muted">生成された動画プロンプト</p>
           </div>
-
         </div>
-
-
-        <!-- GENERATE BUTTON -->
 
         <button
           id="generatePromptButton"
-          class="generate-button"
           type="button"
+          class="shrink-0 btn-gold w-full py-3 rounded-lg text-[11px] font-bold tracking-[0.15em] transition transform hover:-translate-y-0.5 active:scale-[0.98]"
         >
           GENERATE PROMPT ✦
         </button>
 
-
-        <!-- PROMPT TEXT -->
-
-        <div class="output-body">
-
+        <div class="flex-1 min-h-0 flex flex-col mt-4">
           <textarea
             id="promptOutput"
-            placeholder="ここに完成した英語プロンプトが表示されます。"
-            rows="12"
             readonly
+            placeholder="ここに完成した英語プロンプトが表示されます。"
+            class="studio-scroll flex-1 min-h-[200px] w-full bg-studio-deep/85 border border-gold/20 rounded-xl p-3.5 font-serif text-xs sm:text-sm text-gold-light leading-relaxed outline-none resize-none placeholder-[#8d96a8]"
           ></textarea>
 
-          <div class="output-actions">
-
-            <button
-              id="copyPromptButton"
-              type="button"
-            >
+          <div class="shrink-0 flex justify-end gap-2 mt-3">
+            <button id="copyPromptButton" type="button" class="px-4 py-2 text-[10px] tracking-[0.12em] text-ink-sub hover:text-gold-light bg-transparent hover:bg-gold/10 border border-gold/25 hover:border-gold rounded-lg transition">
               COPY PROMPT
             </button>
-
-            <button
-              id="clearPromptButton"
-              type="button"
-            >
+            <button id="clearPromptButton" type="button" class="px-4 py-2 text-[10px] tracking-[0.12em] text-ink-sub hover:text-gold-light bg-transparent hover:bg-white/5 border border-gold/20 rounded-lg transition">
               CLEAR
             </button>
-
           </div>
-
         </div>
 
-
-        <!-- OUTPUT FOOTNOTE -->
-
-        <div class="output-note">
-
-          <span>✦</span>
-
-          <p>
-            Combine visual elements to create your own cinematic world.
-          </p>
-
+        <div class="shrink-0 mt-4 pt-3 border-t border-gold/15 flex items-center gap-2 text-[10px] text-ink-muted font-serif italic">
+          <span class="text-gold not-italic">✦</span>
+          <p>Combine visual elements to create your own cinematic world.</p>
         </div>
-
       </section>
-
     </main>
 
-
-    <!-- =================================
-         EFFECT REGISTER / EDIT MODAL
-    ================================== -->
-
-    <div
-      id="registerModal"
-      class="modal-overlay"
-      hidden
-    >
-
-      <div class="register-modal">
-
-        <div class="modal-header">
-
-          <div>
-            <h2>ADD NEW EFFECT</h2>
-            <p>映像演出をライブラリに登録</p>
-          </div>
-
-          <button
-            id="closeRegisterButton"
-            class="modal-close"
-            type="button"
-          >
-            ×
-          </button>
-
-        </div>
-
-
-        <form id="effectForm">
-
-          <input
-            type="hidden"
-            id="effectId"
-          >
-
-
-          <!-- CATEGORY -->
-
-          <div class="form-group">
-
-            <label for="effectCategory">
-              CATEGORY / カテゴリー
-            </label>
-
-            <select id="effectCategory" required>
-
-              <option value="camera">Camera Movement</option>
-              <option value="focus">Focus</option>
-              <option value="atmosphere">Atmosphere</option>
-              <option value="effects">Visual Effects</option>
-              <option value="motion">Motion</option>
-
-            </select>
-
-          </div>
-
-
-          <!-- CUSTOM CATEGORY -->
-
-          <div class="form-group">
-
-            <label for="customCategory">
-              カテゴリー追加（任意）
-            </label>
-
-            <input
-              type="text"
-              id="customCategory"
-              placeholder="新しいカテゴリー名"
-            >
-
-          </div>
-
-
-          <!-- EFFECT NAME -->
-
-          <div class="form-group">
-
-            <label for="effectName">
-              PROMPT NAME / 英語名
-            </label>
-
-            <input
-              type="text"
-              id="effectName"
-              placeholder="例：Arc Shot"
-              required
-            >
-
-          </div>
-
-
-          <!-- JAPANESE DESCRIPTION -->
-
-          <div class="form-group">
-
-            <label for="effectDescription">
-              DESCRIPTION / 日本語説明
-            </label>
-
-            <textarea
-              id="effectDescription"
-              placeholder="演出の意味や特徴を入力してください。"
-              rows="3"
-            ></textarea>
-
-          </div>
-
-
-          <!-- GIF UPLOAD -->
-
-          <div class="form-group">
-
-            <label for="effectGif">
-              GIF IMAGE / 演出画像
-            </label>
-
-            <input
-              type="file"
-              id="effectGif"
-              accept="image/gif"
-            >
-
-            <div id="gifPreview" class="gif-preview">
-
-              <span>GIF PREVIEW</span>
-
-            </div>
-
-          </div>
-
-
-          <!-- FORM BUTTONS -->
-
-          <div class="modal-actions">
-
-            <button
-              type="button"
-              id="cancelRegisterButton"
-            >
-              CANCEL
-            </button>
-
-            <button
-              type="submit"
-              id="saveEffectButton"
-            >
-              SAVE EFFECT
-            </button>
-
-          </div>
-
-        </form>
-
-      </div>
-
-    </div>
-
-
-    <!-- =================================
-         TOAST MESSAGE
-    ================================== -->
-
-    <div id="toastMessage" class="toast-message"></div>
-
-
     <!-- FOOTER -->
-
-    <footer class="app-footer">
-
-      <p>
-        CINEMATIC PROMPT STUDIO
-        <span>— A little magic in every frame.</span>
-      </p>
-
+    <footer class="shrink-0 pt-2 text-center text-[10px] text-ink-muted tracking-[0.14em]">
+      CINEMATIC PROMPT STUDIO <span class="text-gold-dark font-serif italic">— A little magic in every frame.</span>
     </footer>
-
   </div>
 
-
- <!-- =================================
-       JAVASCRIPT
+  <!-- =================================
+       MODAL: EFFECT ADD / EDIT
   ================================== -->
+  <div id="registerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div class="bg-[#1b1c2e] border border-gold/35 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-auto">
+      <div class="flex items-start justify-between px-6 py-4 border-b border-gold/20">
+        <div>
+          <h2 id="effectModalTitle" class="font-serif text-base tracking-[0.12em] text-gold-light">ADD NEW EFFECT</h2>
+          <p class="text-[10px] text-ink-muted mt-1">映像演出をライブラリに登録・編集</p>
+        </div>
+        <button id="closeRegisterButton" type="button" class="w-8 h-8 rounded-full border border-gold/25 text-ink-sub hover:text-gold-light text-lg leading-none">×</button>
+      </div>
 
-<script src="script.js"></script>
+      <form id="effectForm" class="p-6 space-y-4">
+        <input type="hidden" id="effectOriginalId" />
 
-</body>
-</html>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="effectCategory" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">CATEGORY / カテゴリー</label>
+            <select id="effectCategory" required class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none"></select>
+          </div>
+          <div>
+            <label for="effectIdInput" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">ID <span class="text-ink-muted">(空欄で自動生成)</span></label>
+            <input type="text" id="effectIdInput" placeholder="例: cm12" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none" />
+          </div>
+        </div>
 
+        <div>
+          <label for="effectName" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">EFFECT NAME / 英語名 *</label>
+          <input type="text" id="effectName" required placeholder="例：Arc Shot" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none" />
+        </div>
+
+        <div>
+          <label for="effectDescription" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">DESCRIPTION / 日本語説明</label>
+          <textarea id="effectDescription" rows="2" placeholder="演出の意味や特徴を入力してください。" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none resize-y"></textarea>
+        </div>
+
+        <div>
+          <label for="effectPromptText" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">PROMPT TEXT / 英語プロンプト</label>
+          <textarea id="effectPromptText" rows="2" placeholder="例：smooth arc shot circling the subject" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none resize-y"></textarea>
+        </div>
+
+        <div>
+          <label for="effectGif" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">GIF IMAGE / 演出画像</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="file" id="effectGif" accept="image/gif,image/*" class="text-[11px] text-ink-sub file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-[11px] file:bg-studio-light file:text-gold-light cursor-pointer" />
+            <button type="button" id="clearGifButton" class="px-2.5 py-1 text-[10px] text-ink-sub hover:text-red-300 bg-studio-deep border border-gold/20 rounded-md transition">
+              画像クリア
+            </button>
+          </div>
+          <div id="gifPreview" class="mt-2.5 h-32 rounded-lg bg-studio-deep border border-dashed border-gold/25 flex items-center justify-center text-[10px] text-ink-muted overflow-hidden">
+            GIF PREVIEW
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2.5 pt-3 border-t border-gold/15">
+          <button type="button" id="cancelRegisterButton" class="px-4 py-2 text-[10px] tracking-[0.12em] text-ink-sub border border-gold/25 rounded-lg hover:text-gold-light transition">CANCEL</button>
+          <button type="submit" class="btn-gold px-5 py-2 text-[10px] font-bold tracking-[0.12em] rounded-lg transition">SAVE EFFECT</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================
+       MODAL: CATEGORY ADD / EDIT
+  ================================== -->
+  <div id="categoryModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div class="bg-[#1b1c2e] border border-gold/35 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden my-auto">
+      <div class="flex items-start justify-between px-6 py-4 border-b border-gold/20">
+        <div>
+          <h2 id="categoryModalTitle" class="font-serif text-base tracking-[0.12em] text-gold-light">ADD CATEGORY</h2>
+          <p class="text-[10px] text-ink-muted mt-1">カテゴリーを追加・編集</p>
+        </div>
+        <button id="closeCategoryButton" type="button" class="w-8 h-8 rounded-full border border-gold/25 text-ink-sub hover:text-gold-light text-lg leading-none">×</button>
+      </div>
+
+      <form id="categoryForm" class="p-6 space-y-4">
+        <input type="hidden" id="categoryOriginalId" />
+
+        <div class="grid grid-cols-[80px_1fr] gap-3">
+          <div>
+            <label for="categoryIconInput" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">ICON</label>
+            <input type="text" id="categoryIconInput" value="✨" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-2 py-2 text-center text-base outline-none" />
+          </div>
+          <div>
+            <label for="categoryIdInput" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">ID <span class="text-ink-muted">(任意)</span></label>
+            <input type="text" id="categoryIdInput" placeholder="例: special-fx" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label for="categoryNameInput" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">NAME / 英語名 *</label>
+          <input type="text" id="categoryNameInput" required placeholder="例: Special Effects" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none" />
+        </div>
+
+        <div>
+          <label for="categoryNameJaInput" class="block text-[10px] text-gold-light tracking-[0.12em] mb-1.5">NAME JA / 日本語名</label>
+          <input type="text" id="categoryNameJaInput" placeholder="例: 特殊エフェクト" class="w-full bg-studio-deep border border-gold/20 focus:border-gold rounded-lg px-3 py-2 text-xs text-ink outline-none" />
+        </div>
+
+        <div class="flex justify-end gap-2.5 pt-3 border-t border-gold/15">
+          <button type="button" id="cancelCategoryButton" class="px-4 py-2 text-[10px] tracking-[0.12em] text-ink-sub border border-gold/25 rounded-lg hover:text-gold-light transition">CANCEL</button>
+          <button type="submit" class="btn-gold px-5 py-2 text-[10px] font-bold tracking-[0.12em] rounded-lg transition">SAVE CATEGORY</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================
+       MODAL: DELETE CONFIRM
+  ================================== -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-[#1b1c2e] border border-red-400/35 rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+      <h3 class="font-serif text-base text-red-300 mb-2">削除の確認</h3>
+      <p id="deleteModalMessage" class="text-xs text-ink-sub leading-relaxed mb-5">この項目を削除しますか？</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelDeleteButton" type="button" class="px-4 py-2 text-[10px] tracking-[0.1em] text-ink-sub border border-gold/20 rounded-lg hover:text-ink transition">CANCEL</button>
+        <button id="confirmDeleteButton" type="button" class="px-4 py-2 text-[10px] font-bold tracking-[0.1em] bg-red-500 hover:bg-red-400 text-white rounded-lg transition">DELETE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastMessage" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-4 opacity-0 pointer-events-none z-50 px-5 py-2.5 rounded-full bg-[#24253a] border border-gold-dark text-gold-light text-xs shadow-2xl transition-all duration-300"></div>
+
+  <script>
+    /* ---------------------------------------------------------
+       1. メモリ上の状態管理（prompts-data.js / IndexedDB 不使用）
+    --------------------------------------------------------- */
+    let appData = {
+      categories: [
+        { id: "visual-style", name: "Visual Style", nameJa: "画風・映像ジャンル", icon: "🎨" },
+        { id: "lighting-mood", name: "Lighting & Mood", nameJa: "光・色調・空気感", icon: "🌅" },
+        { id: "camera-movement", name: "Camera Movement", nameJa: "カメラワーク", icon: "🎥" },
+        { id: "camera-angle", name: "Camera Angle & Composition", nameJa: "アングル・構図", icon: "📐" },
+        { id: "body-movement", name: "Body Movement", nameJa: "身体・基本動作", icon: "🏃" },
+        { id: "combat-action", name: "Combat & Action", nameJa: "戦闘・格闘アクション", icon: "⚔️" },
+        { id: "motion-effects", name: "Motion Effects", nameJa: "躍動感・スピード・衝撃", icon: "💨" },
+        { id: "light-effects", name: "Light Effects", nameJa: "光の演出", icon: "✨" }
+      ],
+      effects: [
+        {
+          id: "vs01",
+          categoryId: "visual-style",
+          name: "Photorealistic",
+          description: "実写のようにリアルな質感や描写。",
+          promptText: "photorealistic visual style",
+          gifData: null
+        },
+        {
+          id: "vs02",
+          categoryId: "visual-style",
+          name: "Cinematic",
+          description: "映画のワンシーンのような映像表現。",
+          promptText: "cinematic visual style",
+          gifData: null
+        },
+        {
+          id: "lm01",
+          categoryId: "lighting-mood",
+          name: "Golden Hour",
+          description: "夕暮れや日の出前後の黄金色の光。",
+          promptText: "warm golden hour lighting",
+          gifData: null
+        },
+        {
+          id: "cm02",
+          categoryId: "camera-movement",
+          name: "Dolly In / Push-In",
+          description: "カメラが前進して被写体にゆっくり寄る。",
+          promptText: "slow dolly-in camera movement",
+          gifData: null
+        },
+        {
+          id: "cm09",
+          categoryId: "camera-movement",
+          name: "Orbit Shot",
+          description: "被写体の周囲を回り込むように撮影する。",
+          promptText: "dynamic orbiting camera movement around the subject",
+          gifData: null
+        },
+        {
+          id: "le06",
+          categoryId: "light-effects",
+          name: "God Rays",
+          description: "神々しく差し込む光の筋。",
+          promptText: "dramatic god rays",
+          gifData: null
+        }
+      ]
+    };
+
+    let selectedCategory = "ALL";
+    let selectedEffects = new Set();
+    let tempGifData = null;
+    let pendingDeleteAction = null;
+
+    /* ---------------------------------------------------------
+       2. DOM要素
+    --------------------------------------------------------- */
+    const introScreen = document.getElementById("introScreen");
+    const introSparkles = document.getElementById("introSparkles");
+    const startButton = document.getElementById("startButton");
+    const mainApp = document.getElementById("mainApp");
+
+    const sceneInput = document.getElementById("sceneInput");
+    const actionInput = document.getElementById("actionInput");
+    const categoryList = document.getElementById("categoryList");
+    const totalEffectCountBadge = document.getElementById("totalEffectCountBadge");
+    const selectedEffectsArea = document.getElementById("selectedEffects");
+    const selectedCount = document.getElementById("selectedCount");
+
+    const libraryTitle = document.getElementById("libraryTitle");
+    const libraryDescription = document.getElementById("libraryDescription");
+    const libraryCount = document.getElementById("libraryCount");
+    const effectSearch = document.getElementById("effectSearch");
+    const clearSearchButton = document.getElementById("clearSearchButton");
+    const effectLibrary = document.getElementById("effectLibrary");
+
+    const generatePromptButton = document.getElementById("generatePromptButton");
+    const promptOutput = document.getElementById("promptOutput");
+    const copyPromptButton = document.getElementById("copyPromptButton");
+    const clearPromptButton = document.getElementById("clearPromptButton");
+
+    const openRegisterButton = document.getElementById("openRegisterButton");
+    const openCategoryButton = document.getElementById("openCategoryButton");
+    const exportJsonButton = document.getElementById("exportJsonButton");
+    const importJsonButton = document.getElementById("importJsonButton");
+    const importJsonInput = document.getElementById("importJsonInput");
+
+    const registerModal = document.getElementById("registerModal");
+    const effectModalTitle = document.getElementById("effectModalTitle");
+    const effectForm = document.getElementById("effectForm");
+    const effectOriginalId = document.getElementById("effectOriginalId");
+    const effectCategory = document.getElementById("effectCategory");
+    const effectIdInput = document.getElementById("effectIdInput");
+    const effectName = document.getElementById("effectName");
+    const effectDescription = document.getElementById("effectDescription");
+    const effectPromptText = document.getElementById("effectPromptText");
+    const effectGif = document.getElementById("effectGif");
+    const clearGifButton = document.getElementById("clearGifButton");
+    const gifPreview = document.getElementById("gifPreview");
+
+    const categoryModal = document.getElementById("categoryModal");
+    const categoryModalTitle = document.getElementById("categoryModalTitle");
+    const categoryForm = document.getElementById("categoryForm");
+    const categoryOriginalId = document.getElementById("categoryOriginalId");
+    const categoryIconInput = document.getElementById("categoryIconInput");
+    const categoryIdInput = document.getElementById("categoryIdInput");
+    const categoryNameInput = document.getElementById("categoryNameInput");
+    const categoryNameJaInput = document.getElementById("categoryNameJaInput");
+
+    const deleteModal = document.getElementById("deleteModal");
+    const deleteModalMessage = document.getElementById("deleteModalMessage");
+    const cancelDeleteButton = document.getElementById("cancelDeleteButton");
+    const confirmDeleteButton = document.getElementById("confirmDeleteButton");
+
+    const toastMessage = document.getElementById("toastMessage");
+
+    /* ---------------------------------------------------------
+       3. 共通関数
+    --------------------------------------------------------- */
+    let toastTimer = null;
+    function showToast(msg) {
+      toastMessage.textContent = msg;
+      toastMessage.classList.remove("opacity-0", "translate-y-4");
+      toastMessage.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastMessage.classList.add("opacity-0", "translate-y-4");
+        toastMessage.classList.remove("opacity-100", "translate-y-0");
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+      }[ch]));
+    }
+
+    function createId(prefix = "ef") {
+      return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function copyTextToClipboard(text, successMsg = "コピーしました！") {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (err) {
+        console.error(err);
+        showToast("コピーに失敗しました。");
+      } finally {
+        ta.remove();
+      }
+    }
+
+    /* ---------------------------------------------------------
+       4. オープニング演出
+    --------------------------------------------------------- */
+    startButton.addEventListener("click", () => {
+      startButton.disabled = true;
+      startButton.textContent = "PLEASE WAIT...";
+
+      for (let i = 0; i < 65; i++) {
+        const s = document.createElement("span");
+        s.className = "sparkle";
+        s.style.left = `${Math.random() * 100}%`;
+        s.style.top = `${Math.random() * 100}%`;
+        s.style.animationDelay = `${Math.random() * 1.1}s`;
+        s.style.animationDuration = `${1.6 + Math.random() * 1.5}s`;
+        s.style.transform = `scale(${0.5 + Math.random() * 1.5})`;
+        introSparkles.appendChild(s);
+      }
+
+      setTimeout(() => {
+        introScreen.classList.add("opacity-0");
+        setTimeout(() => {
+          introScreen.classList.add("hidden");
+          mainApp.classList.remove("hidden");
+          mainApp.classList.add("flex");
+          requestAnimationFrame(() => {
+            mainApp.classList.remove("opacity-0");
+            mainApp.classList.add("opacity-100");
+          });
+        }, 650);
+      }, 1500);
+    });
+
+    /* ---------------------------------------------------------
+       5. 左カラム：カテゴリー一覧 & 選択済みタグ
+    --------------------------------------------------------- */
+    function renderCategories() {
+      totalEffectCountBadge.textContent = `${appData.effects.length}件`;
+      categoryList.innerHTML = "";
+
+      // ALL ボタン
+      const allActive = selectedCategory === "ALL";
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = `w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition ${
+        allActive
+          ? "bg-gold/15 border-gold/50 text-gold-light"
+          : "bg-studio-deep/40 border-transparent hover:bg-gold/5 hover:border-gold/20 text-ink"
+      }`;
+      allBtn.innerHTML = `
+        <span class="flex items-center gap-2.5 min-w-0">
+          <span class="text-base shrink-0">📚</span>
+          <span class="min-w-0">
+            <span class="block text-[11px] font-medium tracking-[0.1em] truncate">ALL</span>
+            <span class="block text-[10px] text-ink-muted truncate">すべて表示</span>
+          </span>
+        </span>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-studio-deep/80 text-gold-light shrink-0">${appData.effects.length}</span>
+      `;
+      allBtn.addEventListener("click", () => {
+        selectedCategory = "ALL";
+        renderCategories();
+        renderLibrary();
+      });
+      categoryList.appendChild(allBtn);
+
+      // 各カテゴリー
+      appData.categories.forEach((cat) => {
+        const count = appData.effects.filter((e) => e.categoryId === cat.id).length;
+        const active = selectedCategory === cat.id;
+
+        const row = document.createElement("div");
+        row.className = `group flex items-center rounded-xl border transition ${
+          active
+            ? "bg-gold/15 border-gold/50 text-gold-light"
+            : "bg-studio-deep/40 border-transparent hover:bg-gold/5 hover:border-gold/20 text-ink"
+        }`;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "flex-1 flex items-center justify-between gap-2 px-3 py-2 text-left min-w-0";
+        btn.innerHTML = `
+          <span class="flex items-center gap-2.5 min-w-0">
+            <span class="text-base shrink-0">${escapeHtml(cat.icon || "✨")}</span>
+            <span class="min-w-0">
+              <span class="block text-[11px] font-medium tracking-[0.06em] truncate">${escapeHtml(cat.name)}</span>
+              <span class="block text-[10px] text-ink-muted truncate">${escapeHtml(cat.nameJa || "")}</span>
+            </span>
+          </span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-studio-deep/80 text-ink-sub shrink-0">${count}</span>
+        `;
+        btn.addEventListener("click", () => {
+          selectedCategory = cat.id;
+          renderCategories();
+          renderLibrary();
+        });
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.title = "カテゴリー編集";
+        editBtn.textContent = "✎";
+        editBtn.className = "px-2 py-1.5 text-[11px] text-ink-muted hover:text-gold-light opacity-70 lg:opacity-0 lg:group-hover:opacity-100 transition";
+        editBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openCategoryModal(cat);
+        });
+
+        row.append(btn, editBtn);
+        categoryList.appendChild(row);
+      });
+    }
+
+    function renderSelectedEffects() {
+      const items = appData.effects.filter((e) => selectedEffects.has(e.id));
+      selectedCount.textContent = items.length;
+      selectedEffectsArea.innerHTML = "";
+
+      if (items.length === 0) {
+        selectedEffectsArea.innerHTML = `<p class="text-[11px] text-ink-muted">まだ演出が選択されていません。</p>`;
+        return;
+      }
+
+      items.forEach((eff) => {
+        const tag = document.createElement("span");
+        tag.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gold/15 border border-gold/35 text-gold-light text-[11px]";
+        tag.innerHTML = `<span>${escapeHtml(eff.name)}</span>`;
+
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.textContent = "×";
+        rm.className = "text-gold-light/80 hover:text-white leading-none text-xs ml-0.5";
+        rm.addEventListener("click", () => {
+          selectedEffects.delete(eff.id);
+          renderSelectedEffects();
+          renderLibrary();
+        });
+        tag.appendChild(rm);
+        selectedEffectsArea.appendChild(tag);
+      });
+    }
+
+    /* ---------------------------------------------------------
+       6. 中央カラム：1列の演出ライブラリ
+    --------------------------------------------------------- */
+    function renderLibrary() {
+      const kw = effectSearch.value.trim().toLowerCase();
+
+      if (selectedCategory === "ALL") {
+        libraryTitle.textContent = "ALL EFFECTS";
+        libraryDescription.textContent = "すべてのカテゴリーの演出を表示中";
+      } else {
+        const cat = appData.categories.find((c) => c.id === selectedCategory);
+        libraryTitle.textContent = cat ? `${cat.icon || "✨"} ${cat.name}` : selectedCategory;
+        libraryDescription.textContent = cat?.nameJa || "";
+      }
+
+      const filtered = appData.effects.filter((eff) => {
+        const sameCat = selectedCategory === "ALL" || eff.categoryId === selectedCategory;
+        if (!sameCat) return false;
+        if (!kw) return true;
+        return (
+          (eff.name || "").toLowerCase().includes(kw) ||
+          (eff.description || "").toLowerCase().includes(kw) ||
+          (eff.promptText || "").toLowerCase().includes(kw) ||
+          (eff.id || "").toLowerCase().includes(kw)
+        );
+      });
+
+      libraryCount.textContent = filtered.length;
+      effectLibrary.innerHTML = "";
+
+      if (filtered.length === 0) {
+        effectLibrary.innerHTML = `
+          <div class="flex flex-col items-center justify-center py-16 px-6 text-center border border-dashed border-gold/20 rounded-xl bg-studio-deep/40">
+            <div class="text-3xl text-gold/70 mb-3">✧</div>
+            <h3 class="font-serif text-sm tracking-[0.14em] text-gold-light">NO EFFECTS FOUND</h3>
+            <p class="text-[11px] text-ink-muted mt-2">検索条件を変えるか、「＋ 演出を登録」「JSON読込」からデータを追加してください。</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((eff) => {
+        const cat = appData.categories.find((c) => c.id === eff.categoryId);
+        const isSelected = selectedEffects.has(eff.id);
+
+        const card = document.createElement("article");
+        card.className = `rounded-xl p-3.5 border transition cursor-pointer ${
+          isSelected
+            ? "bg-gold/10 border-gold shadow-[0_0_20px_rgba(216,189,130,0.14)]"
+            : "bg-white/[0.025] border-gold/15 hover:border-gold/50 hover:bg-white/[0.04]"
+        }`;
+
+        const thumbHtml = eff.gifData
+          ? `<img src="${escapeHtml(eff.gifData)}" alt="${escapeHtml(eff.name)}" class="w-full h-full object-cover" />`
+          : `<div class="w-full h-full flex flex-col items-center justify-center text-gold/60 bg-gradient-to-br from-[#272840] to-[#121320]">
+               <span class="text-2xl leading-none">✦</span>
+               <span class="text-[9px] text-ink-muted mt-1 tracking-widest">NO GIF</span>
+             </div>`;
+
+        card.innerHTML = `
+          <div class="flex flex-col sm:flex-row gap-3.5 items-start">
+            <div class="w-full sm:w-40 h-28 sm:h-24 shrink-0 rounded-lg overflow-hidden border border-gold/15 bg-studio-deep">
+              ${thumbHtml}
+            </div>
+
+            <div class="flex-1 min-w-0 w-full">
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <h3 class="font-serif text-sm sm:text-[15px] text-gold-light tracking-wide break-words">${escapeHtml(eff.name)}</h3>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-gold/10 text-gold border border-gold/15">
+                  ${escapeHtml(cat?.icon || "")} ${escapeHtml(cat?.nameJa || cat?.name || eff.categoryId)}
+                </span>
+              </div>
+
+              <p class="text-[11px] text-ink-sub leading-relaxed mb-2">
+                ${escapeHtml(eff.description || "（説明なし）")}
+              </p>
+
+              <div class="flex items-center gap-2 bg-studio-deep/80 border border-white/10 rounded-lg px-2.5 py-1.5">
+                <code class="flex-1 text-[11px] text-gold-light/90 font-mono break-all">${escapeHtml(eff.promptText || eff.name)}</code>
+                <button type="button" class="copy-prompt-btn shrink-0 px-2 py-0.5 text-[10px] rounded bg-studio-light hover:bg-gold/20 text-gold-light border border-gold/20 transition">
+                  コピー
+                </button>
+              </div>
+            </div>
+
+            <div class="flex sm:flex-col gap-1.5 w-full sm:w-[76px] shrink-0">
+              <button type="button" class="toggle-select-btn flex-1 sm:flex-none px-2.5 py-1.5 text-[10px] font-bold rounded-lg border transition ${
+                isSelected
+                  ? "bg-gold text-studio-deep border-gold"
+                  : "bg-studio-light/80 hover:bg-gold/15 text-gold-light border-gold/30"
+              }">
+                ${isSelected ? "✓ 選択中" : "選択"}
+              </button>
+              <button type="button" class="edit-btn flex-1 sm:flex-none px-2.5 py-1.5 text-[10px] rounded-lg bg-studio-deep/80 hover:bg-studio-light text-ink-sub hover:text-gold-light border border-gold/15 transition">
+                編集
+              </button>
+              <button type="button" class="delete-btn flex-1 sm:flex-none px-2.5 py-1.5 text-[10px] rounded-lg bg-studio-deep/80 hover:bg-red-500/20 text-ink-sub hover:text-red-300 border border-white/10 transition">
+                削除
+              </button>
+            </div>
+          </div>
+        `;
+
+        const toggleSelect = () => {
+          if (selectedEffects.has(eff.id)) {
+            selectedEffects.delete(eff.id);
+          } else {
+            selectedEffects.add(eff.id);
+          }
+          renderSelectedEffects();
+          renderLibrary();
+        };
+
+        card.addEventListener("click", toggleSelect);
+        card.querySelector(".toggle-select-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleSelect();
+        });
+        card.querySelector(".copy-prompt-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          copyTextToClipboard(eff.promptText || eff.name, "promptText をコピーしました！");
+        });
+        card.querySelector(".edit-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          openEffectModal(eff);
+        });
+        card.querySelector(".delete-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          openDeleteModal(`演出「${eff.name}」を削除しますか？`, () => {
+            appData.effects = appData.effects.filter((item) => item.id !== eff.id);
+            selectedEffects.delete(eff.id);
+            renderCategories();
+            renderSelectedEffects();
+            renderLibrary();
+            showToast(`「${eff.name}」を削除しました。`);
+          });
+        });
+
+        effectLibrary.appendChild(card);
+      });
+    }
+
+    /* ---------------------------------------------------------
+       7. 右カラム：プロンプト生成
+    --------------------------------------------------------- */
+    generatePromptButton.addEventListener("click", () => {
+      const scene = sceneInput.value.trim();
+      const action = actionInput.value.trim();
+      const items = appData.effects.filter((e) => selectedEffects.has(e.id));
+
+      if (!scene && !action && items.length === 0) {
+        showToast("シーン・動作・演出を入力または選択してください。");
+        return;
+      }
+
+      const parts = ["Create a cinematic video with the following direction."];
+      if (scene) parts.push(`Scene: ${scene}.`);
+      if (action) parts.push(`Subject action: ${action}.`);
+      if (items.length > 0) {
+        parts.push("Visual direction:\n" + items.map((e) => `- ${e.promptText || e.name}.`).join("\n"));
+      }
+      parts.push("Maintain a coherent visual style, natural motion, and cinematic composition.");
+
+      promptOutput.value = parts.join("\n\n");
+      showToast("プロンプトを生成しました！");
+    });
+
+    copyPromptButton.addEventListener("click", () => {
+      const txt = promptOutput.value.trim();
+      if (!txt) {
+        showToast("コピーするプロンプトがありません。");
+        return;
+      }
+      copyTextToClipboard(txt, "プロンプトをコピーしました！");
+    });
+
+    clearPromptButton.addEventListener("click", () => {
+      promptOutput.value = "";
+      showToast("プロンプトをクリアしました。");
+    });
+
+    /* ---------------------------------------------------------
+       8. モーダル：演出の追加・編集
+    --------------------------------------------------------- */
+    function updateGifPreview(src) {
+      if (src) {
+        gifPreview.innerHTML = `<img src="${escapeHtml(src)}" alt="GIF preview" class="max-h-full max-w-full object-contain" />`;
+      } else {
+        gifPreview.textContent = "GIF PREVIEW";
+      }
+    }
+
+    function openEffectModal(effect = null) {
+      effectCategory.innerHTML = appData.categories
+        .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || "✨")} ${escapeHtml(c.name)} (${escapeHtml(c.nameJa || "")})</option>`)
+        .join("");
+      effectForm.reset();
+      effectGif.value = "";
+
+      if (effect) {
+        effectModalTitle.textContent = "EDIT EFFECT";
+        effectOriginalId.value = effect.id;
+        effectIdInput.value = effect.id;
+        effectCategory.value = effect.categoryId;
+        effectName.value = effect.name || "";
+        effectDescription.value = effect.description || "";
+        effectPromptText.value = effect.promptText || "";
+        tempGifData = effect.gifData || null;
+      } else {
+        effectModalTitle.textContent = "ADD NEW EFFECT";
+        effectOriginalId.value = "";
+        effectIdInput.value = "";
+        if (selectedCategory !== "ALL") {
+          effectCategory.value = selectedCategory;
+        }
+        tempGifData = null;
+      }
+      updateGifPreview(tempGifData);
+      registerModal.classList.remove("hidden");
+      registerModal.classList.add("flex");
+    }
+
+    function closeEffectModal() {
+      registerModal.classList.add("hidden");
+      registerModal.classList.remove("flex");
+    }
+
+    effectGif.addEventListener("change", () => {
+      const file = effectGif.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        tempGifData = reader.result;
+        updateGifPreview(tempGifData);
+      };
+      reader.onerror = () => showToast("画像の読み込みに失敗しました。");
+      reader.readAsDataURL(file);
+    });
+
+    clearGifButton.addEventListener("click", () => {
+      tempGifData = null;
+      effectGif.value = "";
+      updateGifPreview(null);
+    });
+
+    effectForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const origId = effectOriginalId.value;
+      const newId = effectIdInput.value.trim() || createId("ef");
+      const name = effectName.value.trim();
+      if (!name) {
+        showToast("英語名を入力してください。");
+        return;
+      }
+
+      const record = {
+        id: newId,
+        categoryId: effectCategory.value,
+        name,
+        description: effectDescription.value.trim(),
+        promptText: effectPromptText.value.trim() || name,
+        gifData: tempGifData || null
+      };
+
+      if (origId) {
+        const idx = appData.effects.findIndex((item) => item.id === origId);
+        if (idx !== -1) appData.effects[idx] = record;
+        if (origId !== newId && selectedEffects.has(origId)) {
+          selectedEffects.delete(origId);
+          selectedEffects.add(newId);
+        }
+        showToast(`「${name}」を更新しました！`);
+      } else {
+        appData.effects.unshift(record);
+        selectedEffects.add(newId);
+        showToast(`「${name}」を登録しました！`);
+      }
+
+      closeEffectModal();
+      renderCategories();
+      renderSelectedEffects();
+      renderLibrary();
+    });
+
+    /* ---------------------------------------------------------
+       9. モーダル：カテゴリー追加・編集
+    --------------------------------------------------------- */
+    function openCategoryModal(cat = null) {
+      categoryForm.reset();
+      if (cat) {
+        categoryModalTitle.textContent = "EDIT CATEGORY";
+        categoryOriginalId.value = cat.id;
+        categoryIdInput.value = cat.id;
+        categoryIconInput.value = cat.icon || "✨";
+        categoryNameInput.value = cat.name || "";
+        categoryNameJaInput.value = cat.nameJa || "";
+      } else {
+        categoryModalTitle.textContent = "ADD CATEGORY";
+        categoryOriginalId.value = "";
+        categoryIdInput.value = "";
+        categoryIconInput.value = "✨";
+      }
+      categoryModal.classList.remove("hidden");
+      categoryModal.classList.add("flex");
+    }
+
+    function closeCategoryModal() {
+      categoryModal.classList.add("hidden");
+      categoryModal.classList.remove("flex");
+    }
+
+    categoryForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const origId = categoryOriginalId.value;
+      const newId = categoryIdInput.value.trim() || createId("cat");
+      const name = categoryNameInput.value.trim();
+      if (!name) {
+        showToast("英語名を入力してください。");
+        return;
+      }
+
+      const record = {
+        id: newId,
+        name,
+        nameJa: categoryNameJaInput.value.trim(),
+        icon: categoryIconInput.value.trim() || "✨"
+      };
+
+      if (origId) {
+        const idx = appData.categories.findIndex((c) => c.id === origId);
+        if (idx !== -1) {
+          appData.categories[idx] = record;
+          if (origId !== newId) {
+            appData.effects.forEach((eff) => {
+              if (eff.categoryId === origId) eff.categoryId = newId;
+            });
+            if (selectedCategory === origId) selectedCategory = newId;
+          }
+        }
+        showToast(`カテゴリー「${name}」を更新しました！`);
+      } else {
+        appData.categories.push(record);
+        selectedCategory = newId;
+        showToast(`カテゴリー「${name}」を追加しました！`);
+      }
+
+      closeCategoryModal();
+      renderCategories();
+      renderLibrary();
+    });
+
+    /* ---------------------------------------------------------
+       10. 削除確認モーダル
+    --------------------------------------------------------- */
+    function openDeleteModal(msg, onConfirm) {
+      deleteModalMessage.textContent = msg;
+      pendingDeleteAction = onConfirm;
+      deleteModal.classList.remove("hidden");
+      deleteModal.classList.add("flex");
+    }
+
+    function closeDeleteModal() {
+      deleteModal.classList.add("hidden");
+      deleteModal.classList.remove("flex");
+      pendingDeleteAction = null;
+    }
+
+    cancelDeleteButton.addEventListener("click", closeDeleteModal);
+    confirmDeleteButton.addEventListener("click", () => {
+      if (typeof pendingDeleteAction === "function") pendingDeleteAction();
+      closeDeleteModal();
+    });
+
+    /* ---------------------------------------------------------
+       11. JSON読込・保存
+    --------------------------------------------------------- */
+    importJsonButton.addEventListener("click", () => importJsonInput.click());
+
+    importJsonInput.addEventListener("change", async () => {
+      const file = importJsonInput.files[0];
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+
+        if (!Array.isArray(data.categories) || !Array.isArray(data.effects)) {
+          showToast("JSON形式が正しくありません（categories / effects が必要です）。");
+          return;
+        }
+
+        const isValidGif = (val) =>
+          val == null || val === "" || (typeof val === "string" && val.startsWith("data:image/"));
+
+        appData = {
+          categories: data.categories.map((c) => ({
+            id: String(c.id),
+            name: String(c.name || c.nameJa || c.id),
+            nameJa: String(c.nameJa || ""),
+            icon: String(c.icon || "✨")
+          })),
+          effects: data.effects.map((e) => ({
+            id: String(e.id || createId("ef")),
+            categoryId: String(e.categoryId || ""),
+            name: String(e.name || ""),
+            description: String(e.description || ""),
+            promptText: String(e.promptText || e.name || ""),
+            gifData: isValidGif(e.gifData) ? (e.gifData || null) : null
+          }))
+        };
+
+        selectedEffects.clear();
+        selectedCategory = "ALL";
+        renderCategories();
+        renderSelectedEffects();
+        renderLibrary();
+        showToast(`JSON読込完了：カテゴリー ${appData.categories.length}件 / 演出 ${appData.effects.length}件`);
+      } catch (err) {
+        console.error(err);
+        showToast(`読込失敗: ${err.message}`);
+      } finally {
+        importJsonInput.value = "";
+      }
+    });
+
+    exportJsonButton.addEventListener("click", () => {
+      try {
+        const payload = {
+          format: "CINEMATIC_PROMPT_STUDIO",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          categories: appData.categories,
+          effects: appData.effects
+        };
+        const json = JSON.stringify(payload, null, 2);
+        const blob = new Blob([json], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const date = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `CINEMATIC_PROMPT_STUDIO_${date}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("JSONバックアップを保存しました！");
+      } catch (err) {
+        console.error(err);
+        showToast("JSONの保存に失敗しました。");
+      }
+    });
+
+    /* ---------------------------------------------------------
+       12. その他イベント & 初期描画
+    --------------------------------------------------------- */
+    openRegisterButton.addEventListener("click", () => openEffectModal(null));
+    openCategoryButton.addEventListener("click", () => openCategoryModal(null));
+    document.getElementById("closeRegisterButton").addEventListener("click", closeEffectModal);
+    document.getElementById("cancelRegisterButton").addEventListener("click", closeEffectModal);
+    document.getElementById("closeCategoryButton").addEventListener("click", closeCategoryModal);
+    document.getElementById("cancelCategoryButton").addEventListener("click", closeCategoryModal);
+
+    effectSearch.addEventListener("input", renderLibrary);
+    clearSearchButton.addEventListener("click", () => {
+      effectSearch.value = "";
+      renderLibrary();
+    });
+
+    [registerModal, categoryModal, deleteModal].forEach((m) => {
+      m.addEventListener("click", (e) => {
+        if (e.target === m) {
+          m.classList.add("hidden");
+          m.classList.remove("flex");
+        }
+      });
+    });
+
+    renderCategories();
+    renderSelectedEffects();
+    renderLibrary();
+  </script>
 </body>
 </html>
