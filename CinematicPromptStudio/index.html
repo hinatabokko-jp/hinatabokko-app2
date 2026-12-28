@@ -1214,7 +1214,7 @@
 
     importJsonButton.addEventListener("click", () => importJsonInput.click());
 
-    importJsonInput.addEventListener("change", async () => {
+importJsonInput.addEventListener("change", async () => {
       const file = importJsonInput.files[0];
       if (!file) return;
 
@@ -1230,22 +1230,55 @@
         const isValidGif = (val) =>
           val == null || val === "" || (typeof val === "string" && val.startsWith("data:image/"));
 
+        const importedCategories = data.categories.map((c) => ({
+          id: String(c.id),
+          name: String(c.name || c.nameJa || c.id),
+          nameJa: String(c.nameJa || ""),
+          icon: String(c.icon || "✨")
+        }));
+
+        const importedEffects = data.effects.map((e) => ({
+          id: String(e.id || createId("ef")),
+          categoryId: String(e.categoryId || ""),
+          name: String(e.name || ""),
+          description: String(e.description || ""),
+          promptText: String(e.promptText || e.name || ""),
+          gifData: isValidGif(e.gifData) ? (e.gifData || null) : null
+        }));
+
+        const categoryMap = new Map(appData.categories.map((c) => [c.id, c]));
+        importedCategories.forEach((c) => categoryMap.set(c.id, { ...categoryMap.get(c.id), ...c }));
+
+        const effectMap = new Map(appData.effects.map((e) => [e.id, e]));
+        importedEffects.forEach((e) => {
+          const prev = effectMap.get(e.id);
+          effectMap.set(e.id, {
+            ...prev,
+            ...e,
+            gifData: e.gifData || prev?.gifData || null
+          });
+        });
+
         appData = {
-          categories: data.categories.map((c) => ({
-            id: String(c.id),
-            name: String(c.name || c.nameJa || c.id),
-            nameJa: String(c.nameJa || ""),
-            icon: String(c.icon || "✨")
-          })),
-          effects: data.effects.map((e) => ({
-            id: String(e.id || createId("ef")),
-            categoryId: String(e.categoryId || ""),
-            name: String(e.name || ""),
-            description: String(e.description || ""),
-            promptText: String(e.promptText || e.name || ""),
-            gifData: isValidGif(e.gifData) ? (e.gifData || null) : null
-          }))
+          categories: Array.from(categoryMap.values()),
+          effects: Array.from(effectMap.values())
         };
+
+        selectedEffects.clear();
+        selectedCategory = "ALL";
+        renderCategories();
+        renderSelectedEffects();
+        renderLibrary();
+        showToast(
+          `JSON統合完了：カテゴリー ${appData.categories.length}件 / 演出 ${appData.effects.length}件`
+        );
+      } catch (err) {
+        console.error(err);
+        showToast(`読込失敗: ${err.message}`);
+      } finally {
+        importJsonInput.value = "";
+      }
+    });
 
         selectedEffects.clear();
         selectedCategory = "ALL";
