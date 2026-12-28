@@ -1,1335 +1,1473 @@
-/* =========================================================
+/* =========================================
    CINEMATIC PROMPT STUDIO
-   JavaScript
-   ========================================================= */
+   STYLE SHEET
+========================================= */
 
+:root {
+  --bg: #10101c;
+  --bg-deep: #090a13;
+  --panel: #191a2b;
+  --panel-light: #22243a;
+  --panel-hover: #292b43;
 
-/* ---------------------------------------------------------
-   1. 基本設定
---------------------------------------------------------- */
+  --gold: #d8bd82;
+  --gold-light: #f3dfad;
+  --gold-dark: #9c8050;
 
-const DB_NAME = "CinematicPromptStudioDB";
-const DB_VERSION = 1;
+  --text: #f1f0ec;
+  --text-sub: #aaa9b5;
+  --text-muted: #77788c;
 
-let db = null;
+  --border: rgba(216,189,130,0.18);
+  --glass: rgba(255,255,255,0.035);
 
-let categories = [];
-let effects = [];
+  --shadow: 0 12px 35px rgba(0,0,0,0.25);
 
-let selectedCategory = "camera";
-let selectedEffects = new Set();
-
-let editingEffectId = null;
-let previewObjectUrl = null;
-
-
-/* ---------------------------------------------------------
-   2. HTML要素の取得
---------------------------------------------------------- */
-
-const introScreen = document.getElementById("introScreen");
-const startButton = document.getElementById("startButton");
-const introSparkles = document.getElementById("introSparkles");
-
-const mainApp = document.getElementById("mainApp");
-
-const sceneInput = document.getElementById("sceneInput");
-const actionInput = document.getElementById("actionInput");
-
-const categoryButtons = document.querySelectorAll(".category-button");
-
-const selectedEffectsArea = document.getElementById("selectedEffects");
-const selectedCount = document.getElementById("selectedCount");
-
-const libraryTitle = document.getElementById("libraryTitle");
-const libraryDescription = document.getElementById("libraryDescription");
-const libraryCount = document.getElementById("libraryCount");
-const effectSearch = document.getElementById("effectSearch");
-const clearSearchButton = document.getElementById("clearSearchButton");
-const effectLibrary = document.getElementById("effectLibrary");
-
-const promptOutput = document.getElementById("promptOutput");
-const generatePromptButton = document.getElementById("generatePromptButton");
-const copyPromptButton = document.getElementById("copyPromptButton");
-const clearPromptButton = document.getElementById("clearPromptButton");
-
-const openRegisterButton = document.getElementById("openRegisterButton");
-const exportJsonButton = document.getElementById("exportJsonButton");
-const importJsonButton = document.getElementById("importJsonButton");
-const importJsonInput = document.getElementById("importJsonInput");
-
-const registerModal = document.getElementById("registerModal");
-const effectForm = document.getElementById("effectForm");
-const effectIdInput = document.getElementById("effectId");
-const effectCategory = document.getElementById("effectCategory");
-const customCategory = document.getElementById("customCategory");
-const effectName = document.getElementById("effectName");
-const effectDescription = document.getElementById("effectDescription");
-const effectGif = document.getElementById("effectGif");
-const gifPreview = document.getElementById("gifPreview");
-
-const closeRegisterButton = document.getElementById("closeRegisterButton");
-const cancelRegisterButton = document.getElementById("cancelRegisterButton");
-
-const toastMessage = document.getElementById("toastMessage");
-
-
-/* ---------------------------------------------------------
-   3. 共通関数
---------------------------------------------------------- */
-
-function createId() {
-    if (window.crypto && crypto.randomUUID) {
-        return crypto.randomUUID();
-    }
-
-    return "id-" + Date.now() + "-" +
-        Math.random().toString(36).slice(2);
+  --radius: 14px;
+  --transition: 0.3s ease;
 }
 
 
-function showToast(message) {
-    if (!toastMessage) return;
+/* =========================================
+   BASIC RESET
+========================================= */
 
-    toastMessage.textContent = message;
-    toastMessage.classList.add("show");
-
-    clearTimeout(showToast.timer);
-
-    showToast.timer = setTimeout(() => {
-        toastMessage.classList.remove("show");
-    }, 2800);
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-
-function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => {
-        const map = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        };
-
-        return map[char];
-    });
+html {
+  scroll-behavior: smooth;
 }
 
-
-/* ---------------------------------------------------------
-   4. IndexedDB
---------------------------------------------------------- */
-
-function openDatabase() {
-    return new Promise((resolve, reject) => {
-
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-        request.onupgradeneeded = event => {
-
-            const database = event.target.result;
-
-            if (!database.objectStoreNames.contains("effects")) {
-                database.createObjectStore("effects", {
-                    keyPath: "id"
-                });
-            }
-
-            if (!database.objectStoreNames.contains("categories")) {
-                database.createObjectStore("categories", {
-                    keyPath: "id"
-                });
-            }
-        };
-
-        request.onsuccess = () => {
-            resolve(request.result);
-        };
-
-        request.onerror = () => {
-            reject(request.error);
-        };
-    });
-}
-
-
-function getAllRecords(storeName) {
-    return new Promise((resolve, reject) => {
-
-        const transaction = db.transaction(storeName, "readonly");
-        const store = transaction.objectStore(storeName);
-        const request = store.getAll();
-
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    });
-}
-
-
-function saveRecord(storeName, record) {
-    return new Promise((resolve, reject) => {
-
-        const transaction = db.transaction(storeName, "readwrite");
-
-        transaction.objectStore(storeName).put(record);
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-    });
-}
-
-
-function deleteRecord(storeName, id) {
-    return new Promise((resolve, reject) => {
-
-        const transaction = db.transaction(storeName, "readwrite");
-
-        transaction.objectStore(storeName).delete(id);
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-    });
-}
-
-
-function replaceAllRecords(newCategories, newEffects) {
-    return new Promise((resolve, reject) => {
-
-        const transaction = db.transaction(
-            ["categories", "effects"],
-            "readwrite"
-        );
-
-        const categoryStore = transaction.objectStore("categories");
-        const effectStore = transaction.objectStore("effects");
-
-        categoryStore.clear();
-        effectStore.clear();
-
-        newCategories.forEach(category => {
-            categoryStore.put(category);
-        });
-
-        newEffects.forEach(effect => {
-            effectStore.put(effect);
-        });
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-    });
-}
-
-
-/* ---------------------------------------------------------
-   5. 初期データ読み込み
---------------------------------------------------------- */
-
-async function initializeData() {
-
-    categories = await getAllRecords("categories");
-    effects = await getAllRecords("effects");
-
-    // 初回起動時だけ prompts.json の初期辞書を読み込む。
-    // すでに登録データがある場合は、ユーザーのデータを上書きしない。
-    if (effects.length === 0 && !categories.some(category => category.id === "visual-style")) {
-
-        const response = await fetch("prompts.json");
-
-        if (!response.ok) {
-            throw new Error("prompts.json を読み込めませんでした。");
-        }
-
-        const seedData = await response.json();
-
-        if (!Array.isArray(seedData.categories) || !Array.isArray(seedData.effects)) {
-            throw new Error("prompts.json のデータ形式が正しくありません。");
-        }
-
-        const seedEffects = seedData.effects.map(effect => {
-            const category = seedData.categories.find(item => item.id === effect.categoryId);
-            return {
-                ...effect,
-                categoryName: category?.name || category?.nameJa || "",
-                gifData: effect.gifData || null,
-                promptText: effect.promptText || effect.name
-            };
-        });
-
-        await replaceAllRecords(seedData.categories, seedEffects);
-
-        categories = [...seedData.categories];
-        effects = [...seedEffects];
-    }
-
-    // 選択中カテゴリーが現在のデータに存在しない場合は先頭へ
-    if (!categories.some(category => category.id === selectedCategory)) {
-        selectedCategory = categories[0]?.id || "visual-style";
-    }
-
-    // 既存データにも promptText / categoryName がない場合の補完
-    effects = effects.map(effect => {
-        const category = categories.find(item => item.id === effect.categoryId);
-        return {
-            ...effect,
-            categoryName: effect.categoryName || category?.name || category?.nameJa || "",
-            promptText: effect.promptText || effect.name,
-            gifData: effect.gifData || null
-        };
-    });
-
-    renderCategories();
-    renderLibrary();
-    renderSelectedEffects();
-}
-/* ---------------------------------------------------------
-   6. オープニング演出
---------------------------------------------------------- */
-
-function startOpeningAnimation() {
-
-    if (!startButton || !introScreen) return;
-
-    startButton.disabled = true;
-    startButton.textContent = "PLEASE WAIT...";
-
-    const sparkleCount = 75;
-
-    for (let i = 0; i < sparkleCount; i++) {
-
-        const sparkle = document.createElement("span");
-
-        sparkle.className = "sparkle";
-
-        sparkle.style.left = Math.random() * 100 + "%";
-        sparkle.style.top = Math.random() * 100 + "%";
-
-        sparkle.style.animationDelay =
-            Math.random() * 1.5 + "s";
-
-        sparkle.style.animationDuration =
-            (2 + Math.random() * 2) + "s";
-
-        sparkle.style.transform =
-            "scale(" + (0.5 + Math.random() * 1.8) + ")";
-
-        introSparkles.appendChild(sparkle);
-    }
-
-    // 約4秒間、キラキラ演出を楽しむ
-
-    setTimeout(() => {
-
-        introScreen.style.transition = "opacity 0.8s ease";
-        introScreen.style.opacity = "0";
-
-        setTimeout(() => {
-
-            introScreen.hidden = true;
-
-            mainApp.hidden = false;
-
-            mainApp.style.opacity = "0";
-            mainApp.style.transition = "opacity 0.8s ease";
-
-            requestAnimationFrame(() => {
-                mainApp.style.opacity = "1";
-            });
-
-        }, 850);
-
-    }, 3000);
-}
-
-
-/* ---------------------------------------------------------
-   7. カテゴリー表示
---------------------------------------------------------- */
-
-function renderCategories() {
-
-    const existingButtons = document.querySelectorAll(".category-button");
-
-    const buttonContainer = document.getElementById("categoryList") ||
-        (existingButtons.length ? existingButtons[0].parentElement :
-        document.querySelector(".category-section"));
-
-    if (!buttonContainer) return;
-
-    buttonContainer.querySelectorAll(".category-button").forEach(button => {
-        button.remove();
-    });
-
-    categories.forEach(category => {
-
-        const button = document.createElement("button");
-
-        button.type = "button";
-        button.className = "category-button";
-        button.dataset.category = category.id;
-
-        button.textContent =
-            (category.icon || "✧") + " " + category.name;
-
-        if (category.id === selectedCategory) {
-            button.classList.add("active");
-        }
-
-        button.addEventListener("click", () => {
-
-            selectedCategory = category.id;
-
-            document.querySelectorAll(".category-button").forEach(item => {
-                item.classList.toggle(
-                    "active",
-                    item.dataset.category === selectedCategory
-                );
-            });
-
-            renderLibrary();
-        });
-
-        buttonContainer.appendChild(button);
-    });
-
-    updateCategorySelect();
-}
-
-
-function updateCategorySelect() {
-
-    if (!effectCategory) return;
-
-    const currentValue = effectCategory.value;
-
-    effectCategory.innerHTML = "";
-
-    categories.forEach(category => {
-
-        const option = document.createElement("option");
-
-        option.value = category.id;
-        option.textContent = category.name;
-
-        effectCategory.appendChild(option);
-    });
-
-    if (categories.some(category => category.id === currentValue)) {
-        effectCategory.value = currentValue;
-    }
-}
-
-
-/* ---------------------------------------------------------
-   8. GIFライブラリ表示
---------------------------------------------------------- */
-
-function renderLibrary() {
-
-    if (!effectLibrary) return;
-
-    const category = categories.find(
-        item => item.id === selectedCategory
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      #25233d 0%,
+      #121321 42%,
+      #090a13 100%
     );
+  color: var(--text);
+  font-family:
+    "Segoe UI",
+    "Yu Gothic",
+    "Meiryo",
+    sans-serif;
+  letter-spacing: 0.035em;
+}
 
-    if (!category) return;
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
 
-    if (libraryTitle) {
-        libraryTitle.textContent = category.name;
-    }
+button {
+  cursor: pointer;
+}
 
-    if (libraryDescription) {
-        libraryDescription.textContent = category.description || category.nameJa || "";
-    }
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
 
-    const searchWord = (effectSearch?.value || "")
-        .trim()
-        .toLowerCase();
-
-    const visibleEffects = effects.filter(effect => {
-
-        const sameCategory = effect.categoryId === selectedCategory;
-
-        const matchesSearch =
-            (effect.name || "").toLowerCase().includes(searchWord) ||
-            (effect.promptText || "").toLowerCase().includes(searchWord) ||
-            (effect.description || "").toLowerCase().includes(searchWord);
-
-        return sameCategory && matchesSearch;
-    });
-
-    if (libraryCount) {
-        libraryCount.textContent = visibleEffects.length;
-    }
-
-    effectLibrary.replaceChildren();
-
-    if (visibleEffects.length === 0) {
-
-        const emptyMessage = document.createElement("div");
-
-        emptyMessage.className = "empty-message";
-
-        emptyMessage.textContent = effects.some(
-            effect => effect.categoryId === selectedCategory
-        )
-            ? "検索結果がありません。"
-            : "まだ演出が登録されていません。";
-
-        effectLibrary.appendChild(emptyMessage);
-
-        return;
-    }
-
-    visibleEffects.forEach(effect => {
-
-        const card = document.createElement("article");
-
-        card.className = "effect-card";
-
-        card.dataset.id = effect.id;
-
-        card.setAttribute("role", "button");
-        card.setAttribute("tabindex", "0");
-
-        if (selectedEffects.has(effect.id)) {
-            card.classList.add("selected");
-        }
-
-        // GIF画像
-
-        const gifArea = document.createElement("div");
-        gifArea.className = "effect-gif";
-
-        if (effect.gifData) {
-            const image = document.createElement("img");
-            image.src = effect.gifData;
-            image.alt = effect.name;
-            gifArea.appendChild(image);
-        } else {
-            const placeholder = document.createElement("div");
-            placeholder.className = "gif-placeholder";
-            placeholder.textContent = "✧";
-            gifArea.appendChild(placeholder);
-        }
-
-        // 説明エリア
-
-        const info = document.createElement("div");
-        info.className = "effect-info";
-
-        const name = document.createElement("h3");
-        name.className = "effect-name";
-        name.textContent = effect.name;
-
-        const description = document.createElement("p");
-        description.className = "effect-description";
-        description.textContent = effect.description || "";
-
-        const categoryLabel = document.createElement("span");
-        categoryLabel.className = "effect-category";
-        categoryLabel.textContent = effect.categoryName || "";
-
-        const selectedMark = document.createElement("span");
-        selectedMark.className = "effect-selected-mark";
-        selectedMark.textContent = "SELECTED";
-
-        info.append(
-            name,
-            description,
-            categoryLabel,
-            selectedMark
-        );
-
-        // 編集・削除ボタン
-
-        const actions = document.createElement("div");
-        actions.className = "effect-card-actions";
-
-        const editButton = document.createElement("button");
-
-        editButton.type = "button";
-        editButton.textContent = "編集";
-
-        const deleteButton = document.createElement("button");
-
-        deleteButton.type = "button";
-        deleteButton.textContent = "削除";
-
-        editButton.addEventListener("click", event => {
-            event.stopPropagation();
-            openEditModal(effect.id);
-        });
-
-        deleteButton.addEventListener("click", event => {
-            event.stopPropagation();
-            deleteEffect(effect.id);
-        });
-
-        actions.append(editButton, deleteButton);
-
-        card.append(gifArea, info, actions);
-
-        // カード選択
-
-        card.addEventListener("click", () => {
-            toggleEffectSelection(effect.id);
-        });
-
-        card.addEventListener("keydown", event => {
-
-            if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                toggleEffectSelection(effect.id);
-            }
-        });
-
-        effectLibrary.appendChild(card);
-    });
+[hidden] {
+  display: none !important;
 }
 
 
-/* ---------------------------------------------------------
-   9. 演出の選択・解除
---------------------------------------------------------- */
-
-function toggleEffectSelection(id) {
-
-    if (selectedEffects.has(id)) {
-        selectedEffects.delete(id);
-    } else {
-        selectedEffects.add(id);
-    }
-
-    renderLibrary();
-    renderSelectedEffects();
-}
-
-
-function renderSelectedEffects() {
-
-    if (!selectedEffectsArea) return;
-
-    selectedEffectsArea.replaceChildren();
-
-    const selectedItems = effects.filter(effect =>
-        selectedEffects.has(effect.id)
-    );
-
-    if (selectedCount) {
-        selectedCount.textContent = selectedItems.length;
-    }
-
-    selectedItems.forEach(effect => {
-
-        const tag = document.createElement("span");
-
-        tag.className = "selected-effect-tag";
-        tag.textContent = effect.name;
-
-        const removeButton = document.createElement("button");
-
-        removeButton.type = "button";
-        removeButton.textContent = "×";
-        removeButton.setAttribute("aria-label", effect.name + "を解除");
-
-        removeButton.addEventListener("click", () => {
-
-            selectedEffects.delete(effect.id);
-
-            renderSelectedEffects();
-            renderLibrary();
-        });
-
-        tag.appendChild(removeButton);
-
-        selectedEffectsArea.appendChild(tag);
-    });
-}
-/* ---------------------------------------------------------
-   10. GIFファイル読み込み
---------------------------------------------------------- */
-
-function fileToDataUrl(file) {
-
-    return new Promise((resolve, reject) => {
-
-        const reader = new FileReader();
-
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error);
-
-        reader.readAsDataURL(file);
-    });
-}
-
-
-function showGifPreview(source) {
-
-    if (!gifPreview) return;
-
-    gifPreview.replaceChildren();
-
-    if (!source) return;
-
-    const image = document.createElement("img");
-
-    image.src = source;
-    image.alt = "GIF preview";
-
-    gifPreview.appendChild(image);
-}
-
-
-if (effectGif) {
-
-    effectGif.addEventListener("change", () => {
-
-        const file = effectGif.files[0];
-
-        if (!file) return;
-
-        const isGif =
-            file.type === "image/gif" ||
-            file.name.toLowerCase().endsWith(".gif");
-
-        if (!isGif) {
-
-            showToast("GIFファイルを選択してください。");
-
-            effectGif.value = "";
-
-            return;
-        }
-
-        if (previewObjectUrl) {
-            URL.revokeObjectURL(previewObjectUrl);
-        }
-
-        previewObjectUrl = URL.createObjectURL(file);
-
-        showGifPreview(previewObjectUrl);
-    });
-}
-
-
-/* ---------------------------------------------------------
-   11. 登録モーダル
---------------------------------------------------------- */
-
-function openRegisterModal() {
-
-    editingEffectId = null;
-
-    effectForm.reset();
-
-    effectIdInput.value = "";
-
-    customCategory.value = "";
-
-    showGifPreview("");
-
-    if (previewObjectUrl) {
-        URL.revokeObjectURL(previewObjectUrl);
-        previewObjectUrl = null;
-    }
-
-    if (effectCategory) {
-        effectCategory.value = selectedCategory;
-    }
-
-    registerModal.classList.add("show");
-}
-
-
-function closeRegisterModal() {
-
-    registerModal.classList.remove("show");
-
-    effectForm.reset();
-
-    showGifPreview("");
-
-    editingEffectId = null;
-
-    if (previewObjectUrl) {
-        URL.revokeObjectURL(previewObjectUrl);
-        previewObjectUrl = null;
-    }
-}
-
-
-function openEditModal(id) {
-
-    const effect = effects.find(item => item.id === id);
-
-    if (!effect) return;
-
-    editingEffectId = id;
-
-    effectForm.reset();
-
-    effectIdInput.value = effect.id;
-
-    effectCategory.value = effect.categoryId;
-
-    effectName.value = effect.name;
-
-    effectDescription.value = effect.description || "";
-
-    customCategory.value = "";
-
-    effectGif.value = "";
-
-    showGifPreview(effect.gifData);
-
-    registerModal.classList.add("show");
-}
-
-
-/* ---------------------------------------------------------
-   12. カテゴリーの新規作成
---------------------------------------------------------- */
-
-async function getOrCreateCategory() {
-
-    const customName = customCategory.value.trim();
-
-    // 新しいカテゴリー名が入力されている場合
-
-    if (customName) {
-
-        const existing = categories.find(category =>
-            category.name.toLowerCase() === customName.toLowerCase()
-        );
-
-        if (existing) {
-            return existing;
-        }
-
-        const newCategory = {
-            id: "custom-" + createId(),
-            name: customName,
-            description: "カスタムカテゴリー",
-            icon: "✧"
-        };
-
-        categories.push(newCategory);
-
-        await saveRecord("categories", newCategory);
-
-        renderCategories();
-
-        return newCategory;
-    }
-
-    return categories.find(category =>
-        category.id === effectCategory.value
+/* =========================================
+   INTRO SCREEN
+========================================= */
+
+.intro-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at center,
+      #302a4b 0%,
+      #17182b 45%,
+      #080912 100%
     );
 }
 
-
-/* ---------------------------------------------------------
-   13. 演出の登録・編集
---------------------------------------------------------- */
-
-if (effectForm) {
-
-    effectForm.addEventListener("submit", async event => {
-
-        event.preventDefault();
-
-        try {
-
-            const name = effectName.value.trim();
-            const description = effectDescription.value.trim();
-
-            if (!name) {
-                showToast("英語のプロンプト名を入力してください。");
-                return;
-            }
-
-            const file = effectGif.files[0];
-
-            const oldEffect = editingEffectId
-                ? effects.find(item => item.id === editingEffectId)
-                : null;
-
-            let gifData = oldEffect?.gifData || null;
-
-            if (file) {
-
-                const isGif =
-                    file.type === "image/gif" ||
-                    file.name.toLowerCase().endsWith(".gif");
-
-                if (!isGif) {
-                    showToast("GIFファイルを選択してください。");
-                    return;
-                }
-
-                gifData = await fileToDataUrl(file);
-            }
-
-            const category = await getOrCreateCategory();
-
-            if (!category) {
-                showToast("カテゴリーを選択してください。");
-                return;
-            }
-
-            const now = new Date().toISOString();
-
-            const record = {
-                id: editingEffectId || createId(),
-                categoryId: category.id,
-                categoryName: category.name,
-                name: name,
-                description: description,
-                promptText: oldEffect?.promptText || name,
-                gifData: gifData || null,
-                createdAt: oldEffect?.createdAt || now,
-                updatedAt: now
-            };
-
-            await saveRecord("effects", record);
-
-            effects = await getAllRecords("effects");
-
-            selectedCategory = category.id;
-
-            selectedEffects.add(record.id);
-
-            renderCategories();
-            renderLibrary();
-            renderSelectedEffects();
-
-            closeRegisterModal();
-
-            showToast(
-                editingEffectId
-                    ? "演出を更新しました！"
-                    : "新しい演出を登録しました！"
-            );
-
-        } catch (error) {
-
-            console.error(error);
-
-            showToast(
-                "保存できませんでした。容量やブラウザの設定を確認してください。"
-            );
-        }
-    });
-}
-
-
-/* ---------------------------------------------------------
-   14. 演出の削除
---------------------------------------------------------- */
-
-async function deleteEffect(id) {
-
-    const effect = effects.find(item => item.id === id);
-
-    if (!effect) return;
-
-    const confirmed = confirm(
-        "「" + effect.name + "」を削除しますか？"
+.intro-background {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(218,187,127,0.13),
+      transparent 38%
     );
-
-    if (!confirmed) return;
-
-    try {
-
-        await deleteRecord("effects", id);
-
-        effects = effects.filter(item => item.id !== id);
-
-        selectedEffects.delete(id);
-
-        renderLibrary();
-        renderSelectedEffects();
-
-        showToast("演出を削除しました。");
-
-    } catch (error) {
-
-        console.error(error);
-
-        showToast("削除できませんでした。");
-    }
 }
-/* ---------------------------------------------------------
-   15. プロンプト生成
---------------------------------------------------------- */
 
-function generatePrompt() {
+.intro-background::before,
+.intro-background::after {
+  content: "";
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  border: 1px solid rgba(216,189,130,0.08);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+}
 
-    const scene = sceneInput.value.trim();
-    const action = actionInput.value.trim();
+.intro-background::after {
+  width: 850px;
+  height: 850px;
+  border-color: rgba(216,189,130,0.04);
+}
 
-    const selectedItems = effects.filter(effect =>
-        selectedEffects.has(effect.id)
+.intro-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 30px;
+  animation: introAppear 1.5s ease both;
+}
+
+.intro-subtitle {
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 0.45em;
+  margin-bottom: 28px;
+}
+
+.intro-title {
+  font-family: Georgia, serif;
+  font-size: clamp(38px, 7vw, 76px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: var(--gold-light);
+  text-shadow:
+    0 0 20px rgba(216,189,130,0.25),
+    0 0 60px rgba(216,189,130,0.12);
+}
+
+.intro-title span {
+  display: block;
+  font-size: 0.48em;
+  letter-spacing: 0.28em;
+  margin-top: 15px;
+}
+
+.intro-description {
+  color: var(--text-sub);
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 15px;
+  margin-top: 35px;
+  letter-spacing: 0.12em;
+}
+
+.start-button {
+  position: relative;
+  margin-top: 55px;
+  min-width: 190px;
+  padding: 17px 40px;
+  color: var(--gold-light);
+  background: rgba(216,189,130,0.06);
+  border: 1px solid var(--gold-dark);
+  border-radius: 3px;
+  letter-spacing: 0.4em;
+  font-size: 13px;
+  transition: var(--transition);
+  overflow: hidden;
+}
+
+.start-button:hover {
+  background: rgba(216,189,130,0.18);
+  box-shadow:
+    0 0 20px rgba(216,189,130,0.2),
+    0 0 50px rgba(216,189,130,0.1);
+  transform: translateY(-3px);
+}
+
+.start-button:active {
+  transform: scale(0.97);
+}
+
+.intro-footer {
+  margin-top: 65px;
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.25em;
+}
+
+.intro-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 3;
+}
+
+.sparkle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff4cf;
+  box-shadow:
+    0 0 8px 3px rgba(255,230,170,0.65),
+    0 0 20px 7px rgba(216,189,130,0.25);
+  animation: sparkleFloat 3s ease-in-out forwards;
+}
+
+@keyframes sparkleFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(35px) scale(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0) scale(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-100px) scale(0.2);
+  }
+}
+
+@keyframes introAppear {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+/* =========================================
+   MAIN APPLICATION
+========================================= */
+
+.main-app {
+  width: 100%;
+  max-width: 1800px;
+  margin: auto;
+  padding: 25px 32px 20px;
+  animation: mainAppear 1s ease both;
+}
+
+@keyframes mainAppear {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+/* =========================================
+   HEADER
+========================================= */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 15px 5px 25px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 28px;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-mark {
+  font-size: 35px;
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(216,189,130,0.4);
+}
+
+.header-brand h1 {
+  font-family: Georgia, serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  color: var(--gold-light);
+}
+
+.header-brand p {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  letter-spacing: 0.15em;
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.header-button {
+  padding: 10px 15px;
+  color: var(--text-sub);
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 11px;
+  transition: var(--transition);
+}
+
+.header-button:hover {
+  color: var(--gold-light);
+  border-color: var(--gold);
+  background: rgba(216,189,130,0.08);
+}
+
+
+/* =========================================
+   WORKSPACE / TWO COLUMN
+========================================= */
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.5fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.left-column,
+.library-column,
+.output-column,
+.right-column {
+  min-width: 0;
+  background: rgba(25,26,43,0.82);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.left-column {
+  padding: 25px;
+}
+
+.right-column,
+.output-column {
+  padding: 25px;
+  min-height: 650px;
+}
+
+
+/* =========================================
+   SECTION HEADINGS
+========================================= */
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.section-number {
+  font-family: Georgia, serif;
+  font-size: 25px;
+  color: var(--gold);
+  opacity: 0.8;
+}
+
+.section-heading h2 {
+  font-family: Georgia, serif;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  color: var(--gold-light);
+}
+
+.section-heading p {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 5px;
+}
+
+.small-heading {
+  margin-bottom: 16px;
+}
+
+.small-heading .section-number {
+  font-size: 21px;
+}
+
+
+/* =========================================
+   INPUT SECTIONS
+========================================= */
+
+.input-section {
+  margin-top: 25px;
+}
+
+.input-section label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: var(--gold-light);
+  letter-spacing: 0.12em;
+}
+
+.input-section label small {
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+.field-number {
+  color: var(--gold-dark);
+  font-family: Georgia, serif;
+}
+
+textarea,
+input,
+select {
+  width: 100%;
+  color: var(--text);
+  background: rgba(9,10,19,0.65);
+  border: 1px solid rgba(216,189,130,0.16);
+  border-radius: 7px;
+  padding: 12px 14px;
+  font-size: 12px;
+  transition: var(--transition);
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.8;
+}
+
+textarea::placeholder,
+input::placeholder {
+  color: #666779;
+}
+
+textarea:focus,
+input:focus,
+select:focus {
+  border-color: var(--gold-dark);
+  background: rgba(15,16,29,0.95);
+}
+
+
+/* =========================================
+   CATEGORY BUTTONS
+========================================= */
+
+.category-section {
+  margin-top: 35px;
+  padding-top: 25px;
+  border-top: 1px solid var(--border);
+}
+
+.category-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 13px;
+  margin-top: 8px;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: var(--transition);
+}
+
+.category-button:hover {
+  background: rgba(216,189,130,0.05);
+  border-color: var(--border);
+}
+
+.category-button.active {
+  background:
+    linear-gradient(
+      100deg,
+      rgba(216,189,130,0.13),
+      rgba(216,189,130,0.025)
     );
+  border-color: rgba(216,189,130,0.38);
+}
 
-    if (!scene && !action && selectedItems.length === 0) {
+.category-icon {
+  width: 32px;
+  text-align: center;
+  font-size: 21px;
+  color: var(--gold);
+}
 
-        showToast("シーン・動作・演出を入力または選択してください。");
+.category-text {
+  flex: 1;
+  min-width: 0;
+}
 
-        return;
-    }
+.category-text strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+}
 
-    const promptParts = [];
+.category-text small {
+  display: block;
+  margin-top: 5px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
 
-    promptParts.push(
-        "Create a cinematic video with the following direction."
+.category-arrow {
+  font-family: Georgia, serif;
+  font-size: 25px;
+  color: var(--gold-dark);
+}
+
+
+/* =========================================
+   SELECTED EFFECTS
+========================================= */
+
+.selected-section {
+  margin-top: 30px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.selected-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.selected-heading h3 {
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  color: var(--gold);
+}
+
+.selected-heading span {
+  color: var(--gold-light);
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: rgba(216,189,130,0.12);
+}
+
+.selected-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 15px;
+}
+
+.empty-message {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.8;
+}
+
+.selected-tag {
+  padding: 7px 11px;
+  color: var(--gold-light);
+  background: rgba(216,189,130,0.1);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 10px;
+}
+
+
+/* =========================================
+   LIBRARY HEADER
+========================================= */
+
+.library-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.library-count {
+  color: var(--gold-light);
+  white-space: nowrap;
+  font-family: Georgia, serif;
+  font-size: 22px;
+}
+
+.library-count small {
+  font-family: sans-serif;
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.library-toolbar {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.library-toolbar input {
+  flex: 1;
+}
+
+.library-toolbar button {
+  padding: 0 15px;
+  color: var(--text-sub);
+  background: var(--panel-light);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+
+/* =========================================
+   EFFECT LIBRARY
+========================================= */
+
+.effect-library {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.effect-card {
+  min-width: 0;
+  overflow: hidden;
+  background: rgba(255,255,255,0.025);
+  border: 1px solid rgba(216,189,130,0.13);
+  border-radius: 10px;
+  transition: var(--transition);
+  cursor: pointer;
+}
+
+.effect-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(216,189,130,0.55);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+}
+
+.effect-card.selected {
+  border: 1px solid var(--gold);
+  background: rgba(216,189,130,0.08);
+  box-shadow: 0 0 18px rgba(216,189,130,0.12);
+}
+
+.effect-gif {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle,
+      #32334b,
+      #131421
     );
+}
 
-    if (scene) {
-        promptParts.push(
-            "Scene: " + scene + "."
-        );
-    }
+.effect-gif img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 
-    if (action) {
-        promptParts.push(
-            "Subject action: " + action + "."
-        );
-    }
+.effect-info {
+  padding: 13px;
+}
 
-    if (selectedItems.length > 0) {
+.effect-name {
+  color: var(--gold-light);
+  font-family: Georgia, serif;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
 
-        promptParts.push("Visual direction:");
+.effect-description {
+  margin-top: 7px;
+  color: var(--text-sub);
+  font-size: 10px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
 
-        selectedItems.forEach(effect => {
+.effect-category {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 4px 7px;
+  color: var(--gold);
+  background: rgba(216,189,130,0.09);
+  border-radius: 4px;
+  font-size: 9px;
+}
 
-            promptParts.push(
-                "- " + (effect.promptText || effect.name) + "."
-            );
-        });
-    }
+.effect-selected-mark {
+  margin-top: 10px;
+  color: var(--gold-light);
+  font-size: 10px;
+}
 
-    promptParts.push(
-        "Maintain a coherent visual style, natural motion, and cinematic composition."
+.library-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 350px;
+  text-align: center;
+  padding: 30px;
+  color: var(--text-muted);
+}
+
+.empty-icon {
+  font-size: 42px;
+  color: var(--gold);
+  margin-bottom: 20px;
+  opacity: 0.7;
+}
+
+.library-empty h3 {
+  font-family: Georgia, serif;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--gold-light);
+  letter-spacing: 0.15em;
+}
+
+.library-empty p {
+  max-width: 300px;
+  margin-top: 12px;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+
+/* =========================================
+   PROMPT OUTPUT
+========================================= */
+
+.prompt-output {
+  margin-top: 25px;
+  padding: 25px;
+  background: rgba(25,26,43,0.85);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.generate-button {
+  padding: 13px 22px;
+  color: #17131a;
+  background:
+    linear-gradient(
+      120deg,
+      #b99b64,
+      #f2dfb0,
+      #b99b64
     );
+  border: none;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  transition: var(--transition);
+}
 
-    promptOutput.value = promptParts.join("\n\n");
+.generate-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 25px rgba(216,189,130,0.25);
+}
 
-    showToast("プロンプトを生成しました！");
+.output-body {
+  margin-top: 22px;
+}
+
+#promptOutput {
+  min-height: 150px;
+  color: var(--gold-light);
+  background: rgba(8,9,17,0.8);
+  border-color: rgba(216,189,130,0.2);
+  font-family: Georgia, serif;
+  font-size: 13px;
+}
+
+.output-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.output-actions button {
+  padding: 9px 16px;
+  color: var(--text-sub);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  transition: var(--transition);
+}
+
+.output-actions button:hover {
+  color: var(--gold-light);
+  border-color: var(--gold);
 }
 
 
-/* ---------------------------------------------------------
-   16. プロンプトのコピー
---------------------------------------------------------- */
+/* =========================================
+   REGISTER MODAL
+========================================= */
 
-async function copyPrompt() {
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(3,4,10,0.82);
+  backdrop-filter: blur(9px);
+}
 
-    const text = promptOutput.value.trim();
+.register-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 28px;
+  background: #1b1c2e;
+  border: 1px solid rgba(216,189,130,0.35);
+  border-radius: 13px;
+  box-shadow: 0 20px 80px rgba(0,0,0,0.5);
+  animation: modalAppear 0.3s ease both;
+}
 
-    if (!text) {
-        showToast("コピーするプロンプトがありません。");
-        return;
-    }
+@keyframes modalAppear {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 
-    try {
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
 
-        await navigator.clipboard.writeText(text);
+.modal-header h2 {
+  font-family: Georgia, serif;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--gold-light);
+  letter-spacing: 0.12em;
+}
 
-        showToast("プロンプトをコピーしました！");
+.modal-header p {
+  margin-top: 7px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
 
-    } catch (error) {
+.modal-close {
+  width: 32px;
+  height: 32px;
+  color: var(--text-sub);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
 
-        // Clipboard APIが使えない場合の代替処理
+.form-group {
+  margin-top: 18px;
+}
 
-        promptOutput.focus();
-        promptOutput.select();
+.form-group label {
+  display: block;
+  margin-bottom: 9px;
+  color: var(--gold-light);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
 
-        const success = document.execCommand("copy");
+.form-group input,
+.form-group select,
+.form-group textarea {
+  font-size: 12px;
+}
 
-        if (success) {
-            showToast("プロンプトをコピーしました！");
-        } else {
-            showToast("コピーできませんでした。手動でコピーしてください。");
-        }
-    }
+.form-group input[type="file"] {
+  padding: 10px;
+  font-size: 10px;
+}
+
+.form-group select option {
+  color: var(--text);
+  background: var(--panel);
+}
+
+.gif-preview {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 150px;
+  margin-top: 12px;
+  padding: 10px;
+  overflow: hidden;
+  color: var(--text-muted);
+  background: rgba(9,10,19,0.8);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  font-size: 10px;
+}
+
+.gif-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 250px;
+  object-fit: contain;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 25px;
+}
+
+.modal-actions button {
+  padding: 11px 20px;
+  border-radius: 5px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  transition: var(--transition);
+}
+
+#cancelRegisterButton {
+  color: var(--text-sub);
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+#saveEffectButton {
+  color: #17131a;
+  background: linear-gradient(120deg,#b99b64,#f2dfb0);
+  border: none;
+  font-weight: 600;
 }
 
 
-/* ---------------------------------------------------------
-   17. JSONエクスポート
-   GIF画像データも含めて保存する
---------------------------------------------------------- */
+/* =========================================
+   TOAST
+========================================= */
 
-async function exportJson() {
+.toast-message {
+  position: fixed;
+  z-index: 3000;
+  bottom: 30px;
+  left: 50%;
+  transform: translate(-50%,20px);
+  padding: 13px 23px;
+  color: var(--gold-light);
+  background: #24253a;
+  border: 1px solid var(--gold-dark);
+  border-radius: 30px;
+  font-size: 11px;
+  opacity: 0;
+  pointer-events: none;
+  transition: 0.35s ease;
+  box-shadow: var(--shadow);
+}
 
-    try {
-
-        const allCategories = await getAllRecords("categories");
-        const allEffects = await getAllRecords("effects");
-
-        const backupData = {
-            format: "CINEMATIC_PROMPT_STUDIO",
-            version: 1,
-            exportedAt: new Date().toISOString(),
-            categories: allCategories,
-            effects: allEffects
-        };
-
-        const json = JSON.stringify(backupData, null, 2);
-
-        const blob = new Blob(
-            [json],
-            { type: "application/json" }
-        );
-
-        const url = URL.createObjectURL(blob);
-
-        const link = document.createElement("a");
-
-        const date = new Date()
-            .toISOString()
-            .slice(0, 10);
-
-        link.href = url;
-
-        link.download =
-            "CINEMATIC_PROMPT_STUDIO_" + date + ".json";
-
-        document.body.appendChild(link);
-
-        link.click();
-
-        link.remove();
-
-        setTimeout(() => {
-            URL.revokeObjectURL(url);
-        }, 1000);
-
-        showToast("JSONバックアップを保存しました！");
-
-    } catch (error) {
-
-        console.error(error);
-
-        showToast("バックアップを作成できませんでした。");
-    }
+.toast-message.show {
+  opacity: 1;
+  transform: translate(-50%,0);
 }
 
 
-/* ---------------------------------------------------------
-   18. JSONインポート
-   既存データをバックアップ内容に置き換える
---------------------------------------------------------- */
+/* =========================================
+   FOOTER
+========================================= */
 
-async function importJsonFile(file) {
+.app-footer {
+  padding: 28px 10px 10px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
 
-    if (!file) return;
-
-    try {
-
-        const text = await file.text();
-
-        const data = JSON.parse(text);
-
-        if (
-            data.format !== "CINEMATIC_PROMPT_STUDIO" ||
-            !Array.isArray(data.categories) ||
-            !Array.isArray(data.effects)
-        ) {
-
-            showToast("このJSONファイルは読み込めません。");
-
-            return;
-        }
-
-        const validCategories = data.categories.every(category =>
-            category &&
-            typeof category.id === "string" &&
-            typeof category.name === "string"
-        );
-
-        const validEffects = data.effects.every(effect =>
-            effect &&
-            typeof effect.id === "string" &&
-            typeof effect.categoryId === "string" &&
-            typeof effect.name === "string" &&
-            (effect.gifData == null ||
-                (typeof effect.gifData === "string" &&
-                effect.gifData.startsWith("data:image/gif")))
-        );
-
-        if (!validCategories || !validEffects) {
-
-            showToast("JSON内のデータ形式が正しくありません。");
-
-            return;
-        }
-
-        const confirmed = confirm(
-            "現在の登録データを、JSONファイルの内容に置き換えます。\n\n" +
-            "登録済みの演出やカテゴリーも入れ替わります。\n" +
-            "続行しますか？"
-        );
-
-        if (!confirmed) return;
-
-        const importedEffects = data.effects.map(effect => {
-            const category = data.categories.find(item => item.id === effect.categoryId);
-            return {
-                ...effect,
-                categoryName: effect.categoryName || category?.name || category?.nameJa || "",
-                promptText: effect.promptText || effect.name,
-                gifData: effect.gifData || null
-            };
-        });
-
-        await replaceAllRecords(
-            data.categories,
-            importedEffects
-        );
-
-        categories = [...data.categories];
-        effects = [...importedEffects];
-
-        selectedEffects.clear();
-
-        selectedCategory = categories[0]?.id || "visual-style";
-
-        renderCategories();
-        renderLibrary();
-        renderSelectedEffects();
-
-        showToast("バックアップを復元しました！");
-
-    } catch (error) {
-
-        console.error(error);
-
-        showToast(
-            "読み込みに失敗しました。JSONファイルを確認してください。"
-        );
-    }
+.app-footer span {
+  color: var(--gold-dark);
+  font-family: Georgia, serif;
+  font-style: italic;
 }
 
 
-/* ---------------------------------------------------------
-   19. イベント登録
---------------------------------------------------------- */
+/* =========================================
+   TABLET
+========================================= */
 
-// START
+@media (max-width: 950px) {
 
-startButton?.addEventListener("click", startOpeningAnimation);
+  .main-app {
+    padding: 20px;
+  }
 
+  .workspace {
+    grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+    gap: 15px;
+  }
 
-// 演出登録
+  .left-column,
+  .right-column {
+    padding: 18px;
+  }
 
-openRegisterButton?.addEventListener("click", openRegisterModal);
+  .header-brand h1 {
+    font-size: 16px;
+  }
 
+  .header-actions {
+    gap: 6px;
+  }
 
-// モーダルを閉じる
+  .header-button {
+    padding: 9px 10px;
+    font-size: 10px;
+  }
 
-closeRegisterButton?.addEventListener("click", closeRegisterModal);
-
-cancelRegisterButton?.addEventListener("click", closeRegisterModal);
-
-
-// モーダルの外側をクリックした場合
-
-registerModal?.addEventListener("click", event => {
-
-    if (event.target === registerModal) {
-        closeRegisterModal();
-    }
-});
-
-
-// 検索
-
-effectSearch?.addEventListener("input", renderLibrary);
-
-
-// 検索クリア
-
-clearSearchButton?.addEventListener("click", () => {
-
-    effectSearch.value = "";
-
-    renderLibrary();
-});
-
-
-// プロンプト生成
-
-generatePromptButton?.addEventListener("click", generatePrompt);
-
-
-// コピー
-
-copyPromptButton?.addEventListener("click", copyPrompt);
-
-
-// プロンプトクリア
-
-clearPromptButton?.addEventListener("click", () => {
-
-    promptOutput.value = "";
-
-    showToast("プロンプトをクリアしました。");
-});
-
-
-// JSONエクスポート
-
-exportJsonButton?.addEventListener("click", exportJson);
-
-
-// JSONインポートボタン
-
-importJsonButton?.addEventListener("click", () => {
-    importJsonInput.click();
-});
-
-
-// JSONファイル選択
-
-importJsonInput?.addEventListener("change", async () => {
-
-    const file = importJsonInput.files[0];
-
-    if (file) {
-        await importJsonFile(file);
-    }
-
-    importJsonInput.value = "";
-});
-
-
-/* ---------------------------------------------------------
-   20. アプリ起動
---------------------------------------------------------- */
-
-async function initializeApp() {
-
-    try {
-
-        db = await openDatabase();
-
-        await initializeData();
-
-    } catch (error) {
-
-        console.error(error);
-
-        showToast(
-            "データベースを開けませんでした。ブラウザの設定を確認してください。"
-        );
-    }
 }
 
 
-initializeApp();
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 680px) {
+
+  .main-app {
+    padding: 13px;
+  }
+
+  .app-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-bottom: 18px;
+  }
+
+  .header-brand h1 {
+    font-size: 15px;
+    letter-spacing: 0.09em;
+  }
+
+  .header-brand p {
+    font-size: 9px;
+  }
+
+  .header-actions {
+    width: 100%;
+  }
+
+  .header-button {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 6px;
+    font-size: 9px;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .left-column,
+  .right-column {
+    padding: 18px;
+  }
+
+  .right-column {
+    min-height: 400px;
+  }
+
+  .effect-library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .effect-info {
+    padding: 10px;
+  }
+
+  .effect-name {
+    font-size: 12px;
+  }
+
+  .effect-description {
+    font-size: 9px;
+  }
+
+  .library-header {
+    align-items: flex-start;
+  }
+
+  .library-count {
+    font-size: 18px;
+  }
+
+  .prompt-output {
+    padding: 18px;
+  }
+
+  .output-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .generate-button {
+    width: 100%;
+  }
+
+  .intro-subtitle {
+    font-size: 9px;
+    letter-spacing: 0.25em;
+  }
+
+  .intro-title {
+    font-size: clamp(34px, 10vw, 52px);
+  }
+
+  .intro-title span {
+    letter-spacing: 0.16em;
+  }
+
+  .intro-description {
+    font-size: 12px;
+  }
+
+  .intro-footer {
+    margin-top: 50px;
+  }
+
+  .register-modal {
+    padding: 20px;
+  }
+
+}
+
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 380px) {
+
+  .effect-library {
+    grid-template-columns: 1fr;
+  }
+
+  .header-brand h1 {
+    font-size: 13px;
+  }
+
+  .category-text strong {
+    font-size: 10px;
+  }
+
+  .intro-title {
+    font-size: 32px;
+  }
+
+}
+
+
+/* =========================================
+   CINEMATIC PROMPT STUDIO
+   THREE COLUMN LAYOUT
+========================================= */
+
+/* PC：画面全体をブラウザの高さに収める */
+@media (min-width: 951px) {
+
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .main-app {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 24px 8px;
+    overflow: hidden;
+  }
+
+  /* ヘッダー */
+  .app-header {
+    flex-shrink: 0;
+    margin-bottom: 14px;
+    padding: 8px 5px 14px;
+  }
+
+  /* 3カラム */
+  .workspace {
+    display: grid;
+    grid-template-columns:
+      minmax(240px, 0.85fr)
+      minmax(300px, 1.35fr)
+      minmax(280px, 1fr);
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  /* 各カラム共通 */
+  .left-column,
+  .library-column,
+  .output-column,
+  .right-column {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    padding: 18px;
+  }
+
+  /* 左：INPUT */
+  .left-column {
+    overflow-y: auto;
+  }
+
+  /* 中央：LIBRARY */
+  .library-column {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .library-header {
+    flex-shrink: 0;
+    padding-bottom: 14px;
+  }
+
+  .library-toolbar {
+    flex-shrink: 0;
+    margin: 14px 0;
+  }
+
+  .effect-library {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+    padding: 2px 5px 8px 2px;
+  }
+
+  /* 中央のスクロールバー */
+  .effect-library::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .effect-library::-webkit-scrollbar-track {
+    background: rgba(255,255,255,0.025);
+    border-radius: 10px;
+  }
+
+  .effect-library::-webkit-scrollbar-thumb {
+    background: rgba(216,189,130,0.35);
+    border-radius: 10px;
+  }
+
+  .effect-library::-webkit-scrollbar-thumb:hover {
+    background: rgba(216,189,130,0.6);
+  }
+
+  /* 右：OUTPUT */
+  .output-column,
+  .right-column {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .prompt-output {
+    margin-top: 0;
+    padding: 18px;
+  }
+
+  #promptOutput {
+    min-height: 220px;
+    max-height: 45vh;
+  }
+
+  /* フッター */
+  .app-footer {
+    flex-shrink: 0;
+    padding: 10px 5px 2px;
+  }
+}
+
+
+/* =========================================
+   PLACEHOLDER COLOR
+========================================= */
+
+textarea::placeholder,
+input::placeholder {
+  color: #A6AFBF;
+  opacity: 1;
+}
+
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (max-width: 950px) {
+
+  html,
+  body {
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .main-app {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .left-column,
+  .library-column,
+  .output-column,
+  .right-column {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .library-column {
+    display: block;
+  }
+
+  .effect-library {
+    overflow: visible;
+  }
+
+  .output-column,
+  .right-column {
+    display: block;
+  }
+
+  #promptOutput {
+    max-height: none;
+  }
+}
+
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 680px) {
+
+  .main-app {
+    padding: 13px;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .left-column,
+  .library-column,
+  .output-column,
+  .right-column {
+    padding: 18px;
+  }
+
+  .effect-library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+}
+  /* 左カラムのスクロールバー（中央と同じ配色） */
+  .left-column::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .left-column::-webkit-scrollbar-track {
+    background: rgba(255,255,255,0.025);
+    border-radius: 10px;
+  }
+
+  .left-column::-webkit-scrollbar-thumb {
+    background: rgba(216,189,130,0.35);
+    border-radius: 10px;
+  }
+
+  .left-column::-webkit-scrollbar-thumb:hover {
+    background: rgba(216,189,130,0.6);
+  }
