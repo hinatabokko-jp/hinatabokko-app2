@@ -11,9 +11,7 @@ import {
 // 1. MEMO専用のFirebase設定
 // KEY MASKER - Firebase Config
 // 難読化されたFirebase Config
-// 既存のfirebaseConfig宣言と置き換えてください。
-
-const firebaseConfig = (() => {
+const memoFirebaseConfig = (() => {
 
   const salt = [150,103,80,135,73,58,211,129,253,94,250,233,150,229,163,222];
 
@@ -29,10 +27,6 @@ const firebaseConfig = (() => {
   );
 
 })();
-
-// この下に通常のFirebase初期化処理を記述できます。
-// const app = initializeApp(firebaseConfig);
-
 
 // 2. FamilyChat（カレンダー同期専用）のFirebase設定
 const familyChatFirebaseConfig = {
