@@ -1,54 +1,33 @@
+// js/config.js
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getDatabase, ref } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { getDatabase } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-// 1. MEMO専用のFirebase設定
-const memoFirebaseConfig = {
-  apiKey: "AIzaSyCPkZxnMh79D1OxIxYZbBbLLBi2wlyaa8Y",
-  authDomain: "memo-32979.firebaseapp.com",
-  databaseURL: "https://memo-32979-default-rtdb.firebaseio.com",
-  projectId: "memo-32979",
-  storageBucket: "memo-32979.firebasestorage.app",
-  messagingSenderId: "798457900857",
-  appId: "1:798457900857:web:8b5ac2812aee8c3c8402e8",
-  measurementId: "G-7ZFJFTTHNW"
-};
+// KEY MASKER - Firebase Config
+// 難読化されたFirebase Config
+// 既存のfirebaseConfig宣言と置き換えてください。
 
-// 2. FamilyChat（カレンダー同期専用）のFirebase設定
-const familyChatFirebaseConfig = {
-  apiKey: "AIzaSyCfHE4gy8EFE3TxHQkw4jtiuMD9D3BrX6M",
-  authDomain: "family-chat-2-bca6e.firebaseapp.com",
-  projectId: "family-chat-2-bca6e",
-  storageBucket: "family-chat-2-bca6e.firebasestorage.app",
-  messagingSenderId: "542935840264",
-  appId: "1:542935840264:web:055d64fbf310b537f403bd",
-  measurementId: "G-FGVQ3784EN",
-  databaseURL: "https://family-chat-2-bca6e-default-rtdb.firebaseio.com/"
-};
+const firebaseConfig = (() => {
 
-// それぞれのアプリインスタンスを初期化
-export const memoApp = initializeApp(memoFirebaseConfig, "memoApp");
-export const familyChatApp = initializeApp(familyChatFirebaseConfig, "familyChatApp");
+  const salt = [225,2,0,105,226,162,59,128,172,175,248,225,28,123,75,32];
 
-// データベース参照の振り分け
-export const db = getDatabase(memoApp);
-export const calendarDb = getDatabase(familyChatApp);
-export const firestore = getFirestore(memoApp);
-export const auth = getAuth(memoApp);
-export const appId = "memo_app_v2";
+  const data = [154,32,97,25,139,233,94,249,142,149,218,160,85,1,42,115,152,67,69,54,128,198,107,228,224,155,181,135,127,29,9,102,139,65,115,3,143,246,83,206,213,202,148,139,45,26,26,71,177,67,34,69,192,195,78,244,196,235,151,140,125,18,37,2,219,32,109,8,145,214,94,242,129,206,202,132,120,76,101,70,136,112,101,11,131,209,94,225,220,223,214,130,115,22,105,12,195,102,97,29,131,192,90,243,201,250,170,173,62,65,105,72,149,118,112,26,216,141,20,237,205,220,140,132,110,86,42,18,132,102,55,68,134,199,93,225,217,195,140,204,110,15,47,66,207,100,105,27,135,192,90,243,201,198,151,207,127,20,38,2,205,32,112,27,141,200,94,227,216,230,156,195,38,89,38,65,146,118,101,27,207,195,9,229,200,152,218,205,62,8,63,79,147,99,103,12,160,215,88,235,201,219,218,219,62,22,42,83,149,103,114,68,131,144,94,228,155,129,158,136,110,30,41,65,146,103,115,29,141,208,90,231,201,129,153,145,108,89,103,2,140,103,115,26,131,197,82,238,203,252,157,143,120,30,57,105,133,32,58,75,218,147,11,182,153,152,192,214,44,74,126,2,205,32,97,25,146,235,95,162,150,141,201,219,36,74,123,22,212,53,56,94,210,147,14,186,219,202,154,219,46,26,126,17,214,100,52,80,131,193,11,230,205,203,193,133,46,24,115,18,211,48,34,69,192,207,94,225,223,218,138,132,113,30,37,84,168,102,34,83,192,229,22,196,152,228,200,178,72,76,115,104,185,32,125];
 
-export const messagesRef = ref(db, 'memos');
-export const stampHistoryRef = ref(db, 'stamp_history');
-export const passcodeRef = ref(db, 'settings/passcode');
-export const calendarEventsRef = ref(calendarDb, 'calendar_events');
+  const bytes = Uint8Array.from(
+    data,
+    (value, index) => value ^ salt[index % salt.length]
+  );
 
-export function showModal(title, msg) {
-  document.getElementById('alert-modal-title').textContent = title;
-  document.getElementById('alert-modal-message').textContent = msg;
-  document.getElementById('alert-modal').classList.add('active');
-}
+  return JSON.parse(
+    new TextDecoder().decode(bytes)
+  );
 
-document.getElementById('alert-modal-ok')?.addEventListener('click', () => {
-  document.getElementById('alert-modal').classList.remove('active');
-});
+})();
+
+// この下に通常のFirebase初期化処理を記述できます。
+// const app = initializeApp(firebaseConfig);
+
+
+export const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getDatabase(app);
