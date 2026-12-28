@@ -170,13 +170,16 @@
         <button id="openCategoryButton" type="button" class="px-3.5 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
           ＋ カテゴリー追加
         </button>
-        <button id="exportJsonButton" type="button" class="px-3.5 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
-          JSON保存
+        <button id="exportTextJsonButton" type="button" title="文字データのみ軽量保存" class="px-3 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
+          テキスト保存
         </button>
-        <button id="importJsonButton" type="button" class="px-3.5 py-2 text-xs font-medium text-gold-light bg-gold/10 hover:bg-gold/20 border border-gold/40 rounded-lg transition">
-          JSON読込
+        <button id="exportMediaJsonButton" type="button" title="画像のみ10MBごとに自動分割保存" class="px-3 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
+          画像パック保存
         </button>
-        <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+        <button id="importJsonButton" type="button" title="テキストJSONや分割画像パックをまとめて選択可能" class="px-3.5 py-2 text-xs font-medium text-gold-light bg-gold/10 hover:bg-gold/20 border border-gold/40 rounded-lg transition">
+          JSON読込（複数可）
+        </button>
+        <input type="file" id="importJsonInput" accept=".json,application/json" multiple class="hidden" />
       </div>
     </header>
 
@@ -386,7 +389,7 @@
 
           <label class="mt-2 inline-flex items-center gap-2 text-[10px] text-ink-sub cursor-pointer select-none">
             <input id="keepGifAnimationCheckbox" type="checkbox" class="accent-[#d8bd82]" />
-            <span>GIFアニメを維持する（縮小されずJSONが大きくなる場合があります）</span>
+            <span>GIFアニメを維持する（画像パック保存で自動分割されます）</span>
           </label>
 
           <div id="gifPreview" class="mt-2.5 h-32 rounded-lg bg-studio-deep border border-dashed border-gold/25 flex items-center justify-center text-[10px] text-ink-muted overflow-hidden">
@@ -470,6 +473,10 @@
     const THUMB_MAX_WIDTH = 320;
     const THUMB_MAX_HEIGHT = 180;
     const THUMB_QUALITY = 0.78;
+    const MEDIA_CHUNK_LIMIT_BYTES = 10 * 1024 * 1024; // 10MBごとに自動分割
+    const IDB_NAME = "CinematicPromptStudioDB";
+    const IDB_STORE = "studioState";
+    const IDB_KEY = "appData";
 
     let appData = {
       categories: [
@@ -498,6 +505,54 @@
         { id: "le06", categoryId: "light-effects", name: "God Rays", description: "神々しく差し込む光の筋。", promptText: "dramatic god rays", gifData: null }
       ]
     };
+
+    // IndexedDB helpers
+    function openStudioDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveAppDataToDB() {
+      try {
+        const db = await openStudioDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(appData, IDB_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.warn("IndexedDB保存エラー:", err);
+      }
+    }
+
+    async function loadAppDataFromDB() {
+      try {
+        const db = await openStudioDB();
+        const saved = await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        if (saved && Array.isArray(saved.categories) && Array.isArray(saved.effects)) {
+          appData = saved;
+          return true;
+        }
+      } catch (err) {
+        console.warn("IndexedDB読込エラー:", err);
+      }
+      return false;
+    }
 
     let selectedCategory = "ALL";
     let selectedEffects = new Set();
@@ -532,7 +587,8 @@
 
     const openRegisterButton = document.getElementById("openRegisterButton");
     const openCategoryButton = document.getElementById("openCategoryButton");
-    const exportJsonButton = document.getElementById("exportJsonButton");
+    const exportTextJsonButton = document.getElementById("exportTextJsonButton");
+    const exportMediaJsonButton = document.getElementById("exportMediaJsonButton");
     const importJsonButton = document.getElementById("importJsonButton");
     const importJsonInput = document.getElementById("importJsonInput");
 
@@ -577,7 +633,7 @@
       toastTimer = setTimeout(() => {
         toastMessage.classList.add("opacity-0", "translate-y-4");
         toastMessage.classList.remove("opacity-100", "translate-y-0");
-      }, 2800);
+      }, 3200);
     }
 
     function escapeHtml(str) {
@@ -601,6 +657,19 @@
       if (!dataUrl || !dataUrl.includes(",")) return 0;
       const base64 = dataUrl.split(",")[1];
       return Math.floor((base64.length * 3) / 4);
+    }
+
+    function downloadJsonFile(payload, filename) {
+      const json = JSON.stringify(payload);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
 
     function readFileAsDataUrl(file) {
@@ -942,6 +1011,7 @@
           openDeleteModal(`演出「${eff.name}」を削除しますか？`, () => {
             appData.effects = appData.effects.filter((item) => item.id !== eff.id);
             selectedEffects.delete(eff.id);
+            saveAppDataToDB();
             renderCategories();
             renderSelectedEffects();
             renderLibrary();
@@ -1095,6 +1165,7 @@
         showToast(`「${name}」を登録しました！`);
       }
 
+      saveAppDataToDB();
       closeEffectModal();
       renderCategories();
       renderSelectedEffects();
@@ -1146,6 +1217,7 @@
         appData.effects = appData.effects.filter((e) => e.categoryId !== origId);
         removedIds.forEach((id) => selectedEffects.delete(id));
         if (selectedCategory === origId) selectedCategory = "ALL";
+        saveAppDataToDB();
         renderCategories();
         renderSelectedEffects();
         renderLibrary();
@@ -1188,6 +1260,7 @@
         showToast(`カテゴリー「${name}」を追加しました！`);
       }
 
+      saveAppDataToDB();
       closeCategoryModal();
       renderCategories();
       renderLibrary();
@@ -1212,65 +1285,101 @@
       closeDeleteModal();
     });
 
+    // JSON読み込み（テキストJSON・分割画像パック・従来の一体型JSONをまとめて自動判別・結合）
     importJsonButton.addEventListener("click", () => importJsonInput.click());
 
     importJsonInput.addEventListener("change", async () => {
-      const file = importJsonInput.files[0];
-      if (!file) return;
+      const files = Array.from(importJsonInput.files || []);
+      if (files.length === 0) return;
+
+      const isValidGif = (val) =>
+        val == null || val === "" || (typeof val === "string" && val.startsWith("data:image/"));
+
+      const categoryMap = new Map(appData.categories.map((c) => [c.id, c]));
+      const effectMap = new Map(appData.effects.map((e) => [e.id, e]));
+      const pendingMediaMap = new Map();
+
+      let loadedTextFiles = 0;
+      let loadedMediaFiles = 0;
+      let appliedMediaCount = 0;
 
       try {
-        const text = await file.text();
-        const data = JSON.parse(text);
+        for (const file of files) {
+          const text = await file.text();
+          const data = JSON.parse(text);
 
-        if (!Array.isArray(data.categories) || !Array.isArray(data.effects)) {
-          showToast("JSON形式が正しくありません（categories / effects が必要です）。");
-          return;
+          // 画像パックJSON（CPS_MEDIA_PACK）の判定
+          if (data.type === "CPS_MEDIA_PACK" && Array.isArray(data.media)) {
+            loadedMediaFiles++;
+            data.media.forEach((m) => {
+              if (m && m.id && isValidGif(m.gifData) && m.gifData) {
+                pendingMediaMap.set(String(m.id), m.gifData);
+              }
+            });
+            continue;
+          }
+
+          // テキストJSON または 従来の一体型JSON
+          if (Array.isArray(data.categories) || Array.isArray(data.effects)) {
+            loadedTextFiles++;
+            if (Array.isArray(data.categories)) {
+              data.categories.forEach((c) => {
+                const id = String(c.id);
+                categoryMap.set(id, {
+                  ...categoryMap.get(id),
+                  id,
+                  name: String(c.name || c.nameJa || id),
+                  nameJa: String(c.nameJa || ""),
+                  icon: String(c.icon || "✨")
+                });
+              });
+            }
+            if (Array.isArray(data.effects)) {
+              data.effects.forEach((e) => {
+                const id = String(e.id || createId("ef"));
+                const prev = effectMap.get(id);
+                const incomingGif = isValidGif(e.gifData) && e.gifData ? e.gifData : null;
+                effectMap.set(id, {
+                  ...prev,
+                  id,
+                  categoryId: String(e.categoryId || prev?.categoryId || ""),
+                  name: String(e.name || prev?.name || ""),
+                  description: String(e.description ?? prev?.description ?? ""),
+                  promptText: String(e.promptText || e.name || prev?.promptText || ""),
+                  gifData: incomingGif || prev?.gifData || null
+                });
+              });
+            }
+          }
         }
 
-        const isValidGif = (val) =>
-          val == null || val === "" || (typeof val === "string" && val.startsWith("data:image/"));
-
-        const importedCategories = data.categories.map((c) => ({
-          id: String(c.id),
-          name: String(c.name || c.nameJa || c.id),
-          nameJa: String(c.nameJa || ""),
-          icon: String(c.icon || "✨")
-        }));
-
-        const importedEffects = data.effects.map((e) => ({
-          id: String(e.id || createId("ef")),
-          categoryId: String(e.categoryId || ""),
-          name: String(e.name || ""),
-          description: String(e.description || ""),
-          promptText: String(e.promptText || e.name || ""),
-          gifData: isValidGif(e.gifData) ? (e.gifData || null) : null
-        }));
-
-        const categoryMap = new Map(appData.categories.map((c) => [c.id, c]));
-        importedCategories.forEach((c) => categoryMap.set(c.id, { ...categoryMap.get(c.id), ...c }));
-
-        const effectMap = new Map(appData.effects.map((e) => [e.id, e]));
-        importedEffects.forEach((e) => {
-          const prev = effectMap.get(e.id);
-          effectMap.set(e.id, {
-            ...prev,
-            ...e,
-            gifData: e.gifData || prev?.gifData || null
-          });
+        // 画像パックのデータを各演出に結合
+        pendingMediaMap.forEach((gifData, id) => {
+          if (effectMap.has(id)) {
+            effectMap.get(id).gifData = gifData;
+            appliedMediaCount++;
+          }
         });
+
+        if (loadedTextFiles === 0 && loadedMediaFiles === 0) {
+          showToast("対応するJSON形式が見つかりませんでした。");
+          return;
+        }
 
         appData = {
           categories: Array.from(categoryMap.values()),
           effects: Array.from(effectMap.values())
         };
 
+        await saveAppDataToDB();
         selectedEffects.clear();
         selectedCategory = "ALL";
         renderCategories();
         renderSelectedEffects();
         renderLibrary();
+
         showToast(
-          `JSON統合完了：カテゴリー ${appData.categories.length}件 / 演出 ${appData.effects.length}件`
+          `読込完了（テキスト:${loadedTextFiles} / 画像パック:${loadedMediaFiles}）→ 画像反映 ${appliedMediaCount}件`
         );
       } catch (err) {
         console.error(err);
@@ -1280,30 +1389,89 @@
       }
     });
 
-    exportJsonButton.addEventListener("click", () => {
+    // テキストのみ保存（超軽量）
+    exportTextJsonButton.addEventListener("click", () => {
       try {
+        const textOnlyEffects = appData.effects.map((e) => ({
+          id: e.id,
+          categoryId: e.categoryId,
+          name: e.name,
+          description: e.description,
+          promptText: e.promptText
+        }));
         const payload = {
           format: "CINEMATIC_PROMPT_STUDIO",
-          version: 1,
+          type: "CPS_TEXT_DATA",
+          version: 2,
           exportedAt: new Date().toISOString(),
           categories: appData.categories,
-          effects: appData.effects
+          effects: textOnlyEffects
         };
-        const json = JSON.stringify(payload, null, 2);
-        const blob = new Blob([json], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
         const date = new Date().toISOString().slice(0, 10);
-        a.href = url;
-        a.download = `CINEMATIC_PROMPT_STUDIO_${date}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast("JSONバックアップを保存しました！");
+        downloadJsonFile(payload, `CPS_TEXT_${date}.json`);
+        showToast("テキストデータ（軽量版）を保存しました！");
       } catch (err) {
         console.error(err);
-        showToast("JSONの保存に失敗しました。");
+        showToast("テキストの保存に失敗しました。");
+      }
+    });
+
+    // 画像パックのみ保存（10MBごとに自動分割）
+    exportMediaJsonButton.addEventListener("click", () => {
+      try {
+        const mediaItems = appData.effects
+          .filter((e) => typeof e.gifData === "string" && e.gifData.startsWith("data:image/"))
+          .map((e) => ({ id: e.id, gifData: e.gifData }));
+
+        if (mediaItems.length === 0) {
+          showToast("保存できる画像（GIF等）がまだ登録されていません。");
+          return;
+        }
+
+        const chunks = [];
+        let currentChunk = [];
+        let currentSize = 0;
+
+        for (const item of mediaItems) {
+          const itemSize = item.gifData.length;
+          if (currentChunk.length > 0 && currentSize + itemSize > MEDIA_CHUNK_LIMIT_BYTES) {
+            chunks.push(currentChunk);
+            currentChunk = [];
+            currentSize = 0;
+          }
+          currentChunk.push(item);
+          currentSize += itemSize;
+        }
+        if (currentChunk.length > 0) chunks.push(currentChunk);
+
+        const date = new Date().toISOString().slice(0, 10);
+        const totalParts = chunks.length;
+
+        chunks.forEach((chunk, index) => {
+          const partNum = index + 1;
+          const payload = {
+            format: "CINEMATIC_PROMPT_STUDIO",
+            type: "CPS_MEDIA_PACK",
+            version: 2,
+            part: partNum,
+            totalParts,
+            exportedAt: new Date().toISOString(),
+            media: chunk
+          };
+          const suffix = totalParts > 1 ? `_part${partNum}of${totalParts}` : "";
+          setTimeout(() => {
+            downloadJsonFile(payload, `CPS_MEDIA${suffix}_${date}.json`);
+          }, index * 300);
+        });
+
+        showToast(
+          totalParts > 1
+            ? `画像を ${totalParts} ファイルに自動分割して保存します（計 ${mediaItems.length}枚）`
+            : `画像パック（${mediaItems.length}枚）を保存しました！`
+        );
+      } catch (err) {
+        console.error(err);
+        showToast("画像パックの保存に失敗しました。");
       }
     });
 
@@ -1329,9 +1497,13 @@
       });
     });
 
-    renderCategories();
-    renderSelectedEffects();
-    renderLibrary();
+    // 初期化（IndexedDBから前回のデータを復元）
+    (async function initApp() {
+      await loadAppDataFromDB();
+      renderCategories();
+      renderSelectedEffects();
+      renderLibrary();
+    })();
   </script>
 </body>
 </html>
