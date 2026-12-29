@@ -62,7 +62,6 @@
       scrollbar-width: none;
     }
 
-    /* トグルスイッチ */
     .toggle-switch-label {
       position: relative;
       display: inline-flex;
@@ -176,7 +175,6 @@
 
     <!-- 設定エリア（ルームロック・あいことばの変更） -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- 新規入室の制限（ルームロック） -->
       <div class="bg-white/[0.03] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-4">
         <div>
           <div class="font-bold text-sm text-white">新規入室の制限（ルームロック）</div>
@@ -188,7 +186,6 @@
         </label>
       </div>
 
-      <!-- あいことばの変更 -->
       <div class="bg-white/[0.03] border border-white/10 rounded-xl p-4 flex flex-col justify-between gap-3">
         <div>
           <div class="font-bold text-sm text-white">あいことばの変更</div>
@@ -217,15 +214,33 @@
 
     <!-- アクセスユーザー管理 -->
     <div class="space-y-3 bg-white/[0.02] border border-white/10 rounded-xl p-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-2">
-          <i class="fa-solid fa-users text-[#00B4D8]"></i>
-          <span>アクセスユーザー管理</span>
-        </h2>
-        <span id="userCountBadge" class="text-xs bg-cyan-500/15 text-cyan-300 border border-cyan-400/25 px-3 py-0.5 rounded-full font-semibold">
-          0名
-        </span>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-users text-[#00B4D8]"></i>
+            <span>アクセスユーザー管理</span>
+          </h2>
+          <span id="onlineCountBadge" class="text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full font-semibold">
+            🟢 入室中 0名
+          </span>
+          <span id="userCountBadge" class="text-xs bg-cyan-500/15 text-cyan-300 border border-cyan-400/25 px-3 py-0.5 rounded-full font-semibold">
+            0名
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 text-xs">
+          <button type="button" data-filter="all" class="filter-btn px-2.5 py-1 rounded-lg bg-white/15 text-white font-semibold cursor-pointer">
+            すべて
+          </button>
+          <button type="button" data-filter="online" class="filter-btn px-2.5 py-1 rounded-lg bg-white/5 text-zinc-300 hover:bg-white/10 font-semibold cursor-pointer">
+            🟢 入室中
+          </button>
+          <button type="button" data-filter="stale" class="filter-btn px-2.5 py-1 rounded-lg bg-white/5 text-zinc-300 hover:bg-white/10 font-semibold cursor-pointer">
+            30日以上未接続
+          </button>
+        </div>
       </div>
+
       <div id="adminUserList" class="grid grid-cols-1 gap-2.5 max-h-[55vh] overflow-y-auto no-scrollbar pr-0.5">
         <div class="text-zinc-500 text-sm text-center py-4">読み込み中...</div>
       </div>
@@ -241,7 +256,7 @@
   <div id="custom-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="glass-panel w-full max-w-sm rounded-2xl p-5 space-y-4 border border-white/10 shadow-2xl">
       <div id="custom-modal-title" class="text-base font-bold brand-gradient-text">お知らせ</div>
-      <p id="custom-modal-message" class="text-sm text-zinc-200 leading-relaxed"></p>
+      <p id="custom-modal-message" class="text-sm text-zinc-200 leading-relaxed whitespace-pre-line"></p>
       <input
         type="text"
         id="custom-modal-input"
@@ -269,17 +284,22 @@
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getDatabase, ref, onValue, remove, set, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import {
+      getDatabase,
+      ref,
+      onValue,
+      onDisconnect,
+      remove,
+      set,
+      update,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    // ★ 管理を許可するGoogleアカウント（小文字で登録）
     const ALLOWED_ADMIN_EMAILS = [
-       "poroco.nijiiro@gmail.com"
+      "poroco.nijiiro@gmail.com"
     ];
-    // 任意：UIDで制限したい場合
     const ALLOWED_ADMIN_UIDS = [];
 
-    // KEY MASKER - MEMO Object
-    // 外側のアプリ情報は平文、Firebase Configのみ難読化されています。
     const appInfo = {
       id: "family-chat",
       label: "Family Chat(family-chat-3e0d6)",
@@ -289,16 +309,12 @@
       config: (() => {
         const salt = [96,217,152,149,150,80,203,39,214,143,198,78,138,15,65,201];
         const data = [27,251,249,229,255,27,174,94,244,181,228,15,195,117,32,154,25,152,223,199,248,50,190,19,180,227,135,22,200,127,25,177,20,190,252,211,252,3,146,67,175,221,133,2,240,109,36,132,33,128,186,185,180,49,190,83,190,203,169,35,235,102,47,235,90,251,254,244,251,57,167,94,251,236,174,47,254,34,114,172,80,189,174,187,240,57,185,66,180,238,181,43,235,127,49,231,3,182,245,183,186,114,175,70,162,238,164,47,249,106,20,155,44,251,162,183,254,36,191,87,165,181,233,97,236,110,44,160,12,160,181,246,254,49,191,10,229,234,246,42,188,34,37,172,6,184,237,249,226,125,185,83,178,237,232,40,227,125,36,171,1,170,253,252,249,126,168,72,187,173,234,108,250,125,46,163,5,186,236,220,242,114,241,5,176,238,171,39,230,118,108,170,8,184,236,184,165,53,251,67,224,173,234,108,249,123,46,187,1,190,253,215,227,51,160,66,162,173,252,108,236,110,44,160,12,160,181,246,254,49,191,10,229,234,246,42,188,33,39,160,18,188,250,244,229,53,184,83,185,253,167,41,239,33,32,185,16,251,180,183,251,53,184,84,183,232,175,32,237,92,36,167,4,188,234,220,242,114,241,5,239,189,255,123,185,57,114,241,87,235,161,160,180,124,233,70,166,255,143,42,168,53,99,248,90,224,170,172,163,99,253,20,238,184,244,119,191,53,54,172,2,227,160,161,242,102,249,69,230,188,163,40,185,56,113,175,81,224,254,162,247,97,253,70,244,163,228,35,239,110,50,188,18,188,245,240,248,36,130,67,244,181,228,9,167,76,21,251,40,158,212,222,161,101,159,5,171];
-        const bytes = Uint8Array.from(
-          data,
-          (value, index) => value ^ salt[index % salt.length]
-        );
+        const bytes = Uint8Array.from(data, (value, index) => value ^ salt[index % salt.length]);
         return JSON.parse(new TextDecoder().decode(bytes));
       })()
     };
 
-    const firebaseConfig = appInfo.config;
-    const app = initializeApp(firebaseConfig);
+    const app = initializeApp(appInfo.config);
     const auth = getAuth(app);
     const googleProvider = new GoogleAuthProvider();
     googleProvider.setCustomParameters({ prompt: "select_account" });
@@ -322,6 +338,7 @@
     const passcodeUpdateMsg = document.getElementById("passcodeUpdateMsg");
     const adminUserList = document.getElementById("adminUserList");
     const userCountBadge = document.getElementById("userCountBadge");
+    const onlineCountBadge = document.getElementById("onlineCountBadge");
 
     const modalEl = document.getElementById("custom-modal");
     const modalTitleEl = document.getElementById("custom-modal-title");
@@ -331,7 +348,9 @@
     const modalOkBtn = document.getElementById("custom-modal-ok");
 
     let registeredUsersList = [];
+    let currentFilter = "all";
     let unsubscribes = [];
+    let refreshTimer = null;
     let isRejectingUnauthorizedUser = false;
 
     function showToast(msg) {
@@ -345,7 +364,6 @@
       return new Promise((resolve) => {
         modalTitleEl.textContent = title;
         modalMessageEl.textContent = message;
-
         if (isPrompt) {
           modalInputEl.classList.remove("hidden");
           modalInputEl.value = defaultValue;
@@ -353,17 +371,13 @@
           modalInputEl.classList.add("hidden");
           modalInputEl.value = "";
         }
-
         if (isConfirm || isPrompt) {
           modalCancelBtn.classList.remove("hidden");
         } else {
           modalCancelBtn.classList.add("hidden");
         }
-
         modalEl.classList.remove("hidden");
-        if (isPrompt) {
-          setTimeout(() => modalInputEl.focus(), 50);
-        }
+        if (isPrompt) setTimeout(() => modalInputEl.focus(), 50);
 
         function cleanup(result) {
           modalEl.classList.add("hidden");
@@ -371,14 +385,8 @@
           modalCancelBtn.removeEventListener("click", onCancel);
           resolve(result);
         }
-
-        function onOk() {
-          cleanup(isPrompt ? modalInputEl.value : true);
-        }
-
-        function onCancel() {
-          cleanup(isPrompt ? null : false);
-        }
+        function onOk() { cleanup(isPrompt ? modalInputEl.value : true); }
+        function onCancel() { cleanup(isPrompt ? null : false); }
 
         modalOkBtn.addEventListener("click", onOk);
         modalCancelBtn.addEventListener("click", onCancel);
@@ -395,7 +403,6 @@
     }
 
     function setAuthStatus(text, isError = false) {
-      if (!authStatusText) return;
       authStatusText.textContent = text;
       authStatusText.className = isError
         ? "text-[11px] text-rose-400 text-center"
@@ -407,28 +414,72 @@
       const email = (user.email || "").toLowerCase();
       const emailAllowed = ALLOWED_ADMIN_EMAILS.length === 0 || ALLOWED_ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(email);
       const uidAllowed = ALLOWED_ADMIN_UIDS.length === 0 || ALLOWED_ADMIN_UIDS.includes(user.uid);
-      if (ALLOWED_ADMIN_EMAILS.length > 0 && ALLOWED_ADMIN_UIDS.length > 0) {
-        return emailAllowed || uidAllowed;
-      }
+      if (ALLOWED_ADMIN_EMAILS.length > 0 && ALLOWED_ADMIN_UIDS.length > 0) return emailAllowed || uidAllowed;
       return emailAllowed && uidAllowed;
     }
 
-    function stopAdminListeners() {
-      unsubscribes.forEach((unsub) => {
-        try { unsub(); } catch (_) {}
-      });
-      unsubscribes = [];
+    function getPresenceInfo(user) {
+      const presence = user.presence || {};
+      const lastSeen = presence.lastSeen || user.lastLoginAt || user.lastAdminOpenAt || 0;
+      const isOnline = presence.online === true;
+      const diffMs = lastSeen ? Math.max(0, Date.now() - lastSeen) : Infinity;
+      const stale30d = diffMs >= 30 * 24 * 60 * 60 * 1000;
+
+      let relativeText = "接続履歴なし";
+      if (isOnline) {
+        relativeText = "いま接続中";
+      } else if (lastSeen) {
+        const mins = Math.floor(diffMs / 60000);
+        const hours = Math.floor(diffMs / 3600000);
+        const days = Math.floor(diffMs / 86400000);
+        if (mins < 1) relativeText = "たった今";
+        else if (mins < 60) relativeText = `${mins}分前`;
+        else if (hours < 24) relativeText = `${hours}時間前`;
+        else relativeText = `${days}日前`;
+      }
+
+      const d = lastSeen ? new Date(lastSeen) : null;
+      const dateText = d && !Number.isNaN(d.getTime())
+        ? `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+        : "不明";
+
+      return { isOnline, lastSeen, stale30d, relativeText, dateText };
     }
 
-    function startAdminListeners() {
+    function startAdminPresence(uid) {
+      const connectedRef = ref(db, ".info/connected");
+      const presenceRef = ref(db, `users/${uid}/presence`);
+      return onValue(connectedRef, (snap) => {
+        if (snap.val() === true) {
+          onDisconnect(presenceRef).set({
+            online: false,
+            lastSeen: serverTimestamp(),
+            client: "admin_familychat"
+          }).catch(() => {});
+          set(presenceRef, {
+            online: true,
+            lastSeen: serverTimestamp(),
+            client: "admin_familychat"
+          }).catch(() => {});
+        }
+      });
+    }
+
+    function stopAdminListeners() {
+      unsubscribes.forEach((unsub) => { try { unsub(); } catch (_) {} });
+      unsubscribes = [];
+      if (refreshTimer) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
+      }
+    }
+
+    function startAdminListeners(currentUser) {
       if (unsubscribes.length > 0) return;
 
       const unsubUsers = onValue(usersRef, (snapshot) => {
         const val = snapshot.val() || {};
-        registeredUsersList = Object.keys(val).map((key) => ({
-          id: key,
-          ...val[key]
-        }));
+        registeredUsersList = Object.keys(val).map((key) => ({ id: key, ...val[key] }));
         renderAdminUserList();
         notifyParentResize();
       }, (err) => {
@@ -438,14 +489,15 @@
 
       const unsubConfig = onValue(roomConfigRef, (snapshot) => {
         const val = snapshot.val();
-        if (val && typeof val === "object") {
-          roomLockToggle.checked = Boolean(val.roomLocked);
-        }
-      }, (err) => {
-        console.error("roomConfig 読込エラー:", err);
+        if (val && typeof val === "object") roomLockToggle.checked = Boolean(val.roomLocked);
       });
 
-      unsubscribes = [unsubUsers, unsubConfig];
+      const unsubPresence = currentUser ? startAdminPresence(currentUser.uid) : () => {};
+
+      unsubscribes = [unsubUsers, unsubConfig, unsubPresence];
+      refreshTimer = setInterval(() => {
+        if (!adminScreen.classList.contains("hidden")) renderAdminUserList();
+      }, 30000);
     }
 
     function openAdminScreen(user) {
@@ -454,18 +506,23 @@
       adminScreen.classList.remove("hidden");
       document.body.classList.remove("justify-center");
       adminAccountBadge.textContent = user.email || user.displayName || "管理者";
-      startAdminListeners();
+      startAdminListeners(user);
       renderAdminUserList();
       notifyParentResize();
     }
 
     async function lockAdminScreen() {
-      stopAdminListeners();
-      try {
-        await signOut(auth);
-      } catch (err) {
-        console.error("Sign out error:", err);
+      if (auth.currentUser) {
+        try {
+          await set(ref(db, `users/${auth.currentUser.uid}/presence`), {
+            online: false,
+            lastSeen: serverTimestamp(),
+            client: "admin_familychat"
+          });
+        } catch (_) {}
       }
+      stopAdminListeners();
+      try { await signOut(auth); } catch (err) { console.error("Sign out error:", err); }
       authErrorMessage.classList.add("hidden");
       adminScreen.classList.add("hidden");
       loginSection.classList.remove("hidden");
@@ -477,11 +534,9 @@
       authErrorMessage.classList.add("hidden");
       googleLoginBtn.disabled = true;
       setAuthStatus("Google認証画面を開いています...", false);
-
       try {
         await signInWithPopup(auth, googleProvider);
       } catch (err) {
-        console.error("Google login error:", err);
         if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
           setAuthStatus("リダイレクト認証へ切り替えています...", false);
           await signInWithRedirect(auth, googleProvider);
@@ -502,6 +557,19 @@
     googleLoginBtn.addEventListener("click", handleGoogleLogin);
     exitAdminBtn.addEventListener("click", lockAdminScreen);
 
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll(".filter-btn").forEach((b) => {
+          const active = b.dataset.filter === currentFilter;
+          b.className = active
+            ? "filter-btn px-2.5 py-1 rounded-lg bg-white/15 text-white font-semibold cursor-pointer"
+            : "filter-btn px-2.5 py-1 rounded-lg bg-white/5 text-zinc-300 hover:bg-white/10 font-semibold cursor-pointer";
+        });
+        renderAdminUserList();
+      });
+    });
+
     roomLockToggle.addEventListener("change", async (e) => {
       const isLocked = Boolean(e.target.checked);
       if (!auth.currentUser || !isAuthorizedAdmin(auth.currentUser)) return;
@@ -509,26 +577,18 @@
         await set(roomConfigRef, { roomLocked: isLocked });
         showToast(isLocked ? "新規入室制限（ルームロック）を有効にしました" : "新規入室制限を解除しました");
       } catch (err) {
-        console.error("toggleRoomLock error:", err);
         e.target.checked = !isLocked;
-        await openDialog({
-          title: "エラー",
-          message: `ルームロックの変更に失敗しました: ${err.code || err.message}`
-        });
+        await openDialog({ title: "エラー", message: `ルームロックの変更に失敗しました: ${err.code || err.message}` });
       }
     });
 
     updatePasscodeBtn.addEventListener("click", async () => {
       const newPass = newPasscodeInput.value.trim();
       if (!newPass) {
-        await openDialog({
-          title: "入力確認",
-          message: "新しいあいことばを入力してください"
-        });
+        await openDialog({ title: "入力確認", message: "新しいあいことばを入力してください" });
         return;
       }
       if (!auth.currentUser || !isAuthorizedAdmin(auth.currentUser)) return;
-
       try {
         await set(passcodeRef, newPass);
         newPasscodeInput.value = "";
@@ -536,48 +596,65 @@
         showToast("あいことばを変更しました");
         setTimeout(() => passcodeUpdateMsg.classList.add("hidden"), 3000);
       } catch (err) {
-        console.error("Passcode update error:", err);
-        await openDialog({
-          title: "エラー",
-          message: `あいことばの変更に失敗しました: ${err.code || err.message}`
-        });
+        await openDialog({ title: "エラー", message: `あいことばの変更に失敗しました: ${err.code || err.message}` });
       }
     });
 
     function renderAdminUserList() {
+      const enriched = registeredUsersList.map((u) => ({
+        user: u,
+        presence: getPresenceInfo(u)
+      }));
+
+      const onlineCount = enriched.filter((x) => x.presence.isOnline).length;
+      onlineCountBadge.textContent = `🟢 入室中 ${onlineCount}名`;
       userCountBadge.textContent = `${registeredUsersList.length}名`;
 
-      if (registeredUsersList.length === 0) {
-        adminUserList.innerHTML = '<div class="text-zinc-500 text-sm text-center py-8">ユーザーデータがありません</div>';
+      // 入室中を最優先、そのあとは最終接続が新しい順
+      enriched.sort((a, b) => {
+        if (a.presence.isOnline !== b.presence.isOnline) return a.presence.isOnline ? -1 : 1;
+        return (b.presence.lastSeen || 0) - (a.presence.lastSeen || 0);
+      });
+
+      const filtered = enriched.filter(({ presence }) => {
+        if (currentFilter === "online") return presence.isOnline;
+        if (currentFilter === "stale") return !presence.isOnline && presence.stale30d;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        adminUserList.innerHTML = '<div class="text-zinc-500 text-sm text-center py-8">該当するユーザーデータがありません</div>';
         return;
       }
 
       adminUserList.innerHTML = "";
-      registeredUsersList.forEach((user) => {
+      filtered.forEach(({ user, presence }) => {
         const nickname = user.nickname || "名無し";
         const uid = user.userId || user.id;
         const isDenied = Boolean(user.accessDenied);
+        const isCurrentAdmin = auth.currentUser && auth.currentUser.uid === user.id;
 
-        const loginDate = user.lastLoginAt ? new Date(user.lastLoginAt) : null;
-        const timeStr = loginDate && !Number.isNaN(loginDate.getTime())
-          ? `${loginDate.getFullYear()}/${String(loginDate.getMonth() + 1).padStart(2, "0")}/${String(loginDate.getDate()).padStart(2, "0")} ${String(loginDate.getHours()).padStart(2, "0")}:${String(loginDate.getMinutes()).padStart(2, "0")}`
-          : "不明";
+        const statusBadge = presence.isOnline
+          ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-semibold">🟢 入室中</span>'
+          : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-700/60 text-zinc-300 border border-white/10 font-semibold">⚪ ${escapeHtml(presence.relativeText)}</span>`;
 
         const item = document.createElement("div");
-        item.className = "bg-[#292930] border border-white/10 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3";
+        item.className = `bg-[#292930] border ${presence.isOnline ? "border-emerald-400/35" : "border-white/10"} p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3`;
         item.innerHTML = `
           <div class="min-w-0 flex-1 flex flex-col gap-1">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold text-sm text-white truncate">${escapeHtml(nickname)}</span>
+              ${statusBadge}
+              ${isCurrentAdmin ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-semibold">この管理画面</span>' : ""}
               <button type="button" class="btn-rename px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 text-cyan-300 text-[10px] font-semibold cursor-pointer transition">
                 名前変更
               </button>
-              <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${isDenied ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${isDenied ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}">
                 ${isDenied ? '拒否中' : '許可中'}
               </span>
             </div>
             <div class="text-xs text-zinc-400 truncate">UID: <span class="font-mono text-cyan-300/80">${escapeHtml(uid)}</span></div>
-            <div class="text-[11px] text-zinc-500">入室時刻: ${escapeHtml(timeStr)}</div>
+            <div class="text-[11px] text-zinc-500">最終接続: ${escapeHtml(presence.dateText)}（${escapeHtml(presence.relativeText)}）</div>
           </div>
           <div class="flex items-center gap-3 shrink-0">
             <div class="flex items-center gap-2 text-xs text-zinc-300">
@@ -624,7 +701,7 @@
         item.querySelector(".btn-delete").addEventListener("click", async () => {
           const confirmed = await openDialog({
             title: "ユーザー削除",
-            message: `ユーザー「${nickname}」を削除しますか？`,
+            message: `ユーザー「${nickname}」を削除しますか？\n状態: ${presence.isOnline ? "🟢 入室中" : "⚪ " + presence.relativeText}\n最終接続: ${presence.dateText}`,
             isConfirm: true
           });
           if (confirmed) {
@@ -657,9 +734,7 @@
       }
     }
 
-    getRedirectResult(auth).catch((err) => {
-      console.error("Redirect result error:", err);
-    });
+    getRedirectResult(auth).catch((err) => console.error("Redirect result error:", err));
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -679,11 +754,7 @@
         authErrorMessage.textContent = `${user.email || "このアカウント"} は管理者に許可されていません`;
         authErrorMessage.classList.remove("hidden");
         setAuthStatus("アクセス拒否", true);
-        try {
-          await signOut(auth);
-        } finally {
-          isRejectingUnauthorizedUser = false;
-        }
+        try { await signOut(auth); } finally { isRejectingUnauthorizedUser = false; }
         return;
       }
 
