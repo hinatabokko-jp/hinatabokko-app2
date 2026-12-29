@@ -54,13 +54,13 @@
 
     /* Glassmorphism panels */
     .glass {
-      background: rgba(18, 18, 25, 0.75);
+      background: rgba(18, 18, 25, 0.78);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-color: rgba(255, 255, 255, 0.08);
     }
 
-    /* Vibrant accent gradient (Instagram-inspired) */
+    /* Vibrant accent gradient */
     .accent-gradient {
       background: linear-gradient(135deg, #9333ea 0%, #ec4899 50%, #f97316 100%);
     }
@@ -118,6 +118,24 @@
       cursor: ew-resize;
       box-shadow: 0 0 16px rgba(236, 72, 153, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.6);
     }
+    .note-block.selected {
+      outline: 2px solid #ffffff;
+      outline-offset: 1px;
+      box-shadow: 0 0 16px rgba(236, 72, 153, 0.85), 0 0 0 3px rgba(236, 72, 153, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      z-index: 15;
+    }
+
+    /* Marquee (rubber-band) selection box */
+    #marquee-box {
+      position: absolute;
+      border: 1.5px solid #f472b6;
+      background: rgba(236, 72, 153, 0.18);
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 25;
+      display: none;
+      box-shadow: 0 0 12px rgba(236, 72, 153, 0.35);
+    }
 
     /* Right-edge resize handle */
     .note-resize-handle {
@@ -145,7 +163,7 @@
       width: 2px;
       height: 55%;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.8);
+      background: rgba(255, 255, 255, 0.85);
       box-shadow: 3px 0 0 rgba(255, 255, 255, 0.55);
       margin-right: 3px;
     }
@@ -310,6 +328,17 @@
         <span>サンプル</span>
       </button>
 
+      <button id="btn-json-save" class="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-500/40 text-xs font-medium text-zinc-300 hover:text-emerald-300 transition flex items-center gap-1" title="音符配置とBPMをJSONファイルとして保存">
+        <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">JSON保存</span>
+      </button>
+
+      <button id="btn-json-load" class="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-sky-500/20 border border-white/10 hover:border-sky-500/40 text-xs font-medium text-zinc-300 hover:text-sky-300 transition flex items-center gap-1" title="JSONファイルから音符配置とBPMを読み込み">
+        <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">JSON読込</span>
+      </button>
+      <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" />
+
       <button id="btn-clear" class="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/40 text-xs font-medium text-zinc-300 hover:text-red-300 transition flex items-center gap-1" title="すべての音符を削除">
         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
         <span class="hidden sm:inline">全消去</span>
@@ -332,7 +361,7 @@
         <div class="sticky left-0 z-30 w-24 sm:w-28 shrink-0 glass border-r flex items-center justify-center text-[10px] font-semibold text-zinc-400 h-8">
           音程 (2オクターブ)
         </div>
-        <!-- Ruler Canvas Container -->
+        <!-- Ruler Container -->
         <div id="ruler-container" class="relative h-8 shrink-0 bg-zinc-950/60"></div>
       </div>
 
@@ -347,6 +376,8 @@
           <div id="grid-lines" class="absolute inset-0 pointer-events-none"></div>
           <!-- Placed Notes Layer -->
           <div id="notes-layer" class="absolute inset-0"></div>
+          <!-- Marquee Selection Box -->
+          <div id="marquee-box"></div>
           <!-- Playhead Line -->
           <div id="playhead" class="absolute top-0 bottom-0 w-0.5 bg-pink-500 z-20 shadow-[0_0_10px_#ec4899]" style="left: 0px;">
             <!-- Invisible wider hit area for easier dragging -->
@@ -364,7 +395,7 @@
     <!-- Helper Hint -->
     <div class="hidden lg:flex flex-col text-xs text-zinc-400 max-w-xs leading-snug">
       <span class="text-zinc-200 font-medium">操作ヒント</span>
-      <span>四角形をグリッドへドラッグして配置。右端ドラッグで伸縮。ダブルクリック / 右クリックで削除。</span>
+      <span>ドラッグで配置／空き領域ドラッグで複数選択。右端ドラッグで伸縮。ダブルクリック・右クリックで削除。</span>
     </div>
 
     <!-- Square Note Tiles -->
@@ -436,6 +467,7 @@
     const TOTAL_STEPS = MEASURES * STEPS_PER_MEASURE; // 128ステップ
     const STEP_WIDTH = 28;            // 1ステップの幅(px)
     const ROW_HEIGHT = 28;            // 1鍵盤行の高さ(px)
+    const TOTAL_WIDTH = TOTAL_STEPS * STEP_WIDTH;
 
     // 2オクターブ + トップのド (C6 -> C4 の25鍵)
     const NOTE_NAMES_JP = {
@@ -445,7 +477,6 @@
     };
 
     const PITCH_LIST = [];
-    // MIDI 84 (C6) down to MIDI 60 (C4)
     const NOTE_ORDER = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
     for (let midi = 84; midi >= 60; midi--) {
       const octave = Math.floor(midi / 12) - 1;
@@ -459,6 +490,7 @@
         freq: 440 * Math.pow(2, (midi - 69) / 12)
       });
     }
+    const TOTAL_HEIGHT = PITCH_LIST.length * ROW_HEIGHT;
 
     const COLOR_MAP = {
       8: 'linear-gradient(135deg, #8b5cf6, #6366f1)', // 2分
@@ -496,7 +528,10 @@
     let lastTimestamp = 0;
     let rafId = null;
     let selectedPaletteDuration = 8; // Default: 2分音符
-    let activePlayedIds = new Set();
+    let selectedNoteIds = new Set(); // Multi-selection state
+    let suppressNextGridClick = false;
+    let isScrubbing = false;
+    let wasPlayingBeforeScrub = false;
 
     // Audio Context
     let audioCtx = null;
@@ -516,89 +551,100 @@
     const gridContainerEl = document.getElementById('grid-container');
     const gridLinesEl = document.getElementById('grid-lines');
     const notesLayerEl = document.getElementById('notes-layer');
+    const marqueeBoxEl = document.getElementById('marquee-box');
     const playheadEl = document.getElementById('playhead');
+    const playheadHitEl = document.getElementById('playhead-hit');
+    const playheadHandleEl = document.getElementById('playhead-handle');
     const noteCountEl = document.getElementById('note-count');
     const dragGhostEl = document.getElementById('drag-ghost');
     const toastEl = document.getElementById('toast');
     const exportOverlayEl = document.getElementById('export-overlay');
 
-    const totalWidth = TOTAL_STEPS * STEP_WIDTH;
-    const totalHeight = PITCH_LIST.length * ROW_HEIGHT;
+    // Transport Controls
+    const btnPlay = document.getElementById('btn-play');
+    const playIcon = document.getElementById('play-icon');
+    const playText = document.getElementById('play-text');
+    const btnRewind = document.getElementById('btn-rewind');
+    const btnStop = document.getElementById('btn-stop');
+    const btnLoop = document.getElementById('btn-loop');
+    const bpmSlider = document.getElementById('bpm-slider');
+    const bpmInput = document.getElementById('bpm-input');
 
-    // ==================== INITIALIZE UI ====================
+    // ==================== GRID & PIANO KEYS INITIALIZATION ====================
     function initGridUI() {
-      rulerContainerEl.style.width = `${totalWidth}px`;
-      gridContainerEl.style.width = `${totalWidth}px`;
-      gridContainerEl.style.height = `${totalHeight}px`;
+      rulerContainerEl.style.width = `${TOTAL_WIDTH}px`;
+      gridContainerEl.style.width = `${TOTAL_WIDTH}px`;
+      gridContainerEl.style.height = `${TOTAL_HEIGHT}px`;
 
-      // Ruler markers (Measures & Beats)
+      // 1. Render Ruler (Measures & Beats)
       rulerContainerEl.innerHTML = '';
       for (let m = 0; m < MEASURES; m++) {
-        const marker = document.createElement('div');
-        marker.className = 'absolute top-0 bottom-0 border-l border-white/25 pl-1.5 flex items-center text-[11px] font-bold text-zinc-300';
-        marker.style.left = `${m * STEPS_PER_MEASURE * STEP_WIDTH}px`;
-        marker.textContent = `${m + 1}`;
-        rulerContainerEl.appendChild(marker);
+        const measureEl = document.createElement('div');
+        measureEl.className = 'absolute top-0 bottom-0 border-l border-white/25 flex items-center pl-1.5 text-[11px] font-bold text-zinc-300 pointer-events-none';
+        measureEl.style.left = `${m * STEPS_PER_MEASURE * STEP_WIDTH}px`;
+        measureEl.style.width = `${STEPS_PER_MEASURE * STEP_WIDTH}px`;
+        measureEl.textContent = `${m + 1}`;
+        rulerContainerEl.appendChild(measureEl);
 
-        // Beat ticks
         for (let b = 1; b < 4; b++) {
-          const tick = document.createElement('div');
-          tick.className = 'absolute bottom-0 h-2.5 border-l border-white/15 text-[9px] text-zinc-500 pl-1';
-          tick.style.left = `${(m * 16 + b * 4) * STEP_WIDTH}px`;
-          rulerContainerEl.appendChild(tick);
+          const beatEl = document.createElement('div');
+          beatEl.className = 'absolute bottom-0 h-2.5 border-l border-white/15 pointer-events-none';
+          beatEl.style.left = `${(m * STEPS_PER_MEASURE + b * 4) * STEP_WIDTH}px`;
+          rulerContainerEl.appendChild(beatEl);
         }
       }
 
-      // Piano Keys Sidebar & Grid Rows
+      // 2. Render Piano Keys Sidebar
       pianoKeysEl.innerHTML = '';
-      gridLinesEl.innerHTML = '';
+      PITCH_LIST.forEach((pitch) => {
+        const keyEl = document.createElement('div');
+        keyEl.className = pitch.isBlack
+          ? 'flex items-center justify-between px-2 text-[10px] font-semibold bg-zinc-900 text-zinc-300 border-b border-white/5 hover:bg-zinc-800 cursor-pointer shrink-0 transition'
+          : 'flex items-center justify-between px-2 text-[10px] font-bold bg-zinc-200 text-zinc-900 border-b border-zinc-400/50 hover:bg-white cursor-pointer shrink-0 transition';
+        keyEl.style.height = `${ROW_HEIGHT}px`;
+        keyEl.innerHTML = `<span>${pitch.jp}</span><span class="opacity-60 text-[9px]">${pitch.label}</span>`;
 
-      PITCH_LIST.forEach((p, idx) => {
-        // Left piano key
-        const keyBtn = document.createElement('button');
-        keyBtn.type = 'button';
-        keyBtn.style.height = `${ROW_HEIGHT}px`;
-        keyBtn.className = p.isBlack
-          ? 'w-full px-2 flex items-center justify-between text-[11px] bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-b border-black/80 transition active:bg-pink-600'
-          : 'w-full px-2 flex items-center justify-between text-[11px] bg-zinc-200 hover:bg-white text-zinc-900 border-b border-zinc-400/70 transition active:bg-pink-400';
-
-        keyBtn.innerHTML = `
-          <span class="font-bold">${p.jp}</span>
-          <span class="text-[9px] opacity-70">${p.label}</span>
-        `;
-        keyBtn.addEventListener('pointerdown', (e) => {
+        keyEl.addEventListener('pointerdown', (e) => {
           e.preventDefault();
-          playPianoNote(getAudioCtx(), p.freq, getAudioCtx().currentTime, 0.55, 0.45);
+          playPianoNote(getAudioCtx(), pitch.freq, getAudioCtx().currentTime, 0.45, 0.4);
         });
-        pianoKeysEl.appendChild(keyBtn);
-
-        // Grid horizontal row background
-        const rowBg = document.createElement('div');
-        rowBg.className = 'absolute left-0 right-0 border-b border-white/[0.06]';
-        rowBg.style.top = `${idx * ROW_HEIGHT}px`;
-        rowBg.style.height = `${ROW_HEIGHT}px`;
-        rowBg.style.backgroundColor = p.isBlack ? 'rgba(0, 0, 0, 0.34)' : 'rgba(255, 255, 255, 0.02)';
-        gridLinesEl.appendChild(rowBg);
+        pianoKeysEl.appendChild(keyEl);
       });
 
-      // Vertical grid lines
+      // 3. Render Horizontal Rows & Vertical Grid Lines
+      gridLinesEl.innerHTML = '';
+      PITCH_LIST.forEach((pitch, rowIdx) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = pitch.isBlack
+          ? 'absolute left-0 right-0 bg-black/30 border-b border-white/[0.04]'
+          : 'absolute left-0 right-0 bg-white/[0.02] border-b border-white/[0.07]';
+        rowEl.style.top = `${rowIdx * ROW_HEIGHT}px`;
+        rowEl.style.height = `${ROW_HEIGHT}px`;
+        gridLinesEl.appendChild(rowEl);
+      });
+
       for (let s = 0; s <= TOTAL_STEPS; s++) {
-        const line = document.createElement('div');
-        line.className = 'absolute top-0 bottom-0';
-        line.style.left = `${s * STEP_WIDTH}px`;
-        if (s % 16 === 0) {
-          line.style.borderLeft = '1px solid rgba(255, 255, 255, 0.25)';
-        } else if (s % 4 === 0) {
-          line.style.borderLeft = '1px solid rgba(255, 255, 255, 0.12)';
-        } else {
-          line.style.borderLeft = '1px solid rgba(255, 255, 255, 0.04)';
-        }
-        gridLinesEl.appendChild(line);
+        const lineEl = document.createElement('div');
+        let lineClass = 'border-white/[0.04]'; // 16th note
+        if (s % 16 === 0) lineClass = 'border-white/25'; // Measure
+        else if (s % 4 === 0) lineClass = 'border-white/12'; // Beat
+        lineEl.className = `absolute top-0 bottom-0 border-l ${lineClass}`;
+        lineEl.style.left = `${s * STEP_WIDTH}px`;
+        gridLinesEl.appendChild(lineEl);
       }
 
-      // Click empty grid to place currently selected note
+      // 4. Click empty grid to clear selection or place currently selected note
       gridContainerEl.addEventListener('click', (e) => {
-        if (e.target !== gridContainerEl) return;
+        if (suppressNextGridClick) {
+          suppressNextGridClick = false;
+          return;
+        }
+        if (e.target !== gridContainerEl && e.target !== notesLayerEl) return;
+        if (selectedNoteIds.size > 0) {
+          selectedNoteIds.clear();
+          updateNoteSelectionUI();
+          return;
+        }
         const rect = gridContainerEl.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
@@ -610,6 +656,74 @@
           playPianoNote(getAudioCtx(), pitch.freq, getAudioCtx().currentTime, 0.4, 0.4);
         }
       });
+
+      // 5. Marquee (rubber-band) selection on empty grid drag
+      gridContainerEl.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) return;
+        if (e.target !== gridContainerEl && e.target !== notesLayerEl) return;
+        e.preventDefault();
+
+        const rect = gridContainerEl.getBoundingClientRect();
+        const startX = e.clientX - rect.left;
+        const startY = e.clientY - rect.top;
+        let isDraggingMarquee = false;
+
+        const onMarqueeMove = (me) => {
+          const curX = Math.max(0, Math.min(TOTAL_WIDTH, me.clientX - rect.left));
+          const curY = Math.max(0, Math.min(TOTAL_HEIGHT, me.clientY - rect.top));
+          const dist = Math.hypot(curX - startX, curY - startY);
+
+          if (!isDraggingMarquee && dist > 6) {
+            isDraggingMarquee = true;
+            marqueeBoxEl.style.display = 'block';
+          }
+          if (!isDraggingMarquee) return;
+
+          const left = Math.min(startX, curX);
+          const top = Math.min(startY, curY);
+          const width = Math.abs(curX - startX);
+          const height = Math.abs(curY - startY);
+
+          marqueeBoxEl.style.left = `${left}px`;
+          marqueeBoxEl.style.top = `${top}px`;
+          marqueeBoxEl.style.width = `${width}px`;
+          marqueeBoxEl.style.height = `${height}px`;
+
+          selectedNoteIds.clear();
+          const boxRight = left + width;
+          const boxBottom = top + height;
+
+          notes.forEach(note => {
+            const rowIdx = PITCH_LIST.findIndex(p => p.midi === note.midi);
+            if (rowIdx === -1) return;
+            const nLeft = note.startStep * STEP_WIDTH + 1;
+            const nRight = nLeft + Math.max(note.durationSteps * STEP_WIDTH - 2, 16);
+            const nTop = rowIdx * ROW_HEIGHT + 2;
+            const nBottom = nTop + (ROW_HEIGHT - 4);
+
+            const overlaps = nLeft < boxRight && nRight > left && nTop < boxBottom && nBottom > top;
+            if (overlaps) {
+              selectedNoteIds.add(note.id);
+            }
+          });
+          updateNoteSelectionUI();
+        };
+
+        const onMarqueeUp = () => {
+          window.removeEventListener('pointermove', onMarqueeMove);
+          window.removeEventListener('pointerup', onMarqueeUp);
+          marqueeBoxEl.style.display = 'none';
+          if (isDraggingMarquee) {
+            suppressNextGridClick = true;
+            if (selectedNoteIds.size > 0) {
+              showToast(`${selectedNoteIds.size}個の音符を選択中`);
+            }
+          }
+        };
+
+        window.addEventListener('pointermove', onMarqueeMove);
+        window.addEventListener('pointerup', onMarqueeUp);
+      });
     }
 
     // ==================== PIANO SYNTHESIS (Web Audio API) ====================
@@ -617,12 +731,10 @@
       const masterGain = ctx.createGain();
       const filter = ctx.createBiquadFilter();
 
-      // Warm low-pass filter envelope
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(Math.min(freq * 6, 8000), startTime);
       filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.8, 300), startTime + Math.max(durationSec, 0.25));
 
-      // Combine fundamental + warm harmonics for piano-like tone
       const osc1 = ctx.createOscillator();
       osc1.type = 'triangle';
       osc1.frequency.setValueAtTime(freq, startTime);
@@ -648,7 +760,6 @@
       filter.connect(masterGain);
       masterGain.connect(ctx.destination);
 
-      // ADSR Envelope
       const attack = 0.008;
       const decay = 0.12;
       const sustainLevel = volume * 0.55;
@@ -686,7 +797,19 @@
 
     function deleteNote(id) {
       notes = notes.filter(n => n.id !== id);
+      selectedNoteIds.delete(id);
       renderNotes();
+    }
+
+    function updateNoteSelectionUI() {
+      notesLayerEl.querySelectorAll('.note-block').forEach(el => {
+        const id = parseInt(el.dataset.id, 10);
+        if (selectedNoteIds.has(id)) {
+          el.classList.add('selected');
+        } else {
+          el.classList.remove('selected');
+        }
+      });
     }
 
     function renderNotes() {
@@ -700,6 +823,9 @@
 
         const el = document.createElement('div');
         el.className = 'note-block';
+        if (selectedNoteIds.has(note.id)) {
+          el.classList.add('selected');
+        }
         el.dataset.id = note.id;
         el.style.left = `${note.startStep * STEP_WIDTH + 1}px`;
         el.style.top = `${rowIdx * ROW_HEIGHT + 2}px`;
@@ -716,6 +842,45 @@
         const resizeHandle = el.querySelector('.note-resize-handle');
         const durationBadge = el.querySelector('.note-duration-badge');
 
+        // Right-edge resize with Pointer Capture
+        resizeHandle.addEventListener('pointerdown', (e) => {
+          if (e.button === 2) return;
+          e.stopPropagation();
+          e.preventDefault();
+
+          resizeHandle.setPointerCapture(e.pointerId);
+          el.classList.add('resizing');
+
+          const startX = e.clientX;
+          const origDuration = note.durationSteps;
+
+          const onResizeMove = (me) => {
+            const dx = me.clientX - startX;
+            const deltaSteps = Math.round(dx / STEP_WIDTH);
+            const maxDur = TOTAL_STEPS - note.startStep;
+            const newDur = Math.max(1, Math.min(maxDur, origDuration + deltaSteps));
+
+            if (newDur !== note.durationSteps) {
+              note.durationSteps = newDur;
+              el.style.width = `${Math.max(newDur * STEP_WIDTH - 2, 16)}px`;
+              el.style.background = getNoteColor(newDur);
+              durationBadge.textContent = formatDurationLabel(newDur);
+            }
+          };
+
+          const onResizeUp = (ue) => {
+            try { resizeHandle.releasePointerCapture(ue.pointerId); } catch (_) {}
+            el.classList.remove('resizing');
+            resizeHandle.removeEventListener('pointermove', onResizeMove);
+            resizeHandle.removeEventListener('pointerup', onResizeUp);
+            resizeHandle.removeEventListener('pointercancel', onResizeUp);
+          };
+
+          resizeHandle.addEventListener('pointermove', onResizeMove);
+          resizeHandle.addEventListener('pointerup', onResizeUp);
+          resizeHandle.addEventListener('pointercancel', onResizeUp);
+        });
+
         // Double-click or right-click to delete
         el.addEventListener('dblclick', (e) => {
           if (e.target === resizeHandle) return;
@@ -730,48 +895,7 @@
           showToast('音符を削除しました');
         });
 
-        // Dedicated Pointer Events for Right-Edge Resizing (with setPointerCapture)
-        resizeHandle.addEventListener('pointerdown', (e) => {
-          if (e.button === 2) return;
-          e.stopPropagation();
-          e.preventDefault();
-
-          resizeHandle.setPointerCapture(e.pointerId);
-          el.classList.add('resizing');
-          const startX = e.clientX;
-          const origDur = note.durationSteps;
-
-          // Update badge immediately
-          durationBadge.textContent = formatDurationLabel(origDur);
-
-          const onResizeMove = (moveEvent) => {
-            const dx = moveEvent.clientX - startX;
-            const deltaSteps = Math.round(dx / STEP_WIDTH);
-            const newDur = Math.max(1, Math.min(TOTAL_STEPS - note.startStep, origDur + deltaSteps));
-            if (newDur !== note.durationSteps) {
-              note.durationSteps = newDur;
-              el.style.width = `${Math.max(newDur * STEP_WIDTH - 2, 16)}px`;
-              el.style.background = getNoteColor(newDur);
-              durationBadge.textContent = formatDurationLabel(newDur);
-            }
-          };
-
-          const onResizeUp = (upEvent) => {
-            if (resizeHandle.hasPointerCapture(upEvent.pointerId)) {
-              resizeHandle.releasePointerCapture(upEvent.pointerId);
-            }
-            el.classList.remove('resizing');
-            resizeHandle.removeEventListener('pointermove', onResizeMove);
-            resizeHandle.removeEventListener('pointerup', onResizeUp);
-            resizeHandle.removeEventListener('pointercancel', onResizeUp);
-          };
-
-          resizeHandle.addEventListener('pointermove', onResizeMove);
-          resizeHandle.addEventListener('pointerup', onResizeUp);
-          resizeHandle.addEventListener('pointercancel', onResizeUp);
-        });
-
-        // Pointer drag for moving note position (pitch & timing)
+        // Pointer drag for moving note position (single or group move)
         el.addEventListener('pointerdown', (e) => {
           if (e.button === 2 || e.target === resizeHandle) return;
           e.stopPropagation();
@@ -779,32 +903,66 @@
 
           const startX = e.clientX;
           const startY = e.clientY;
-          const origStep = note.startStep;
-          const origRow = rowIdx;
           let lastPreviewMidi = note.midi;
 
-          // Preview sound on grab
+          const isGroupMove = selectedNoteIds.has(note.id) && selectedNoteIds.size > 1;
+          if (!selectedNoteIds.has(note.id)) {
+            selectedNoteIds.clear();
+            selectedNoteIds.add(note.id);
+            updateNoteSelectionUI();
+          }
+
+          const movingSnapshots = notes
+            .filter(n => selectedNoteIds.has(n.id))
+            .map(n => ({
+              note: n,
+              origStep: n.startStep,
+              origRow: PITCH_LIST.findIndex(p => p.midi === n.midi),
+              el: notesLayerEl.querySelector(`.note-block[data-id="${n.id}"]`)
+            }));
+
+          let minDeltaStep = -Infinity;
+          let maxDeltaStep = Infinity;
+          let minDeltaRow = -Infinity;
+          let maxDeltaRow = Infinity;
+          movingSnapshots.forEach(s => {
+            minDeltaStep = Math.max(minDeltaStep, -s.origStep);
+            maxDeltaStep = Math.min(maxDeltaStep, (TOTAL_STEPS - s.note.durationSteps) - s.origStep);
+            minDeltaRow = Math.max(minDeltaRow, -s.origRow);
+            maxDeltaRow = Math.min(maxDeltaRow, (PITCH_LIST.length - 1) - s.origRow);
+          });
+
           playPianoNote(getAudioCtx(), pitch.freq, getAudioCtx().currentTime, 0.35, 0.38);
 
           const onPointerMove = (moveEvent) => {
             const dx = moveEvent.clientX - startX;
             const dy = moveEvent.clientY - startY;
 
-            const deltaSteps = Math.round(dx / STEP_WIDTH);
-            const deltaRows = Math.round(dy / ROW_HEIGHT);
-            const newStep = Math.max(0, Math.min(TOTAL_STEPS - note.durationSteps, origStep + deltaSteps));
-            const newRow = Math.max(0, Math.min(PITCH_LIST.length - 1, origRow + deltaRows));
-            const newPitch = PITCH_LIST[newRow];
+            const rawDeltaSteps = Math.round(dx / STEP_WIDTH);
+            const rawDeltaRows = Math.round(dy / ROW_HEIGHT);
+            const deltaSteps = Math.max(minDeltaStep, Math.min(maxDeltaStep, rawDeltaSteps));
+            const deltaRows = Math.max(minDeltaRow, Math.min(maxDeltaRow, rawDeltaRows));
 
-            note.startStep = newStep;
-            note.midi = newPitch.midi;
-            el.style.left = `${newStep * STEP_WIDTH + 1}px`;
-            el.style.top = `${newRow * ROW_HEIGHT + 2}px`;
-            el.querySelector('span').textContent = newPitch.jp;
+            movingSnapshots.forEach(s => {
+              const newStep = s.origStep + deltaSteps;
+              const newRow = s.origRow + deltaRows;
+              const newPitch = PITCH_LIST[newRow];
+              if (!newPitch) return;
 
-            if (newPitch.midi !== lastPreviewMidi) {
-              lastPreviewMidi = newPitch.midi;
-              playPianoNote(getAudioCtx(), newPitch.freq, getAudioCtx().currentTime, 0.25, 0.3);
+              s.note.startStep = newStep;
+              s.note.midi = newPitch.midi;
+              if (s.el) {
+                s.el.style.left = `${newStep * STEP_WIDTH + 1}px`;
+                s.el.style.top = `${newRow * ROW_HEIGHT + 2}px`;
+                s.el.querySelector('span').textContent = newPitch.jp;
+              }
+            });
+
+            const grabbedNewRow = Math.max(0, Math.min(PITCH_LIST.length - 1, rowIdx + deltaRows));
+            const grabbedNewPitch = PITCH_LIST[grabbedNewRow];
+            if (grabbedNewPitch && grabbedNewPitch.midi !== lastPreviewMidi) {
+              lastPreviewMidi = grabbedNewPitch.midi;
+              playPianoNote(getAudioCtx(), grabbedNewPitch.freq, getAudioCtx().currentTime, isGroupMove ? 0.2 : 0.25, isGroupMove ? 0.22 : 0.3);
             }
           };
 
@@ -829,12 +987,10 @@
         const label = tile.dataset.label;
         const color = tile.dataset.color;
 
-        // Mark selected
         selectedPaletteDuration = dur;
         document.querySelectorAll('.palette-tile').forEach(t => t.classList.remove('selected'));
         tile.classList.add('selected');
 
-        // Start drag ghost
         dragGhostEl.style.display = 'flex';
         dragGhostEl.style.width = `${dur * STEP_WIDTH}px`;
         dragGhostEl.style.height = `${ROW_HEIGHT - 4}px`;
@@ -858,7 +1014,6 @@
 
           if (!moved) return;
 
-          // Check if dropped inside the grid container
           const rect = gridContainerEl.getBoundingClientRect();
           if (
             ue.clientX >= rect.left &&
@@ -883,21 +1038,7 @@
       });
     });
 
-    // ==================== PLAYBACK ENGINE ====================
-    const btnPlay = document.getElementById('btn-play');
-    const playIcon = document.getElementById('play-icon');
-    const playText = document.getElementById('play-text');
-    const btnRewind = document.getElementById('btn-rewind');
-    const btnStop = document.getElementById('btn-stop');
-    const btnLoop = document.getElementById('btn-loop');
-    const bpmSlider = document.getElementById('bpm-slider');
-    const bpmInput = document.getElementById('bpm-input');
-    const playheadHitEl = document.getElementById('playhead-hit');
-    const playheadHandleEl = document.getElementById('playhead-handle');
-
-    let isScrubbing = false;
-    let wasPlayingBeforeScrub = false;
-
+    // ==================== PLAYBACK ENGINE & SCRUBBING ====================
     function updatePlayButtonUI() {
       if (isPlaying) {
         playIcon.setAttribute('data-lucide', 'pause');
@@ -910,13 +1051,25 @@
     }
 
     function getStepDurationSec() {
-      return 60 / bpm / 4; // 16th note duration in seconds
+      return 60 / bpm / 4;
     }
 
     function getEndStep() {
-      if (notes.length === 0) return 32; // Default 2 measures
+      if (notes.length === 0) return 32;
       const maxEnd = Math.max(...notes.map(n => n.startStep + n.durationSteps));
-      return Math.ceil(maxEnd / 16) * 16; // Snap loop end to measure boundary
+      return Math.ceil(maxEnd / 16) * 16;
+    }
+
+    function setPlayheadStep(step) {
+      playheadStep = Math.max(0, Math.min(TOTAL_STEPS, step));
+      playheadEl.style.left = `${playheadStep * STEP_WIDTH}px`;
+    }
+
+    function highlightNoteEl(id, ms) {
+      const el = notesLayerEl.querySelector(`.note-block[data-id="${id}"]`);
+      if (!el) return;
+      el.classList.add('playing');
+      setTimeout(() => el.classList.remove('playing'), Math.max(120, ms));
     }
 
     function playbackLoop(timestamp) {
@@ -931,7 +1084,6 @@
 
       const loopEnd = getEndStep();
 
-      // Trigger notes crossing prevStep -> playheadStep
       const ctx = getAudioCtx();
       notes.forEach(note => {
         if (note.startStep >= prevStep && note.startStep < playheadStep) {
@@ -957,13 +1109,6 @@
       rafId = requestAnimationFrame(playbackLoop);
     }
 
-    function highlightNoteEl(id, ms) {
-      const el = notesLayerEl.querySelector(`.note-block[data-id="${id}"]`);
-      if (!el) return;
-      el.classList.add('playing');
-      setTimeout(() => el.classList.remove('playing'), Math.max(120, ms));
-    }
-
     function togglePlay() {
       getAudioCtx();
       if (isPlaying) {
@@ -980,43 +1125,65 @@
     function stopPlayback() {
       isPlaying = false;
       cancelAnimationFrame(rafId);
-      playheadStep = 0;
-      playheadEl.style.left = '0px';
+      setPlayheadStep(0);
       updatePlayButtonUI();
     }
 
-    function seekToClientX(clientX) {
+    btnPlay.addEventListener('click', togglePlay);
+    btnStop.addEventListener('click', stopPlayback);
+    btnRewind.addEventListener('click', () => {
+      setPlayheadStep(0);
+      showToast('先頭に戻りました');
+    });
+
+    btnLoop.addEventListener('click', () => {
+      isLooping = !isLooping;
+      btnLoop.className = isLooping
+        ? 'p-2 rounded-xl bg-pink-500/20 border border-pink-500/50 text-pink-300 transition active:scale-95'
+        : 'p-2 rounded-xl bg-white/5 border border-white/10 text-zinc-400 transition active:scale-95';
+      showToast(isLooping ? 'ループ再生: ON' : 'ループ再生: OFF');
+    });
+
+    // BPM Sync
+    function syncBPM(value) {
+      const clamped = Math.max(60, Math.min(200, Math.round(value)));
+      bpm = clamped;
+      bpmSlider.value = clamped;
+      bpmInput.value = clamped;
+    }
+    bpmSlider.addEventListener('input', (e) => syncBPM(Number(e.target.value)));
+    bpmInput.addEventListener('change', (e) => syncBPM(Number(e.target.value)));
+
+    // Ruler & Playhead Scrubbing
+    function scrubFromClientX(clientX) {
       const rect = gridContainerEl.getBoundingClientRect();
-      const x = Math.max(0, Math.min(totalWidth, clientX - rect.left));
-      // Snap smoothly to 16th-note grid
+      const x = Math.max(0, Math.min(TOTAL_WIDTH, clientX - rect.left));
       const snappedStep = Math.round(x / STEP_WIDTH);
-      playheadStep = Math.max(0, Math.min(TOTAL_STEPS, snappedStep));
-      playheadEl.style.left = `${playheadStep * STEP_WIDTH}px`;
+      setPlayheadStep(snappedStep);
     }
 
     function startScrubbing(e) {
+      if (e.button === 2) return;
       e.preventDefault();
       e.stopPropagation();
+
       isScrubbing = true;
       wasPlayingBeforeScrub = isPlaying;
-
       if (isPlaying) {
         isPlaying = false;
         cancelAnimationFrame(rafId);
       }
+      scrubFromClientX(e.clientX);
 
-      seekToClientX(e.clientX);
-
-      const onMove = (me) => {
+      const onScrubMove = (me) => {
         if (!isScrubbing) return;
-        seekToClientX(me.clientX);
+        scrubFromClientX(me.clientX);
       };
 
-      const onUp = () => {
+      const onScrubUp = () => {
         isScrubbing = false;
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-
+        window.removeEventListener('pointermove', onScrubMove);
+        window.removeEventListener('pointerup', onScrubUp);
         if (wasPlayingBeforeScrub) {
           isPlaying = true;
           lastTimestamp = 0;
@@ -1025,51 +1192,27 @@
         updatePlayButtonUI();
       };
 
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointermove', onScrubMove);
+      window.addEventListener('pointerup', onScrubUp);
     }
 
-    // Bind scrubbing to ruler, playhead handle, and playhead hit line
     rulerContainerEl.addEventListener('pointerdown', startScrubbing);
     playheadHandleEl.addEventListener('pointerdown', startScrubbing);
     playheadHitEl.addEventListener('pointerdown', startScrubbing);
 
-    btnRewind.addEventListener('click', () => {
-      playheadStep = 0;
-      playheadEl.style.left = '0px';
-      if (isPlaying) {
-        lastTimestamp = 0;
-      }
-    });
-
-    btnPlay.addEventListener('click', togglePlay);
-    btnStop.addEventListener('click', stopPlayback);
-
-    btnLoop.addEventListener('click', () => {
-      isLooping = !isLooping;
-      if (isLooping) {
-        btnLoop.className = 'p-2 rounded-xl bg-pink-500/20 border border-pink-500/50 text-pink-300 transition active:scale-95';
-        showToast('ループ再生: ON');
-      } else {
-        btnLoop.className = 'p-2 rounded-xl bg-white/5 border border-white/10 text-zinc-400 transition active:scale-95';
-        showToast('ループ再生: OFF');
-      }
-    });
-
-    function syncBPM(val) {
-      const clamped = Math.max(60, Math.min(200, parseInt(val, 10) || 120));
-      bpm = clamped;
-      bpmSlider.value = clamped;
-      bpmInput.value = clamped;
-    }
-    bpmSlider.addEventListener('input', (e) => syncBPM(e.target.value));
-    bpmInput.addEventListener('change', (e) => syncBPM(e.target.value));
-
-    // Spacebar to Play/Pause
+    // Spacebar to Play/Pause & Delete/Backspace to remove selected notes
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.code === 'Space') {
         e.preventDefault();
         togglePlay();
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNoteIds.size > 0) {
+        e.preventDefault();
+        const count = selectedNoteIds.size;
+        notes = notes.filter(n => !selectedNoteIds.has(n.id));
+        selectedNoteIds.clear();
+        renderNotes();
+        showToast(`${count}個の選択した音符を削除しました`);
       }
     });
 
@@ -1077,15 +1220,102 @@
     document.getElementById('btn-clear').addEventListener('click', () => {
       if (notes.length === 0) return;
       notes = [];
+      selectedNoteIds.clear();
       renderNotes();
       showToast('すべての音符を消去しました');
     });
 
-    // Load Sample Melody
+    // ==================== JSON SAVE & LOAD ====================
+    const btnJsonSave = document.getElementById('btn-json-save');
+    const btnJsonLoad = document.getElementById('btn-json-load');
+    const jsonFileInput = document.getElementById('json-file-input');
+
+    btnJsonSave.addEventListener('click', () => {
+      const payload = {
+        app: 'Melody Studio MP3',
+        version: 1,
+        bpm,
+        measures: MEASURES,
+        savedAt: new Date().toISOString(),
+        notes: notes.map(n => ({
+          midi: n.midi,
+          startStep: n.startStep,
+          durationSteps: n.durationSteps
+        }))
+      };
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `melody_${bpm}bpm.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`JSONファイルを保存しました (${notes.length}音符)`);
+    });
+
+    btnJsonLoad.addEventListener('click', () => {
+      jsonFileInput.value = '';
+      jsonFileInput.click();
+    });
+
+    jsonFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const data = JSON.parse(event.target.result);
+          if (!data || !Array.isArray(data.notes)) {
+            throw new Error('無効なJSON形式です');
+          }
+          if (typeof data.bpm === 'number' && !Number.isNaN(data.bpm)) {
+            syncBPM(data.bpm);
+          }
+
+          const validMidis = new Set(PITCH_LIST.map(p => p.midi));
+          notes = [];
+          selectedNoteIds.clear();
+
+          data.notes.forEach(n => {
+            const midi = parseInt(n.midi, 10);
+            const startStep = parseInt(n.startStep, 10);
+            const durationSteps = parseInt(n.durationSteps, 10);
+            if (
+              validMidis.has(midi) &&
+              !Number.isNaN(startStep) &&
+              !Number.isNaN(durationSteps)
+            ) {
+              const clampedStart = Math.max(0, Math.min(TOTAL_STEPS - 1, startStep));
+              const clampedDur = Math.max(1, Math.min(TOTAL_STEPS - clampedStart, durationSteps));
+              notes.push({
+                id: nextNoteId++,
+                midi,
+                startStep: clampedStart,
+                durationSteps: clampedDur
+              });
+            }
+          });
+
+          renderNotes();
+          showToast(`JSONを読み込みました (${notes.length}音符 / BPM ${bpm})`);
+        } catch (err) {
+          console.error(err);
+          showToast('JSONファイルの読み込みに失敗しました');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // ==================== SAMPLE MELODY ====================
     function loadSampleMelody() {
       notes = [];
+      selectedNoteIds.clear();
       const sample = [
-        // Measure 1 (C5 E5 G5 C6)
+        // Measure 1 (C5 E5 G5 E5)
         { midi: 72, s: 0, d: 4 },
         { midi: 76, s: 4, d: 4 },
         { midi: 79, s: 8, d: 4 },
@@ -1125,7 +1355,7 @@
         const sampleRate = 44100;
         const stepSec = getStepDurationSec();
         const maxEndStep = Math.max(...notes.map(n => n.startStep + n.durationSteps));
-        const totalDurationSec = maxEndStep * stepSec + 1.2; // Add tail for piano release
+        const totalDurationSec = maxEndStep * stepSec + 1.2;
 
         const offlineCtx = new OfflineAudioContext(1, Math.ceil(sampleRate * totalDurationSec), sampleRate);
 
@@ -1140,14 +1370,12 @@
         const renderedBuffer = await offlineCtx.startRendering();
         const channelData = renderedBuffer.getChannelData(0);
 
-        // Convert Float32 PCM to Int16 PCM
         const int16Samples = new Int16Array(channelData.length);
         for (let i = 0; i < channelData.length; i++) {
           let s = Math.max(-1, Math.min(1, channelData[i]));
           int16Samples[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
         }
 
-        // Encode with lamejs
         const mp3Encoder = new lamejs.Mp3Encoder(1, sampleRate, 128);
         const mp3Data = [];
         const sampleBlockSize = 1152;
