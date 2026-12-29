@@ -478,6 +478,12 @@
     const IDB_STORE = "studioState";
     const IDB_KEY = "appData";
 
+    // 初回起動時に同じディレクトリから自動読み込みするJSON
+    const INITIAL_SEED_FILES = [
+      "./CPS_TEXT.json",
+      "./CPS_MEDIA.json"
+    ];
+
     let appData = {
       categories: [
         { id: "visual-style", name: "Visual Style", nameJa: "画風・映像ジャンル", icon: "🎨" },
@@ -552,6 +558,106 @@
         console.warn("IndexedDB読込エラー:", err);
       }
       return false;
+    }
+
+    // テキストJSON・画像パック・従来JSONをまとめて appData に統合する共通処理
+    function mergeJsonPayloads(payloads) {
+      const isValidGif = (val) =>
+        val == null || val === "" || (typeof val === "string" && val.startsWith("data:image/"));
+
+      const categoryMap = new Map(appData.categories.map((c) => [c.id, c]));
+      const effectMap = new Map(appData.effects.map((e) => [e.id, e]));
+      const pendingMediaMap = new Map();
+
+      let loadedTextFiles = 0;
+      let loadedMediaFiles = 0;
+      let appliedMediaCount = 0;
+
+      for (const data of payloads) {
+        if (!data || typeof data !== "object") continue;
+
+        if (data.type === "CPS_MEDIA_PACK" && Array.isArray(data.media)) {
+          loadedMediaFiles++;
+          data.media.forEach((m) => {
+            if (m && m.id && isValidGif(m.gifData) && m.gifData) {
+              pendingMediaMap.set(String(m.id), m.gifData);
+            }
+          });
+          continue;
+        }
+
+        if (Array.isArray(data.categories) || Array.isArray(data.effects)) {
+          loadedTextFiles++;
+          if (Array.isArray(data.categories)) {
+            data.categories.forEach((c) => {
+              const id = String(c.id);
+              categoryMap.set(id, {
+                ...categoryMap.get(id),
+                id,
+                name: String(c.name || c.nameJa || id),
+                nameJa: String(c.nameJa || ""),
+                icon: String(c.icon || "✨")
+              });
+            });
+          }
+          if (Array.isArray(data.effects)) {
+            data.effects.forEach((e) => {
+              const id = String(e.id || createId("ef"));
+              const prev = effectMap.get(id);
+              const incomingGif = isValidGif(e.gifData) && e.gifData ? e.gifData : null;
+              effectMap.set(id, {
+                ...prev,
+                id,
+                categoryId: String(e.categoryId || prev?.categoryId || ""),
+                name: String(e.name || prev?.name || ""),
+                description: String(e.description ?? prev?.description ?? ""),
+                promptText: String(e.promptText || e.name || prev?.promptText || ""),
+                gifData: incomingGif || prev?.gifData || null
+              });
+            });
+          }
+        }
+      }
+
+      pendingMediaMap.forEach((gifData, id) => {
+        if (effectMap.has(id)) {
+          effectMap.get(id).gifData = gifData;
+          appliedMediaCount++;
+        }
+      });
+
+      if (loadedTextFiles > 0 || loadedMediaFiles > 0) {
+        appData = {
+          categories: Array.from(categoryMap.values()),
+          effects: Array.from(effectMap.values())
+        };
+      }
+
+      return { loadedTextFiles, loadedMediaFiles, appliedMediaCount };
+    }
+
+    // 初回起動時のみ同ディレクトリの CPS_TEXT.json / CPS_MEDIA.json を fetch
+    async function seedFromInitialFiles() {
+      const payloads = [];
+
+      for (const url of INITIAL_SEED_FILES) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) continue;
+          const data = await res.json();
+          payloads.push(data);
+        } catch (err) {
+          console.warn(`初期JSONの取得スキップ (${url}):`, err);
+        }
+      }
+
+      if (payloads.length === 0) return false;
+
+      const summary = mergeJsonPayloads(payloads);
+      if (summary.loadedTextFiles === 0 && summary.loadedMediaFiles === 0) return false;
+
+      await saveAppDataToDB();
+      return summary;
     }
 
     let selectedCategory = "ALL";
@@ -1292,84 +1398,19 @@
       const files = Array.from(importJsonInput.files || []);
       if (files.length === 0) return;
 
-      const isValidGif = (val) =>
-        val == null || val === "" || (typeof val === "string" && val.startsWith("data:image/"));
-
-      const categoryMap = new Map(appData.categories.map((c) => [c.id, c]));
-      const effectMap = new Map(appData.effects.map((e) => [e.id, e]));
-      const pendingMediaMap = new Map();
-
-      let loadedTextFiles = 0;
-      let loadedMediaFiles = 0;
-      let appliedMediaCount = 0;
-
       try {
+        const payloads = [];
         for (const file of files) {
           const text = await file.text();
-          const data = JSON.parse(text);
-
-          // 画像パックJSON（CPS_MEDIA_PACK）の判定
-          if (data.type === "CPS_MEDIA_PACK" && Array.isArray(data.media)) {
-            loadedMediaFiles++;
-            data.media.forEach((m) => {
-              if (m && m.id && isValidGif(m.gifData) && m.gifData) {
-                pendingMediaMap.set(String(m.id), m.gifData);
-              }
-            });
-            continue;
-          }
-
-          // テキストJSON または 従来の一体型JSON
-          if (Array.isArray(data.categories) || Array.isArray(data.effects)) {
-            loadedTextFiles++;
-            if (Array.isArray(data.categories)) {
-              data.categories.forEach((c) => {
-                const id = String(c.id);
-                categoryMap.set(id, {
-                  ...categoryMap.get(id),
-                  id,
-                  name: String(c.name || c.nameJa || id),
-                  nameJa: String(c.nameJa || ""),
-                  icon: String(c.icon || "✨")
-                });
-              });
-            }
-            if (Array.isArray(data.effects)) {
-              data.effects.forEach((e) => {
-                const id = String(e.id || createId("ef"));
-                const prev = effectMap.get(id);
-                const incomingGif = isValidGif(e.gifData) && e.gifData ? e.gifData : null;
-                effectMap.set(id, {
-                  ...prev,
-                  id,
-                  categoryId: String(e.categoryId || prev?.categoryId || ""),
-                  name: String(e.name || prev?.name || ""),
-                  description: String(e.description ?? prev?.description ?? ""),
-                  promptText: String(e.promptText || e.name || prev?.promptText || ""),
-                  gifData: incomingGif || prev?.gifData || null
-                });
-              });
-            }
-          }
+          payloads.push(JSON.parse(text));
         }
 
-        // 画像パックのデータを各演出に結合
-        pendingMediaMap.forEach((gifData, id) => {
-          if (effectMap.has(id)) {
-            effectMap.get(id).gifData = gifData;
-            appliedMediaCount++;
-          }
-        });
+        const { loadedTextFiles, loadedMediaFiles, appliedMediaCount } = mergeJsonPayloads(payloads);
 
         if (loadedTextFiles === 0 && loadedMediaFiles === 0) {
           showToast("対応するJSON形式が見つかりませんでした。");
           return;
         }
-
-        appData = {
-          categories: Array.from(categoryMap.values()),
-          effects: Array.from(effectMap.values())
-        };
 
         await saveAppDataToDB();
         selectedEffects.clear();
@@ -1497,9 +1538,17 @@
       });
     });
 
-    // 初期化（IndexedDBから前回のデータを復元）
+    // 初期化：IndexedDB優先、空の初回のみ CPS_TEXT.json / CPS_MEDIA.json を fetch
     (async function initApp() {
-      await loadAppDataFromDB();
+      const hasSaved = await loadAppDataFromDB();
+      if (!hasSaved) {
+        const summary = await seedFromInitialFiles();
+        if (summary) {
+          showToast(
+            `初期JSON読込完了（テキスト:${summary.loadedTextFiles} / 画像:${summary.appliedMediaCount}件）`
+          );
+        }
+      }
       renderCategories();
       renderSelectedEffects();
       renderLibrary();
