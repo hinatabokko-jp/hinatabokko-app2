@@ -170,11 +170,8 @@
         <button id="openCategoryButton" type="button" class="px-3.5 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
           ＋ カテゴリー追加
         </button>
-        <button id="exportTextJsonButton" type="button" title="文字データのみ軽量保存" class="px-3 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
-          テキスト保存
-        </button>
-        <button id="exportMediaJsonButton" type="button" title="画像のみ10MBごとに自動分割保存" class="px-3 py-2 text-xs text-ink-sub hover:text-gold-light bg-white/[0.04] hover:bg-gold/10 border border-gold/20 hover:border-gold rounded-lg transition">
-          画像パック保存
+        <button id="openExportModalButton" type="button" title="テキストデータとカテゴリー別画像パックを順番に保存" class="px-3.5 py-2 text-xs font-medium text-gold-light bg-gold/10 hover:bg-gold/20 border border-gold/40 rounded-lg transition">
+          JSON保存
         </button>
         <button id="importJsonButton" type="button" title="テキストJSONや分割画像パックをまとめて選択可能" class="px-3.5 py-2 text-xs font-medium text-gold-light bg-gold/10 hover:bg-gold/20 border border-gold/40 rounded-lg transition">
           JSON読込（複数可）
@@ -338,6 +335,58 @@
     </footer>
   </div>
 
+  <!-- MODAL: JSON EXPORT (テキスト＋カテゴリー別画像パック) -->
+  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div class="bg-[#1b1c2e] border border-gold/35 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[90vh]">
+      <div class="shrink-0 flex items-start justify-between px-6 py-4 border-b border-gold/20">
+        <div>
+          <h2 class="font-serif text-base tracking-[0.12em] text-gold-light">EXPORT JSON DATA</h2>
+          <p class="text-[10px] text-ink-muted mt-1">1クリック＝1ファイルで安全に保存（10MB超は自動でPart分割表示）</p>
+        </div>
+        <button id="closeExportModalButton" type="button" class="w-8 h-8 rounded-full border border-gold/25 text-ink-sub hover:text-gold-light text-lg leading-none">×</button>
+      </div>
+
+      <!-- 進捗カウンター -->
+      <div class="shrink-0 px-6 pt-4 pb-3 border-b border-gold/15 bg-studio-deep/40">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span id="exportProgressText" class="text-xs font-medium text-gold-light tracking-wide">保存済み：0 / 0</span>
+          <span id="exportAllDoneBadge" class="hidden text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-gold/20 text-gold-light border border-gold/40">
+            ✦ すべて保存完了！
+          </span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div id="exportProgressBar" class="h-full w-0 bg-gradient-to-r from-[#b99b64] via-[#f2dfb0] to-[#d8bd82] transition-all duration-300"></div>
+        </div>
+      </div>
+
+      <div class="studio-scroll flex-1 overflow-y-auto px-6 py-4 space-y-5">
+        <!-- テキスト保存 -->
+        <div>
+          <h3 class="text-[10px] tracking-[0.16em] text-gold mb-2">01. TEXT DATA（全カテゴリー共通・超軽量）</h3>
+          <div id="exportTextContainer"></div>
+        </div>
+
+        <!-- カテゴリー別画像パック -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[10px] tracking-[0.16em] text-gold">02. IMAGE PACKS（カテゴリー別保存）</h3>
+            <span class="text-[10px] text-ink-muted">上から順にクリックすると確実です</span>
+          </div>
+          <div id="exportCategoryList" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="shrink-0 flex items-center justify-between gap-2 px-6 py-3.5 border-t border-gold/15 bg-studio-deep/30">
+        <button id="resetExportChecksButton" type="button" class="px-3 py-1.5 text-[10px] text-ink-muted hover:text-gold-light border border-white/10 hover:border-gold/30 rounded-lg transition">
+          チェックをリセット
+        </button>
+        <button id="doneExportModalButton" type="button" class="px-5 py-2 text-[10px] font-bold tracking-[0.12em] text-gold-light bg-gold/10 hover:bg-gold/20 border border-gold/40 rounded-lg transition">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: EFFECT ADD / EDIT -->
   <div id="registerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
     <div class="bg-[#1b1c2e] border border-gold/35 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-auto">
@@ -389,7 +438,7 @@
 
           <label class="mt-2 inline-flex items-center gap-2 text-[10px] text-ink-sub cursor-pointer select-none">
             <input id="keepGifAnimationCheckbox" type="checkbox" class="accent-[#d8bd82]" />
-            <span>GIFアニメを維持する（画像パック保存で自動分割されます）</span>
+            <span>GIFアニメを維持する（保存モーダルで自動分割されます）</span>
           </label>
 
           <div id="gifPreview" class="mt-2.5 h-32 rounded-lg bg-studio-deep border border-dashed border-gold/25 flex items-center justify-center text-[10px] text-ink-muted overflow-hidden">
@@ -666,6 +715,9 @@
     let tempGifMeta = "";
     let pendingDeleteAction = null;
 
+    // 保存モーダル内で「保存済み」になったキーを記録
+    let exportSavedKeys = new Set();
+
     const introScreen = document.getElementById("introScreen");
     const introSparkles = document.getElementById("introSparkles");
     const startButton = document.getElementById("startButton");
@@ -693,10 +745,19 @@
 
     const openRegisterButton = document.getElementById("openRegisterButton");
     const openCategoryButton = document.getElementById("openCategoryButton");
-    const exportTextJsonButton = document.getElementById("exportTextJsonButton");
-    const exportMediaJsonButton = document.getElementById("exportMediaJsonButton");
+    const openExportModalButton = document.getElementById("openExportModalButton");
     const importJsonButton = document.getElementById("importJsonButton");
     const importJsonInput = document.getElementById("importJsonInput");
+
+    const exportModal = document.getElementById("exportModal");
+    const closeExportModalButton = document.getElementById("closeExportModalButton");
+    const doneExportModalButton = document.getElementById("doneExportModalButton");
+    const resetExportChecksButton = document.getElementById("resetExportChecksButton");
+    const exportProgressText = document.getElementById("exportProgressText");
+    const exportProgressBar = document.getElementById("exportProgressBar");
+    const exportAllDoneBadge = document.getElementById("exportAllDoneBadge");
+    const exportTextContainer = document.getElementById("exportTextContainer");
+    const exportCategoryList = document.getElementById("exportCategoryList");
 
     const registerModal = document.getElementById("registerModal");
     const effectModalTitle = document.getElementById("effectModalTitle");
@@ -750,6 +811,10 @@
 
     function createId(prefix = "ef") {
       return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function sanitizeFilename(str) {
+      return String(str || "category").replace(/[^a-zA-Z0-9_-]+/g, "_");
     }
 
     function formatBytes(bytes) {
@@ -1391,6 +1456,234 @@
       closeDeleteModal();
     });
 
+    // ========================================================
+    // EXPORT MODAL（テキスト保存 ＋ カテゴリー別画像パック分割保存）
+    // ========================================================
+    function chunkMediaItems(mediaItems) {
+      const chunks = [];
+      let currentChunk = [];
+      let currentSize = 0;
+
+      for (const item of mediaItems) {
+        const itemSize = item.gifData.length;
+        if (currentChunk.length > 0 && currentSize + itemSize > MEDIA_CHUNK_LIMIT_BYTES) {
+          chunks.push(currentChunk);
+          currentChunk = [];
+          currentSize = 0;
+        }
+        currentChunk.push(item);
+        currentSize += itemSize;
+      }
+      if (currentChunk.length > 0) chunks.push(currentChunk);
+      return chunks;
+    }
+
+    function buildExportTextPayload() {
+      return {
+        format: "CINEMATIC_PROMPT_STUDIO",
+        type: "CPS_TEXT_DATA",
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        categories: appData.categories,
+        effects: appData.effects.map((e) => ({
+          id: e.id,
+          categoryId: e.categoryId,
+          name: e.name,
+          description: e.description,
+          promptText: e.promptText
+        }))
+      };
+    }
+
+    function updateExportProgress(requiredKeys) {
+      const total = requiredKeys.length;
+      const done = requiredKeys.filter((k) => exportSavedKeys.has(k)).length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+      exportProgressText.textContent = `保存済み：${done} / ${total}`;
+      exportProgressBar.style.width = `${pct}%`;
+
+      if (total > 0 && done >= total) {
+        exportAllDoneBadge.classList.remove("hidden");
+      } else {
+        exportAllDoneBadge.classList.add("hidden");
+      }
+    }
+
+    function renderExportModal() {
+      const requiredKeys = ["TEXT"];
+      const date = new Date().toISOString().slice(0, 10);
+
+      // 1) テキスト保存カード
+      const textPayload = buildExportTextPayload();
+      const textBytes = new Blob([JSON.stringify(textPayload)]).size;
+      const isTextDone = exportSavedKeys.has("TEXT");
+
+      exportTextContainer.innerHTML = "";
+      const textRow = document.createElement("div");
+      textRow.className = `flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+        isTextDone
+          ? "bg-gold/10 border-gold/50"
+          : "bg-studio-deep/70 border-gold/20"
+      }`;
+      textRow.innerHTML = `
+        <div class="min-w-0">
+          <div class="text-xs font-medium text-gold-light flex items-center gap-2">
+            <span>📄</span>
+            <span>CPS_TEXT_${date}.json</span>
+          </div>
+          <div class="text-[10px] text-ink-muted mt-0.5">
+            カテゴリー ${appData.categories.length}件 / 演出 ${appData.effects.length}件 / 約${formatBytes(textBytes)}
+          </div>
+        </div>
+        <button type="button" class="export-text-btn shrink-0 px-4 py-2 text-[11px] font-bold rounded-lg border transition ${
+          isTextDone
+            ? "bg-gold/25 text-gold-light border-gold"
+            : "btn-gold border-transparent"
+        }">
+          ${isTextDone ? "✓ 保存済" : "テキスト保存"}
+        </button>
+      `;
+      textRow.querySelector(".export-text-btn").addEventListener("click", () => {
+        try {
+          downloadJsonFile(textPayload, `CPS_TEXT_${date}.json`);
+          exportSavedKeys.add("TEXT");
+          showToast("テキストデータを保存しました！");
+          renderExportModal();
+        } catch (err) {
+          console.error(err);
+          showToast("テキストの保存に失敗しました。");
+        }
+      });
+      exportTextContainer.appendChild(textRow);
+
+      // 2) カテゴリー別画像パックリスト
+      exportCategoryList.innerHTML = "";
+      appData.categories.forEach((cat) => {
+        const mediaItems = appData.effects
+          .filter((e) => e.categoryId === cat.id && typeof e.gifData === "string" && e.gifData.startsWith("data:image/"))
+          .map((e) => ({ id: e.id, gifData: e.gifData }));
+
+        const totalBytes = mediaItems.reduce((sum, item) => sum + estimateDataUrlBytes(item.gifData), 0);
+        const chunks = chunkMediaItems(mediaItems);
+        const safeId = sanitizeFilename(cat.id);
+
+        const row = document.createElement("div");
+
+        if (mediaItems.length === 0) {
+          row.className = "flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-white/10 bg-studio-deep/35 opacity-55";
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-xs text-ink-sub flex items-center gap-2 truncate">
+                <span>${escapeHtml(cat.icon || "✨")}</span>
+                <span class="truncate">${escapeHtml(cat.name)}</span>
+                <span class="text-[10px] text-ink-muted truncate">${escapeHtml(cat.nameJa || "")}</span>
+              </div>
+              <div class="text-[10px] text-ink-muted mt-0.5">画像 0枚（保存不要）</div>
+            </div>
+            <span class="text-[10px] px-2.5 py-1 rounded-md border border-white/10 text-ink-muted shrink-0">画像なし</span>
+          `;
+          exportCategoryList.appendChild(row);
+          return;
+        }
+
+        const catKeys = chunks.map((_, idx) => `CAT:${cat.id}:${idx + 1}`);
+        catKeys.forEach((k) => requiredKeys.push(k));
+        const allCatDone = catKeys.every((k) => exportSavedKeys.has(k));
+
+        row.className = `flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl border transition ${
+          allCatDone
+            ? "bg-gold/10 border-gold/50"
+            : "bg-studio-deep/70 border-gold/20"
+        }`;
+
+        const infoDiv = document.createElement("div");
+        infoDiv.className = "min-w-0 flex-1";
+        infoDiv.innerHTML = `
+          <div class="text-xs font-medium text-gold-light flex items-center gap-2 truncate">
+            <span>${escapeHtml(cat.icon || "✨")}</span>
+            <span class="truncate">${escapeHtml(cat.name)}</span>
+            <span class="text-[10px] font-normal text-ink-muted truncate">${escapeHtml(cat.nameJa || "")}</span>
+          </div>
+          <div class="text-[10px] text-ink-muted mt-0.5">
+            画像 ${mediaItems.length}枚 / 約${formatBytes(totalBytes)}${chunks.length > 1 ? `（${chunks.length}分割）` : ""}
+          </div>
+        `;
+
+        const btnWrap = document.createElement("div");
+        btnWrap.className = "flex flex-wrap items-center gap-1.5 shrink-0";
+
+        chunks.forEach((chunk, idx) => {
+          const partNum = idx + 1;
+          const totalParts = chunks.length;
+          const key = `CAT:${cat.id}:${partNum}`;
+          const isDone = exportSavedKeys.has(key);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `px-3 py-1.5 text-[10px] font-bold rounded-lg border transition ${
+            isDone
+              ? "bg-gold/25 text-gold-light border-gold"
+              : "bg-gold/10 hover:bg-gold/20 text-gold-light border-gold/40"
+          }`;
+          btn.textContent = isDone
+            ? (totalParts > 1 ? `✓ Part ${partNum}` : "✓ 保存済")
+            : (totalParts > 1 ? `Part ${partNum} 保存` : "保存");
+
+          btn.addEventListener("click", () => {
+            try {
+              const payload = {
+                format: "CINEMATIC_PROMPT_STUDIO",
+                type: "CPS_MEDIA_PACK",
+                version: 2,
+                categoryId: cat.id,
+                categoryName: cat.name,
+                part: partNum,
+                totalParts,
+                exportedAt: new Date().toISOString(),
+                media: chunk
+              };
+              const suffix = totalParts > 1 ? `_part${partNum}of${totalParts}` : "";
+              downloadJsonFile(payload, `CPS_MEDIA_${safeId}${suffix}_${date}.json`);
+              exportSavedKeys.add(key);
+              showToast(`「${cat.name}」${totalParts > 1 ? ` (Part ${partNum}/${totalParts})` : ""} を保存しました！`);
+              renderExportModal();
+            } catch (err) {
+              console.error(err);
+              showToast(`「${cat.name}」の保存に失敗しました。`);
+            }
+          });
+
+          btnWrap.appendChild(btn);
+        });
+
+        row.append(infoDiv, btnWrap);
+        exportCategoryList.appendChild(row);
+      });
+
+      updateExportProgress(requiredKeys);
+    }
+
+    function openExportModal() {
+      renderExportModal();
+      exportModal.classList.remove("hidden");
+      exportModal.classList.add("flex");
+    }
+
+    function closeExportModal() {
+      exportModal.classList.add("hidden");
+      exportModal.classList.remove("flex");
+    }
+
+    openExportModalButton.addEventListener("click", openExportModal);
+    closeExportModalButton.addEventListener("click", closeExportModal);
+    doneExportModalButton.addEventListener("click", closeExportModal);
+    resetExportChecksButton.addEventListener("click", () => {
+      exportSavedKeys.clear();
+      renderExportModal();
+      showToast("保存済みチェックをリセットしました。");
+    });
+
     // JSON読み込み（テキストJSON・分割画像パック・従来の一体型JSONをまとめて自動判別・結合）
     importJsonButton.addEventListener("click", () => importJsonInput.click());
 
@@ -1430,92 +1723,6 @@
       }
     });
 
-    // テキストのみ保存（超軽量）
-    exportTextJsonButton.addEventListener("click", () => {
-      try {
-        const textOnlyEffects = appData.effects.map((e) => ({
-          id: e.id,
-          categoryId: e.categoryId,
-          name: e.name,
-          description: e.description,
-          promptText: e.promptText
-        }));
-        const payload = {
-          format: "CINEMATIC_PROMPT_STUDIO",
-          type: "CPS_TEXT_DATA",
-          version: 2,
-          exportedAt: new Date().toISOString(),
-          categories: appData.categories,
-          effects: textOnlyEffects
-        };
-        const date = new Date().toISOString().slice(0, 10);
-        downloadJsonFile(payload, `CPS_TEXT_${date}.json`);
-        showToast("テキストデータ（軽量版）を保存しました！");
-      } catch (err) {
-        console.error(err);
-        showToast("テキストの保存に失敗しました。");
-      }
-    });
-
-    // 画像パックのみ保存（10MBごとに自動分割）
-    exportMediaJsonButton.addEventListener("click", () => {
-      try {
-        const mediaItems = appData.effects
-          .filter((e) => typeof e.gifData === "string" && e.gifData.startsWith("data:image/"))
-          .map((e) => ({ id: e.id, gifData: e.gifData }));
-
-        if (mediaItems.length === 0) {
-          showToast("保存できる画像（GIF等）がまだ登録されていません。");
-          return;
-        }
-
-        const chunks = [];
-        let currentChunk = [];
-        let currentSize = 0;
-
-        for (const item of mediaItems) {
-          const itemSize = item.gifData.length;
-          if (currentChunk.length > 0 && currentSize + itemSize > MEDIA_CHUNK_LIMIT_BYTES) {
-            chunks.push(currentChunk);
-            currentChunk = [];
-            currentSize = 0;
-          }
-          currentChunk.push(item);
-          currentSize += itemSize;
-        }
-        if (currentChunk.length > 0) chunks.push(currentChunk);
-
-        const date = new Date().toISOString().slice(0, 10);
-        const totalParts = chunks.length;
-
-        chunks.forEach((chunk, index) => {
-          const partNum = index + 1;
-          const payload = {
-            format: "CINEMATIC_PROMPT_STUDIO",
-            type: "CPS_MEDIA_PACK",
-            version: 2,
-            part: partNum,
-            totalParts,
-            exportedAt: new Date().toISOString(),
-            media: chunk
-          };
-          const suffix = totalParts > 1 ? `_part${partNum}of${totalParts}` : "";
-          setTimeout(() => {
-            downloadJsonFile(payload, `CPS_MEDIA${suffix}_${date}.json`);
-          }, index * 300);
-        });
-
-        showToast(
-          totalParts > 1
-            ? `画像を ${totalParts} ファイルに自動分割して保存します（計 ${mediaItems.length}枚）`
-            : `画像パック（${mediaItems.length}枚）を保存しました！`
-        );
-      } catch (err) {
-        console.error(err);
-        showToast("画像パックの保存に失敗しました。");
-      }
-    });
-
     openRegisterButton.addEventListener("click", () => openEffectModal(null));
     openCategoryButton.addEventListener("click", () => openCategoryModal(null));
     document.getElementById("closeRegisterButton").addEventListener("click", closeEffectModal);
@@ -1529,7 +1736,7 @@
       renderLibrary();
     });
 
-    [registerModal, categoryModal, deleteModal].forEach((m) => {
+    [registerModal, categoryModal, deleteModal, exportModal].forEach((m) => {
       m.addEventListener("click", (e) => {
         if (e.target === m) {
           m.classList.add("hidden");
