@@ -578,8 +578,11 @@
 
     // 初回起動時に同じディレクトリから自動読み込みするJSON
     const INITIAL_SEED_FILES = [
-      "./CPS_TEXT.json",
-      "./CPS_MEDIA.json"
+      "./CPT1.json",
+      "./CPT2.json",
+      "./CPT3.json",
+      "./CPT4.json",
+      "./CPT5.json"
     ];
 
     let appData = {
@@ -592,7 +595,8 @@
         { id: "body-movement", name: "Body Movement", nameJa: "身体・基本動作", icon: "🏃" },
         { id: "combat-action", name: "Combat & Action", nameJa: "戦闘・格闘アクション", icon: "⚔️" },
         { id: "motion-effects", name: "Motion Effects", nameJa: "躍動感・スピード・衝撃", icon: "💨" },
-        { id: "light-effects", name: "Light Effects", nameJa: "光の演出", icon: "✨" }
+        { id: "light-effects", name: "Light Effects", nameJa: "光の演出", icon: "✨" },
+        { id: "transition", name: "Transition", nameJa: "画面切り替えのエフェクト", icon: "🎞️" }
       ],
       effects: [
         { id: "vs01", categoryId: "visual-style", name: "Photorealistic", description: "実写のようにリアルな質感や描写。", promptText: "photorealistic visual style", gifData: null, isFavorite: false },
@@ -649,7 +653,6 @@
           req.onerror = () => reject(req.error);
         });
         if (saved && Array.isArray(saved.categories) && Array.isArray(saved.effects)) {
-          // 既存データに isFavorite がない場合は false で補完
           saved.effects = saved.effects.map((e) => ({
             ...e,
             isFavorite: Boolean(e.isFavorite)
@@ -694,12 +697,13 @@
           if (Array.isArray(data.categories)) {
             data.categories.forEach((c) => {
               const id = String(c.id);
+              const prev = categoryMap.get(id);
               categoryMap.set(id, {
-                ...categoryMap.get(id),
+                ...prev,
                 id,
                 name: String(c.name || c.nameJa || id),
-                nameJa: String(c.nameJa || ""),
-                icon: String(c.icon || "✨")
+                nameJa: String(c.nameJa ?? prev?.nameJa ?? ""),
+                icon: String(c.icon || prev?.icon || "✨")
               });
             });
           }
@@ -743,7 +747,7 @@
       return { loadedTextFiles, loadedMediaFiles, appliedMediaCount };
     }
 
-    // 初回起動時のみ同ディレクトリの CPS_TEXT.json / CPS_MEDIA.json を fetch
+    // 初回起動時のみ同ディレクトリの CPT1.json 〜 CPT5.json を fetch
     async function seedFromInitialFiles() {
       const payloads = [];
 
@@ -892,7 +896,7 @@
     }
 
     function downloadJsonFile(payload, filename) {
-      const json = JSON.stringify(payload);
+      const json = JSON.stringify(payload, null, 2);
       const blob = new Blob([json], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -1045,7 +1049,7 @@
           <span class="text-base shrink-0">📚</span>
           <span class="min-w-0">
             <span class="block text-[11px] font-medium tracking-[0.1em] truncate">ALL</span>
-            <span class="block text-[10px] text-ink-muted truncate">すべて表示</span>
+            <span class="block text-[9.5px] text-ink-muted truncate">すべて表示</span>
           </span>
         </span>
         <span class="text-[10px] px-2 py-0.5 rounded-full bg-studio-deep/80 text-gold-light shrink-0">${appData.effects.length}</span>
@@ -1076,7 +1080,7 @@
             <span class="text-base shrink-0">${escapeHtml(cat.icon || "✨")}</span>
             <span class="min-w-0">
               <span class="block text-[11px] font-medium tracking-[0.06em] truncate">${escapeHtml(cat.name)}</span>
-              <span class="block text-[10px] text-ink-muted truncate">${escapeHtml(cat.nameJa || "")}</span>
+              <span class="block text-[9.5px] text-ink-muted truncate">${escapeHtml(cat.nameJa || "")}</span>
             </span>
           </span>
           <span class="text-[10px] px-2 py-0.5 rounded-full bg-studio-deep/80 text-ink-sub shrink-0">${count}</span>
@@ -1258,7 +1262,7 @@
                 <div class="flex flex-wrap items-center gap-2 min-w-0">
                   <h3 class="font-serif text-sm sm:text-[15px] text-gold-light tracking-wide break-words">${escapeHtml(eff.name)}</h3>
                   <span class="text-[10px] px-2 py-0.5 rounded-full bg-gold/10 text-gold border border-gold/15">
-                    ${escapeHtml(cat?.icon || "")} ${escapeHtml(cat?.nameJa || cat?.name || eff.categoryId)}
+                    ${escapeHtml(cat?.icon || "")} ${escapeHtml(cat?.name || cat?.nameJa || eff.categoryId)}
                   </span>
                 </div>
 
@@ -1350,7 +1354,6 @@
         effectLibrary.appendChild(card);
       });
 
-      // アニメーション用フラグは描画後にリセット
       lastAnimatedFavId = null;
     }
 
@@ -1643,7 +1646,12 @@
         type: "CPS_TEXT_DATA",
         version: 2,
         exportedAt: new Date().toISOString(),
-        categories: appData.categories,
+        categories: appData.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          nameJa: c.nameJa || "",
+          icon: c.icon || "✨"
+        })),
         effects: appData.effects.map((e) => ({
           id: e.id,
           categoryId: e.categoryId,
@@ -1906,7 +1914,7 @@
       });
     });
 
-    // 初期化：IndexedDB優先、空の初回のみ CPS_TEXT.json / CPS_MEDIA.json を fetch
+    // 初期化：IndexedDB優先、空の初回のみ CPT1.json 〜 CPT5.json を fetch
     (async function initApp() {
       const hasSaved = await loadAppDataFromDB();
       if (!hasSaved) {
