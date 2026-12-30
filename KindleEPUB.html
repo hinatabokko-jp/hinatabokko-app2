@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>画像 → Kindle用EPUB変換スタジオ</title>
+  <!-- Google Fonts: Zen Maru Gothic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Zen Maru Gothic"', 'sans-serif'],
+          },
+          colors: {
+            bgBase: '#0D0D0F',
+            bgCard: 'rgba(22, 27, 36, 0.72)',
+            accent: '#7C93C3',
+            accentHover: '#96ACD9',
+            accentSoft: 'rgba(124, 147, 195, 0.16)',
+            emeraldSoft: 'rgba(52, 211, 153, 0.14)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0D0D0F;
+      background-image:
+        radial-gradient(at 15% 15%, rgba(124, 147, 195, 0.10) 0px, transparent 50%),
+        radial-gradient(at 85% 80%, rgba(94, 129, 172, 0.08) 0px, transparent 50%);
+      background-attachment: fixed;
+      font-family: 'Zen Maru Gothic', sans-serif;
+    }
+
+    /* ガラスモーフィズムカード */
+    .glass-card {
+      background: rgba(18, 22, 30, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(124, 147, 195, 0.45);
+    }
+
+    /* ドラッグ中のビジュアルフィードバック */
+    .drop-active {
+      border-color: #7C93C3 !important;
+      background-color: rgba(124, 147, 195, 0.14) !important;
+      transform: scale(1.01);
+    }
+    .page-dragging {
+      opacity: 0.4;
+      transform: scale(0.97);
+    }
+    .page-drag-over {
+      border-color: #7C93C3 !important;
+      box-shadow: 0 0 0 2px rgba(124, 147, 195, 0.5);
+    }
+  </style>
+</head>
+<body class="text-slate-100 h-[100dvh] overflow-hidden flex flex-col antialiased selection:bg-accent/30 selection:text-white">
+
+  <!-- トースト通知用コンテナ -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- コンパクトヘッダー -->
+  <header class="shrink-0 w-full px-4 sm:px-5 pt-3 pb-2 flex items-center justify-between gap-3 border-b border-white/5 bg-black/20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-xl bg-accent/20 text-accent border border-accent/30">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+        </svg>
+      </span>
+      <div class="min-w-0">
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+          画像 → Kindle用EPUB変換スタジオ
+        </h1>
+      </div>
+    </div>
+    <div class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emeraldSoft border border-emerald-400/20 text-emerald-300 text-[11px] font-medium">
+      <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+      </svg>
+      完全ローカル処理・サーバー送信なし
+    </div>
+  </header>
+
+  <!-- メインエリア：画面有効縦幅に収まる2カラム -->
+  <main class="flex-1 min-h-0 w-full p-3 sm:p-4 flex flex-col lg:flex-row gap-3 overflow-hidden">
+
+    <!-- 左カラム：書籍メタデータ・表示設定（固定幅・必要時のみ内部スクロール） -->
+    <aside class="w-full lg:w-[296px] shrink-0 min-h-0 glass-card rounded-2xl p-4 shadow-xl flex flex-col gap-3.5 overflow-y-auto">
+      <div class="flex items-center gap-2 border-b border-white/10 pb-2.5 shrink-0">
+        <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <h2 class="text-sm font-bold text-white">書籍メタデータ・表示設定</h2>
+      </div>
+
+      <!-- タイトル -->
+      <div>
+        <label for="book-title" class="block text-xs font-medium text-slate-300 mb-1">
+          タイトル <span class="text-rose-400 text-[10px]">※必須</span>
+        </label>
+        <input
+          type="text"
+          id="book-title"
+          value="マイブック"
+          placeholder="例：オリジナル漫画 第1巻"
+          class="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/60 focus:border-accent transition"
+        >
+      </div>
+
+      <!-- 著者名 -->
+      <div>
+        <label for="book-author" class="block text-xs font-medium text-slate-300 mb-1">
+          著者名 <span class="text-slate-500 text-[10px]">（任意）</span>
+        </label>
+        <input
+          type="text"
+          id="book-author"
+          placeholder="例：山田 太郎"
+          class="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/60 focus:border-accent transition"
+        >
+      </div>
+
+      <!-- 読み方向 -->
+      <div>
+        <span class="block text-xs font-medium text-slate-300 mb-1.5">読み方向（ページめくり）</span>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="cursor-pointer">
+            <input type="radio" name="reading-direction" value="rtl" checked class="peer sr-only">
+            <div class="p-2 rounded-xl bg-black/30 border border-white/10 peer-checked:bg-accentSoft peer-checked:border-accent text-center transition hover:border-white/25">
+              <div class="text-xs font-bold text-white">右開き (RTL)</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">日本の漫画・縦書き</div>
+            </div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="reading-direction" value="ltr" class="peer sr-only">
+            <div class="p-2 rounded-xl bg-black/30 border border-white/10 peer-checked:bg-accentSoft peer-checked:border-accent text-center transition hover:border-white/25">
+              <div class="text-xs font-bold text-white">左開き (LTR)</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">絵本・イラスト集</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- レイアウト設定 -->
+      <div>
+        <label for="book-spread" class="block text-xs font-medium text-slate-300 mb-1">
+          見開き・レイアウト設定
+        </label>
+        <select
+          id="book-spread"
+          class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:ring-2 focus:ring-accent/60 focus:border-accent transition"
+        >
+          <option value="auto">自動（横画面で見開き・縦で単ページ）</option>
+          <option value="none">常に単ページ表示（スマホ推奨）</option>
+          <option value="landscape">横向き時に見開き（タブレット向け）</option>
+        </select>
+      </div>
+
+      <!-- 画像最適化設定（JPEG変換・品質スライダー） -->
+      <div class="pt-2 border-t border-white/10 space-y-2.5">
+        <label class="flex items-start gap-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            id="force-jpeg-toggle"
+            class="mt-0.5 w-4 h-4 rounded accent-[#7C93C3] bg-black/40 border-white/20"
+          >
+          <div class="text-xs">
+            <div class="text-slate-200 font-medium">すべてJPEGに変換して軽量化</div>
+            <div class="text-[10px] text-slate-400">PNGも含めてJPEG化（WebPは常に変換）</div>
+          </div>
+        </label>
+
+        <div>
+          <div class="flex items-center justify-between text-[11px] mb-1">
+            <span class="text-slate-300">JPEG画質</span>
+            <span id="jpeg-quality-label" class="text-accent font-bold">90%</span>
+          </div>
+          <input
+            type="range"
+            id="jpeg-quality"
+            min="60"
+            max="100"
+            step="2"
+            value="90"
+            class="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#7C93C3]"
+          >
+        </div>
+      </div>
+
+      <p class="mt-auto text-[10px] text-slate-500 leading-relaxed pt-2 border-t border-white/5">
+        EPUB 3.0 固定レイアウト（<code class="text-slate-400">pre-paginated</code>）で生成。1ページ目が自動的に表紙になります。
+      </p>
+    </aside>
+
+    <!-- 右カラム：上下2段構成 -->
+    <div class="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+
+      <!-- 右カラム上段：3カラム -->
+      <div class="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
+
+        <!-- (1) 左：ここに画像をドラッグ -->
+        <div
+          id="drop-zone"
+          class="glass-card rounded-2xl border-2 border-dashed border-white/15 p-4 flex flex-col items-center justify-center text-center transition-all duration-200 cursor-pointer hover:border-accent/60 hover:bg-white/[0.03] min-h-[152px]"
+        >
+          <input
+            type="file"
+            id="file-input"
+            multiple
+            accept="image/png,image/jpeg,image/webp"
+            class="hidden"
+          >
+          <div class="w-10 h-10 rounded-xl bg-accentSoft border border-accent/30 flex items-center justify-center text-accent mb-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+            </svg>
+          </div>
+          <h3 class="text-sm font-bold text-white">ここに画像をドラッグ</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            クリックで選択 (PNG / JPG / WebP)
+          </p>
+          <span class="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-slate-300">
+            読み込み済み：<strong id="page-count-badge" class="text-white">0</strong> 枚
+          </span>
+        </div>
+
+        <!-- (2) 中央：EPUBに変換してダウンロード -->
+        <div class="glass-card rounded-2xl p-4 flex flex-col justify-between gap-2.5 min-h-[152px]">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-accent"></span>
+              EPUBに変換してダウンロード
+            </h3>
+          </div>
+
+          <div class="text-[11px] text-slate-400 flex items-center justify-between bg-black/25 px-3 py-1.5 rounded-lg border border-white/5">
+            <span>合計サイズ（元画像）</span>
+            <span id="total-size-badge" class="text-slate-200 font-bold">0 MB</span>
+          </div>
+
+          <button
+            id="convert-btn"
+            disabled
+            class="w-full py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm bg-accent text-slate-950 hover:bg-accentHover disabled:opacity-40 disabled:cursor-not-allowed transition shadow-lg shadow-accent/20 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            EPUBを生成・保存
+          </button>
+
+          <!-- プログレスバー -->
+          <div id="progress-wrapper" class="hidden">
+            <div class="flex items-center justify-between text-[10px] mb-1">
+              <span id="progress-status" class="text-slate-300 truncate pr-2">準備中...</span>
+              <span id="progress-percent" class="text-accent font-bold shrink-0">0%</span>
+            </div>
+            <div class="w-full h-1.5 bg-black/40 rounded-full overflow-hidden border border-white/5">
+              <div id="progress-bar" class="h-full bg-gradient-to-r from-accent to-emerald-400 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- (3) 右：Send to Kindle に送信する -->
+        <div class="glass-card rounded-2xl p-4 flex flex-col justify-between gap-2.5 min-h-[152px] border border-[#ff9900]/25 bg-[#ff9900]/[0.04]">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#ff9900]"></span>
+              Send to Kindle に送信する
+            </h3>
+            <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">
+              Fire HD 8 や Kindle は端末フォルダへの直接コピーではなく、<strong class="text-[#ffb84d]">Send to Kindle</strong> 経由で <code class="text-slate-200">.epub</code> を送ると自動でライブラリに表示されます。
+            </p>
+          </div>
+          <a
+            href="https://www.amazon.co.jp/sendtokindle"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="w-full py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm bg-[#ff9900] hover:bg-[#ffad33] text-slate-950 transition shadow-lg shadow-[#ff9900]/20 flex items-center justify-center gap-1.5"
+          >
+            Send to Kindle を開く
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+            </svg>
+          </a>
+        </div>
+
+      </div>
+
+      <!-- 右カラム下段：取り込んだページの一覧・並び替え（内部スクロール） -->
+      <section class="flex-1 min-h-0 glass-card rounded-2xl p-4 shadow-xl flex flex-col overflow-hidden">
+        <!-- コンパクトツールバー -->
+        <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 mb-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <svg class="w-4 h-4 text-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+            </svg>
+            <h2 class="text-sm font-bold text-white truncate">取り込んだページの一覧・並び替え</h2>
+            <span class="hidden sm:inline text-[11px] text-slate-400">（ドラッグまたは ◀ ▶ で順番変更）</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              id="sort-name-btn"
+              class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition cursor-pointer"
+            >
+              名前順で並び替え
+            </button>
+            <button
+              id="reverse-order-btn"
+              class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition cursor-pointer"
+            >
+              逆順にする
+            </button>
+            <button
+              id="clear-all-btn"
+              class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 transition cursor-pointer"
+            >
+              すべてクリア
+            </button>
+          </div>
+        </div>
+
+        <!-- 内部スクロールコンテナ -->
+        <div class="flex-1 min-h-0 overflow-y-auto pr-1">
+          <!-- 空状態 -->
+          <div id="empty-state" class="h-full flex flex-col items-center justify-center text-slate-500 text-xs py-8">
+            <svg class="w-10 h-10 mb-2 opacity-40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+            まだ画像が追加されていません。右上の「ここに画像をドラッグ」にドロップしてください。
+          </div>
+
+          <!-- サムネイルグリッド -->
+          <div id="page-grid" class="hidden grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-2.5"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+
+// ファイル名に使えない記号を置換する関数
+function sanitizeFilename(name) {
+  return (name || 'kindle_book')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .trim();
+}
+
+    /**
+     * 状態管理
+     * pages: Array<{ id, file, name, url, width, height, mimeType }>
+     */
+    let pages = [];
+    let dragSourceIndex = null;
+
+    // DOM要素
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const pageGrid = document.getElementById('page-grid');
+    const emptyState = document.getElementById('empty-state');
+    const pageCountBadge = document.getElementById('page-count-badge');
+    const totalSizeBadge = document.getElementById('total-size-badge');
+    const convertBtn = document.getElementById('convert-btn');
+    const sortNameBtn = document.getElementById('sort-name-btn');
+    const reverseOrderBtn = document.getElementById('reverse-order-btn');
+    const clearAllBtn = document.getElementById('clear-all-btn');
+    const bookTitleInput = document.getElementById('book-title');
+    const bookAuthorInput = document.getElementById('book-author');
+    const bookSpreadSelect = document.getElementById('book-spread');
+    const forceJpegToggle = document.getElementById('force-jpeg-toggle');
+    const jpegQualityInput = document.getElementById('jpeg-quality');
+    const jpegQualityLabel = document.getElementById('jpeg-quality-label');
+    const progressWrapper = document.getElementById('progress-wrapper');
+    const progressStatus = document.getElementById('progress-status');
+    const progressPercent = document.getElementById('progress-percent');
+    const progressBar = document.getElementById('progress-bar');
+
+    // トースト通知を表示するヘルパー関数
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800/95 border-accent/40 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-400/40 text-emerald-100',
+        error: 'bg-rose-950/95 border-rose-400/40 text-rose-100',
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // 自然順ソート（例: page1, page2, page10）
+    function naturalCompare(a, b) {
+      return a.name.localeCompare(b.name, 'ja', { numeric: true, sensitivity: 'base' });
+    }
+
+    // 画像サイズを読み込む
+    function readImageDimensions(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve({ width: img.naturalWidth || 1000, height: img.naturalHeight || 1400 });
+        img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+        img.src = url;
+      });
+    }
+
+    // ファイルを読み込んでpagesに追加
+    async function handleFiles(fileList) {
+      const validTypes = ['image/png', 'image/jpeg', 'image/webp'];
+      const files = Array.from(fileList).filter(f => validTypes.includes(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name));
+
+      if (files.length === 0) {
+        showToast('対応形式（PNG / JPG / JPEG / WebP）の画像を選択してください。', 'error');
+        return;
+      }
+
+      const newItems = [];
+      for (const file of files) {
+        const url = URL.createObjectURL(file);
+        try {
+          const { width, height } = await readImageDimensions(url);
+          newItems.push({
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+            file,
+            name: file.name,
+            url,
+            width,
+            height,
+            mimeType: file.type || 'image/jpeg'
+          });
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          console.error(err);
+        }
+      }
+
+      pages = [...pages, ...newItems].sort(naturalCompare);
+      renderPages();
+      showToast(`${newItems.length} 枚の画像を追加しました`, 'success');
+    }
+
+    // ページグリッド描画
+    function renderPages() {
+      pageCountBadge.textContent = pages.length;
+      const totalBytes = pages.reduce((sum, p) => sum + (p.file ? p.file.size : 0), 0);
+      totalSizeBadge.textContent = totalBytes > 0 ? `${(totalBytes / (1024 * 1024)).toFixed(2)} MB` : '0 MB';
+      convertBtn.disabled = pages.length === 0;
+
+      if (pages.length === 0) {
+        emptyState.classList.remove('hidden');
+        pageGrid.classList.add('hidden');
+        pageGrid.innerHTML = '';
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      pageGrid.classList.remove('hidden');
+      pageGrid.innerHTML = '';
+
+      pages.forEach((page, index) => {
+        const card = document.createElement('div');
+        card.className = 'group relative bg-black/35 border border-white/10 rounded-xl overflow-hidden flex flex-col transition hover:border-accent/50 select-none';
+        card.draggable = true;
+        card.dataset.index = index;
+
+        // ドラッグ＆ドロップで並び替え
+        card.addEventListener('dragstart', (e) => {
+          dragSourceIndex = index;
+          card.classList.add('page-dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('page-dragging');
+          document.querySelectorAll('.page-drag-over').forEach(el => el.classList.remove('page-drag-over'));
+          dragSourceIndex = null;
+        });
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (dragSourceIndex !== null && dragSourceIndex !== index) {
+            card.classList.add('page-drag-over');
+          }
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('page-drag-over');
+        });
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('page-drag-over');
+          if (dragSourceIndex !== null && dragSourceIndex !== index) {
+            const [moved] = pages.splice(dragSourceIndex, 1);
+            pages.splice(index, 0, moved);
+            renderPages();
+          }
+        });
+
+        const isCover = index === 0;
+        const badgeHtml = isCover
+          ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-accent text-slate-950 font-bold text-[10px] shadow">表紙</span>`
+          : `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-slate-200 font-medium text-[10px] border border-white/10">P.${index + 1}</span>`;
+
+        card.innerHTML = `
+          <div class="relative aspect-[3/4] bg-black/50 overflow-hidden">
+            <img src="${page.url}" alt="${escapeHtml(page.name)}" class="w-full h-full object-contain pointer-events-none" loading="lazy">
+            ${badgeHtml}
+            <button type="button" data-action="remove" data-index="${index}" title="削除" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-lg bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+          <div class="p-1.5 flex flex-col gap-1.5">
+            <div class="text-[10px] text-slate-300 truncate" title="${escapeHtml(page.name)}">${escapeHtml(page.name)}</div>
+            <div class="flex items-center justify-between gap-1">
+              <button type="button" data-action="up" data-index="${index}" ${index === 0 ? 'disabled' : ''} title="前へ" class="flex-1 py-0.5 rounded-md bg-white/5 hover:bg-white/15 disabled:opacity-30 disabled:cursor-not-allowed text-[10px] text-slate-200 font-bold transition cursor-pointer">◀</button>
+              <button type="button" data-action="down" data-index="${index}" ${index === pages.length - 1 ? 'disabled' : ''} title="次へ" class="flex-1 py-0.5 rounded-md bg-white/5 hover:bg-white/15 disabled:opacity-30 disabled:cursor-not-allowed text-[10px] text-slate-200 font-bold transition cursor-pointer">▶</button>
+            </div>
+          </div>
+        `;
+
+        pageGrid.appendChild(card);
+      });
+    }
+
+    // グリッド内ボタンのクリックイベント（イベント委譲）
+    pageGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const idx = Number(btn.dataset.index);
+
+      if (action === 'remove') {
+        URL.revokeObjectURL(pages[idx].url);
+        pages.splice(idx, 1);
+        renderPages();
+      } else if (action === 'up' && idx > 0) {
+        [pages[idx - 1], pages[idx]] = [pages[idx], pages[idx - 1]];
+        renderPages();
+      } else if (action === 'down' && idx < pages.length - 1) {
+        [pages[idx + 1], pages[idx]] = [pages[idx], pages[idx + 1]];
+        renderPages();
+      }
+    });
+
+    // ドロップゾーンのイベント
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      handleFiles(e.target.files);
+      fileInput.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach(evtName => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('drop-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evtName => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('drop-active');
+      });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      if (e.dataTransfer && e.dataTransfer.files) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    // ファイル名順ソート
+    sortNameBtn.addEventListener('click', () => {
+      if (pages.length === 0) return;
+      pages.sort(naturalCompare);
+      renderPages();
+      showToast('ファイル名順に並び替えました', 'info');
+    });
+
+    // 逆順にする
+    reverseOrderBtn.addEventListener('click', () => {
+      if (pages.length === 0) return;
+      pages.reverse();
+      renderPages();
+      showToast('ページの順番を逆順にしました', 'info');
+    });
+
+    // JPEG画質ラベル更新
+    jpegQualityInput.addEventListener('input', () => {
+      jpegQualityLabel.textContent = `${jpegQualityInput.value}%`;
+    });
+
+    // すべてクリア
+    clearAllBtn.addEventListener('click', () => {
+      if (pages.length === 0) return;
+      pages.forEach(p => URL.revokeObjectURL(p.url));
+      pages = [];
+      renderPages();
+      showToast('すべての画像をクリアしました', 'info');
+    });
+
+    // XML/HTMLエスケープ
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ファイル名サニタイズ
+    // 画像データをEPUB互換形式（JPEG/PNG）として取得（WebPまたは強制JPEG指定時はCanvasでJPEGに変換）
+    async function prepareImageBlob(page) {
+      const isWebp = page.mimeType === 'image/webp' || /\.webp$/i.test(page.name);
+      const forceJpeg = forceJpegToggle && forceJpegToggle.checked;
+      const isJpeg = page.mimeType === 'image/jpeg' || /\.jpe?g$/i.test(page.name);
+      const quality = jpegQualityInput ? Number(jpegQualityInput.value) / 100 : 0.9;
+
+      if (!isWebp && !(forceJpeg && !isJpeg)) {
+        const isPng = page.mimeType === 'image/png' || /\.png$/i.test(page.name);
+        return {
+          blob: page.file,
+          ext: isPng ? 'png' : 'jpg',
+          mediaType: isPng ? 'image/png' : 'image/jpeg'
+        };
+      }
+
+      // Canvas経由でJPEG変換
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || page.width;
+          canvas.height = img.naturalHeight || page.height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          canvas.toBlob((blob) => {
+            if (blob) {
+              resolve({ blob, ext: 'jpg', mediaType: 'image/jpeg' });
+            } else {
+              reject(new Error('JPEG変換に失敗しました'));
+            }
+          }, 'image/jpeg', quality);
+        };
+        img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+        img.src = page.url;
+      });
+    }
+
+    // プログレス更新
+    function updateProgress(percent, text) {
+      progressWrapper.classList.remove('hidden');
+      progressBar.style.width = `${percent}%`;
+      progressPercent.textContent = `${Math.round(percent)}%`;
+      progressStatus.textContent = text;
+    }
+
+    // EPUB 3.0 固定レイアウト生成・ダウンロード
+    convertBtn.addEventListener('click', async () => {
+      if (pages.length === 0) return;
+
+      const rawTitle = bookTitleInput.value.trim() || 'マイブック';
+      const author = bookAuthorInput.value.trim();
+      const direction = document.querySelector('input[name="reading-direction"]:checked').value; // 'rtl' or 'ltr'
+      const spread = bookSpreadSelect.value; // 'auto' | 'none' | 'landscape'
+      const uuid = `urn:uuid:${(crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2))}`;
+      const modified = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+      convertBtn.disabled = true;
+      updateProgress(5, 'EPUBパッケージを初期化しています...');
+
+      try {
+        const zip = new JSZip();
+
+        // 1. mimetype（無圧縮 STORE・先頭に配置）
+        zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+
+        // 2. META-INF/container.xml
+        const containerXml = `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`;
+        zip.file('META-INF/container.xml', containerXml);
+
+        // 3. OEBPS/css/style.css
+        const cssContent = `@charset "UTF-8";
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #000000;
+  overflow: hidden;
+}
+.page-wrap {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+`;
+        zip.file('OEBPS/css/style.css', cssContent);
+
+        const manifestItems = [];
+        const spineItems = [];
+        const navItems = [];
+
+        manifestItems.push(`<item id="css" href="css/style.css" media-type="text/css"/>`);
+        manifestItems.push(`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`);
+
+        // 4. 各ページ画像とXHTMLを追加
+        for (let i = 0; i < pages.length; i++) {
+          const page = pages[i];
+          const numStr = String(i + 1).padStart(3, '0');
+          const progressPct = 10 + ((i + 1) / pages.length) * 70;
+          updateProgress(progressPct, `ページ ${i + 1} / ${pages.length} を処理中...`);
+
+          const { blob, ext, mediaType } = await prepareImageBlob(page);
+          const imgFilename = `img_${numStr}.${ext}`;
+          const xhtmlFilename = `page_${numStr}.xhtml`;
+
+          zip.file(`OEBPS/images/${imgFilename}`, blob);
+
+          // 1ページ目はcover-imageプロパティを付与
+          const coverProp = i === 0 ? ' properties="cover-image"' : '';
+          manifestItems.push(`<item id="img_${numStr}" href="images/${imgFilename}" media-type="${mediaType}"${coverProp}/>`);
+          manifestItems.push(`<item id="page_${numStr}" href="xhtml/${xhtmlFilename}" media-type="application/xhtml+xml" properties="svg"/>`);
+
+          // spine（表紙は単ページ表示にするため必要に応じて調整可能）
+          const pageSpreadAttr = (i === 0 && spread !== 'none')
+            ? ' properties="rendition:page-spread-center"'
+            : '';
+          spineItems.push(`<itemref idref="page_${numStr}"${pageSpreadAttr}/>`);
+
+          // 目次
+          if (i === 0) {
+            navItems.push(`<li><a href="xhtml/${xhtmlFilename}">表紙</a></li>`);
+          } else {
+            navItems.push(`<li><a href="xhtml/${xhtmlFilename}">ページ ${i + 1}</a></li>`);
+          }
+
+          // SVGラッパー付き固定レイアウトXHTML
+          const pageXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ja" lang="ja">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=${page.width}, height=${page.height}"/>
+  <title>${escapeHtml(rawTitle)} - ${i + 1}</title>
+  <link rel="stylesheet" type="text/css" href="../css/style.css"/>
+</head>
+<body>
+  <div class="page-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="100%" height="100%" viewBox="0 0 ${page.width} ${page.height}" preserveAspectRatio="xMidYMid meet">
+      <image width="${page.width}" height="${page.height}" xlink:href="../images/${imgFilename}"/>
+    </svg>
+  </div>
+</body>
+</html>`;
+          zip.file(`OEBPS/xhtml/${xhtmlFilename}`, pageXhtml);
+        }
+
+        // 5. OEBPS/nav.xhtml
+        const navXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ja" lang="ja">
+<head>
+  <meta charset="UTF-8"/>
+  <title>目次</title>
+</head>
+<body>
+  <nav epub:type="toc" id="toc">
+    <h1>目次</h1>
+    <ol>
+      ${navItems.join('\n      ')}
+    </ol>
+  </nav>
+</body>
+</html>`;
+        zip.file('OEBPS/nav.xhtml', navXhtml);
+
+        // 6. OEBPS/content.opf
+        const authorTag = author ? `\n    <dc:creator id="creator">${escapeHtml(author)}</dc:creator>` : '';
+        const coverMeta = `<meta name="cover" content="img_001"/>`;
+        const contentOpf = `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="ja" prefix="rendition: http://www.idpf.org/vocab/rendition/#">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="pub-id">${uuid}</dc:identifier>
+    <dc:title>${escapeHtml(rawTitle)}</dc:title>${authorTag}
+    <dc:language>ja</dc:language>
+    <meta property="dcterms:modified">${modified}</meta>
+    <meta property="rendition:layout">pre-paginated</meta>
+    <meta property="rendition:orientation">auto</meta>
+    <meta property="rendition:spread">${spread}</meta>
+    <meta name="fixed-layout" content="true"/>
+    <meta name="book-type" content="comic"/>
+    ${coverMeta}
+  </metadata>
+  <manifest>
+    ${manifestItems.join('\n    ')}
+  </manifest>
+  <spine page-progression-direction="${direction}">
+    ${spineItems.join('\n    ')}
+  </spine>
+</package>`;
+        zip.file('OEBPS/content.opf', contentOpf);
+
+        updateProgress(85, 'EPUBファイルを圧縮・生成しています...');
+
+        const epubBlob = await zip.generateAsync({
+          type: 'blob',
+          mimeType: 'application/epub+zip',
+          compression: 'DEFLATE',
+          compressionOptions: { level: 6 }
+        }, (metadata) => {
+          const pct = 85 + (metadata.percent * 0.15);
+          updateProgress(pct, 'EPUBファイルを圧縮・生成しています...');
+        });
+
+        // ダウンロードトリガー
+        const safeName = sanitizeFilename(rawTitle);
+        const dlUrl = URL.createObjectURL(epubBlob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = `${safeName}.epub`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+
+        updateProgress(100, `完了！「${safeName}.epub」をダウンロードしました`);
+        showToast(`「${safeName}.epub」を生成しました！`, 'success');
+      } catch (err) {
+        console.error(err);
+        updateProgress(0, 'エラーが発生しました');
+        showToast(`変換エラー: ${err.message}`, 'error');
+      } finally {
+        convertBtn.disabled = pages.length === 0;
+      }
+    });
+  </script>
+</body>
+</html>
