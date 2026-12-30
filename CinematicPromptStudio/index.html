@@ -113,6 +113,75 @@
     .btn-gold:hover {
       box-shadow: 0 6px 24px rgba(216, 189, 130, 0.28);
     }
+
+    /* お気に入りボタン：シネマティック・スター演出 */
+    .fav-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      border: 1px solid rgba(216, 189, 130, 0.2);
+      background: rgba(9, 10, 19, 0.6);
+      color: #8f8c9f;
+      transition: all 0.25s ease;
+    }
+    .fav-btn:hover {
+      border-color: rgba(243, 223, 173, 0.65);
+      color: #f3dfad;
+      background: rgba(216, 189, 130, 0.12);
+      box-shadow: 0 0 12px rgba(216, 189, 130, 0.25);
+    }
+    .fav-btn.is-active {
+      border-color: rgba(243, 223, 173, 0.8);
+      background: radial-gradient(circle, rgba(243, 223, 173, 0.25) 0%, rgba(216, 189, 130, 0.08) 100%);
+      color: #f3dfad;
+      box-shadow: 0 0 14px rgba(216, 189, 130, 0.35), inset 0 0 8px rgba(243, 223, 173, 0.2);
+    }
+    .fav-btn svg {
+      width: 16px;
+      height: 16px;
+      transition: transform 0.2s ease, filter 0.25s ease;
+    }
+    .fav-btn.is-active svg {
+      filter: drop-shadow(0 0 6px rgba(243, 223, 173, 0.75));
+    }
+
+    @keyframes favPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.38) rotate(-8deg); }
+      65% { transform: scale(0.92) rotate(4deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    @keyframes favRing {
+      0% {
+        opacity: 0.9;
+        transform: translate(-50%, -50%) scale(0.6);
+        box-shadow: 0 0 0 0 rgba(243, 223, 173, 0.65);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.75);
+        box-shadow: 0 0 12px 4px rgba(216, 189, 130, 0);
+      }
+    }
+    .fav-btn.animate-pop svg {
+      animation: favPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fav-btn.animate-pop::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(243, 223, 173, 0.9);
+      pointer-events: none;
+      animation: favRing 0.55s ease-out forwards;
+    }
   </style>
 </head>
 <body class="font-sans antialiased min-h-screen lg:h-screen lg:overflow-hidden selection:bg-gold/30 selection:text-gold-light">
@@ -183,48 +252,12 @@
     <!-- THREE COLUMN WORKSPACE -->
     <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(270px,0.9fr)_minmax(340px,1.5fr)_minmax(280px,1fr)] gap-4 items-stretch">
 
-      <!-- LEFT COLUMN -->
+      <!-- LEFT COLUMN (01 VISUAL DIRECTION & SELECTED EFFECTS) -->
       <section class="studio-scroll bg-studio-panel/85 border border-gold/20 rounded-2xl p-4 sm:p-5 shadow-2xl lg:overflow-y-auto min-h-0 flex flex-col">
-        <div class="flex items-center gap-3 mb-4">
-          <span class="font-serif text-2xl text-gold/80">01</span>
-          <div>
-            <h2 class="font-serif text-sm tracking-[0.15em] text-gold-light">SCENE BUILDER</h2>
-            <p class="text-[10px] text-ink-muted">映像のシチュエーションを設定</p>
-          </div>
-        </div>
-
-        <div class="space-y-4">
-          <div>
-            <label for="sceneInput" class="flex items-center flex-wrap gap-2 mb-1.5 text-[11px] text-gold-light tracking-[0.12em]">
-              <span class="font-serif text-gold-dark">01</span> SCENE
-              <small class="text-[10px] text-ink-muted tracking-normal">場所・状況</small>
-            </label>
-            <textarea
-              id="sceneInput"
-              rows="3"
-              placeholder="例：夕暮れの海辺。柔らかな風が吹いている。"
-              class="w-full bg-studio-deep/75 border border-gold/15 focus:border-gold-dark rounded-lg px-3 py-2 text-xs text-ink placeholder-[#9aa2b2] leading-relaxed outline-none resize-y transition"
-            ></textarea>
-          </div>
-
-          <div>
-            <label for="actionInput" class="flex items-center flex-wrap gap-2 mb-1.5 text-[11px] text-gold-light tracking-[0.12em]">
-              <span class="font-serif text-gold-dark">02</span> SUBJECT ACTION
-              <small class="text-[10px] text-ink-muted tracking-normal">人物・被写体の動作</small>
-            </label>
-            <textarea
-              id="actionInput"
-              rows="3"
-              placeholder="例：女性がゆっくり振り返り、微笑む。"
-              class="w-full bg-studio-deep/75 border border-gold/15 focus:border-gold-dark rounded-lg px-3 py-2 text-xs text-ink placeholder-[#9aa2b2] leading-relaxed outline-none resize-y transition"
-            ></textarea>
-          </div>
-        </div>
-
-        <div class="mt-6 pt-5 border-t border-gold/20">
+        <div>
           <div class="flex items-center justify-between gap-2 mb-3">
             <div class="flex items-center gap-2.5">
-              <span class="font-serif text-xl text-gold/80">02</span>
+              <span class="font-serif text-2xl text-gold/80">01</span>
               <div>
                 <h2 class="font-serif text-sm tracking-[0.15em] text-gold-light">VISUAL DIRECTION</h2>
                 <p class="text-[10px] text-ink-muted">カテゴリーで演出を絞り込み</p>
@@ -256,11 +289,11 @@
         </div>
       </section>
 
-      <!-- CENTER COLUMN -->
+      <!-- CENTER COLUMN (02 ALL EFFECTS) -->
       <section class="bg-studio-panel/85 border border-gold/20 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col min-h-0">
         <div class="shrink-0 flex items-start justify-between gap-3 pb-3.5 border-b border-gold/20">
           <div class="flex items-center gap-3 min-w-0">
-            <span class="font-serif text-2xl text-gold/80 shrink-0">03</span>
+            <span class="font-serif text-2xl text-gold/80 shrink-0">02</span>
             <div class="min-w-0">
               <h2 id="libraryTitle" class="font-serif text-sm sm:text-base tracking-[0.12em] text-gold-light truncate">ALL EFFECTS</h2>
               <p id="libraryDescription" class="text-[10px] text-ink-muted truncate">すべてのカテゴリーの演出を表示中</p>
@@ -272,14 +305,30 @@
           </div>
         </div>
 
-        <div class="shrink-0 flex gap-2 my-3.5">
+        <!-- 検索バー ＋ お気に入りフィルター -->
+        <div class="shrink-0 flex flex-wrap sm:flex-nowrap gap-2 my-3.5 items-center">
           <input
             type="search"
             id="effectSearch"
             placeholder="演出名・説明・プロンプトを検索..."
-            class="flex-1 bg-studio-deep/75 border border-gold/15 focus:border-gold-dark rounded-lg px-3 py-2 text-xs text-ink placeholder-[#9aa2b2] outline-none transition"
+            class="flex-1 min-w-[160px] bg-studio-deep/75 border border-gold/15 focus:border-gold-dark rounded-lg px-3 py-2 text-xs text-ink placeholder-[#9aa2b2] outline-none transition"
           />
-          <button id="clearSearchButton" type="button" class="px-3.5 py-2 text-[10px] tracking-[0.12em] text-ink-sub hover:text-gold-light bg-studio-light border border-gold/20 rounded-lg transition">
+
+          <button
+            id="favoriteFilterButton"
+            type="button"
+            aria-pressed="false"
+            title="お気に入り登録した演出のみ表示"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11px] font-medium border transition-all duration-200 bg-studio-deep/75 border-gold/20 text-ink-sub hover:border-gold/50 hover:text-gold-light"
+          >
+            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-none stroke-current" stroke-width="2" stroke-linejoin="round" id="favFilterIcon">
+              <path d="M12 2.7l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.59 6.16 20.66l1.11-6.5-4.72-4.6 6.53-.95L12 2.7z" />
+            </svg>
+            <span>お気に入り</span>
+            <span id="favoriteCountBadge" class="text-[10px] px-1.5 py-0.2 rounded-full bg-white/10 text-ink-sub">0</span>
+          </button>
+
+          <button id="clearSearchButton" type="button" class="shrink-0 px-3 py-2 text-[10px] tracking-[0.12em] text-ink-sub hover:text-gold-light bg-studio-light border border-gold/20 rounded-lg transition" title="検索キーワードとお気に入りフィルターを解除">
             CLEAR
           </button>
         </div>
@@ -287,10 +336,10 @@
         <div id="effectLibrary" class="studio-scroll flex-1 min-h-0 grid grid-cols-1 gap-3.5 lg:overflow-y-auto pr-1 content-start"></div>
       </section>
 
-      <!-- RIGHT COLUMN -->
+      <!-- RIGHT COLUMN (03 PROMPT OUTPUT) -->
       <section class="bg-studio-panel/85 border border-gold/20 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col min-h-0">
         <div class="shrink-0 flex items-center gap-3 mb-4">
-          <span class="font-serif text-2xl text-gold/80">04</span>
+          <span class="font-serif text-2xl text-gold/80">03</span>
           <div>
             <h2 class="font-serif text-sm tracking-[0.15em] text-gold-light">PROMPT OUTPUT</h2>
             <p class="text-[10px] text-ink-muted">生成された動画プロンプト</p>
@@ -546,18 +595,18 @@
         { id: "light-effects", name: "Light Effects", nameJa: "光の演出", icon: "✨" }
       ],
       effects: [
-        { id: "vs01", categoryId: "visual-style", name: "Photorealistic", description: "実写のようにリアルな質感や描写。", promptText: "photorealistic visual style", gifData: null },
-        { id: "vs02", categoryId: "visual-style", name: "Cinematic", description: "映画のワンシーンのような映像表現。", promptText: "cinematic visual style", gifData: null },
-        { id: "lm01", categoryId: "lighting-mood", name: "Golden Hour", description: "夕暮れや日の出前後の黄金色の光。", promptText: "warm golden hour lighting", gifData: null },
-        { id: "cm02", categoryId: "camera-movement", name: "Dolly In / Push-In", description: "カメラが前進して被写体にゆっくり寄る。", promptText: "slow dolly-in camera movement", gifData: null },
-        { id: "cm09", categoryId: "camera-movement", name: "Orbit Shot", description: "被写体の周囲を回り込むように撮影する。", promptText: "dynamic orbiting camera movement around the subject", gifData: null },
-        { id: "lf01", categoryId: "lens-focus", name: "Shallow depth of field", description: "被写界深度が浅い。ピントの合う範囲を狭くして奥行きを強調する表現。", promptText: "shallow depth of field", gifData: null },
-        { id: "lf02", categoryId: "lens-focus", name: "Background blur", description: "背景のぼかし。背景を自然にぼかして被写体を見やすくする表現。", promptText: "background blur", gifData: null },
-        { id: "lf03", categoryId: "lens-focus", name: "Bokeh", description: "ボケ味・ボケの表現。背景の光が丸く柔らかく滲む美しいボケ描写。", promptText: "bokeh", gifData: null },
-        { id: "lf04", categoryId: "lens-focus", name: "Soft focus", description: "柔らかいピント表現。輪郭を優しく滲ませ、幻想的で繊細な空気感にする。", promptText: "soft focus", gifData: null },
-        { id: "lf05", categoryId: "lens-focus", name: "Subject isolation", description: "被写体を際立たせる。背景との分離を強めて主役の存在感を強調する。", promptText: "subject isolation", gifData: null },
-        { id: "lf06", categoryId: "lens-focus", name: "Cinematic focus", description: "映画的なピント表現。シネマレンズのような自然で印象的なフォーカス描写。", promptText: "cinematic focus", gifData: null },
-        { id: "le06", categoryId: "light-effects", name: "God Rays", description: "神々しく差し込む光の筋。", promptText: "dramatic god rays", gifData: null }
+        { id: "vs01", categoryId: "visual-style", name: "Photorealistic", description: "実写のようにリアルな質感や描写。", promptText: "photorealistic visual style", gifData: null, isFavorite: false },
+        { id: "vs02", categoryId: "visual-style", name: "Cinematic", description: "映画のワンシーンのような映像表現。", promptText: "cinematic visual style", gifData: null, isFavorite: false },
+        { id: "lm01", categoryId: "lighting-mood", name: "Golden Hour", description: "夕暮れや日の出前後の黄金色の光。", promptText: "warm golden hour lighting", gifData: null, isFavorite: false },
+        { id: "cm02", categoryId: "camera-movement", name: "Dolly In / Push-In", description: "カメラが前進して被写体にゆっくり寄る。", promptText: "slow dolly-in camera movement", gifData: null, isFavorite: false },
+        { id: "cm09", categoryId: "camera-movement", name: "Orbit Shot", description: "被写体の周囲を回り込むように撮影する。", promptText: "dynamic orbiting camera movement around the subject", gifData: null, isFavorite: false },
+        { id: "lf01", categoryId: "lens-focus", name: "Shallow depth of field", description: "被写界深度が浅い。ピントの合う範囲を狭くして奥行きを強調する表現。", promptText: "shallow depth of field", gifData: null, isFavorite: false },
+        { id: "lf02", categoryId: "lens-focus", name: "Background blur", description: "背景のぼかし。背景を自然にぼかして被写体を見やすくする表現。", promptText: "background blur", gifData: null, isFavorite: false },
+        { id: "lf03", categoryId: "lens-focus", name: "Bokeh", description: "ボケ味・ボケの表現。背景の光が丸く柔らかく滲む美しいボケ描写。", promptText: "bokeh", gifData: null, isFavorite: false },
+        { id: "lf04", categoryId: "lens-focus", name: "Soft focus", description: "柔らかいピント表現。輪郭を優しく滲ませ、幻想的で繊細な空気感にする。", promptText: "soft focus", gifData: null, isFavorite: false },
+        { id: "lf05", categoryId: "lens-focus", name: "Subject isolation", description: "被写体を際立たせる。背景との分離を強めて主役の存在感を強調する。", promptText: "subject isolation", gifData: null, isFavorite: false },
+        { id: "lf06", categoryId: "lens-focus", name: "Cinematic focus", description: "映画的なピント表現。シネマレンズのような自然で印象的なフォーカス描写。", promptText: "cinematic focus", gifData: null, isFavorite: false },
+        { id: "le06", categoryId: "light-effects", name: "God Rays", description: "神々しく差し込む光の筋。", promptText: "dramatic god rays", gifData: null, isFavorite: false }
       ]
     };
 
@@ -600,6 +649,11 @@
           req.onerror = () => reject(req.error);
         });
         if (saved && Array.isArray(saved.categories) && Array.isArray(saved.effects)) {
+          // 既存データに isFavorite がない場合は false で補完
+          saved.effects = saved.effects.map((e) => ({
+            ...e,
+            isFavorite: Boolean(e.isFavorite)
+          }));
           appData = saved;
           return true;
         }
@@ -654,6 +708,9 @@
               const id = String(e.id || createId("ef"));
               const prev = effectMap.get(id);
               const incomingGif = isValidGif(e.gifData) && e.gifData ? e.gifData : null;
+              const isFavorite = typeof e.isFavorite === "boolean"
+                ? e.isFavorite
+                : Boolean(prev?.isFavorite);
               effectMap.set(id, {
                 ...prev,
                 id,
@@ -661,7 +718,8 @@
                 name: String(e.name || prev?.name || ""),
                 description: String(e.description ?? prev?.description ?? ""),
                 promptText: String(e.promptText || e.name || prev?.promptText || ""),
-                gifData: incomingGif || prev?.gifData || null
+                gifData: incomingGif || prev?.gifData || null,
+                isFavorite
               });
             });
           }
@@ -711,6 +769,8 @@
 
     let selectedCategory = "ALL";
     let selectedEffects = new Set();
+    let showFavoritesOnly = false;
+    let lastAnimatedFavId = null;
     let tempGifData = null;
     let tempGifMeta = "";
     let pendingDeleteAction = null;
@@ -723,8 +783,6 @@
     const startButton = document.getElementById("startButton");
     const mainApp = document.getElementById("mainApp");
 
-    const sceneInput = document.getElementById("sceneInput");
-    const actionInput = document.getElementById("actionInput");
     const categoryList = document.getElementById("categoryList");
     const totalEffectCountBadge = document.getElementById("totalEffectCountBadge");
     const selectedEffectsArea = document.getElementById("selectedEffects");
@@ -735,6 +793,9 @@
     const libraryDescription = document.getElementById("libraryDescription");
     const libraryCount = document.getElementById("libraryCount");
     const effectSearch = document.getElementById("effectSearch");
+    const favoriteFilterButton = document.getElementById("favoriteFilterButton");
+    const favFilterIcon = document.getElementById("favFilterIcon");
+    const favoriteCountBadge = document.getElementById("favoriteCountBadge");
     const clearSearchButton = document.getElementById("clearSearchButton");
     const effectLibrary = document.getElementById("effectLibrary");
 
@@ -943,6 +1004,30 @@
       }, 1500);
     });
 
+    function updateFavoriteFilterUI() {
+      const favCount = appData.effects.filter((e) => e.isFavorite).length;
+      favoriteCountBadge.textContent = favCount;
+      favoriteFilterButton.setAttribute("aria-pressed", String(showFavoritesOnly));
+
+      if (showFavoritesOnly) {
+        favoriteFilterButton.className = "shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11px] font-bold border transition-all duration-200 bg-gold/20 border-gold text-gold-light shadow-[0_0_16px_rgba(216,189,130,0.28)]";
+        favFilterIcon.classList.remove("fill-none");
+        favFilterIcon.classList.add("fill-gold-light");
+        favoriteCountBadge.className = "text-[10px] px-1.5 py-0.2 rounded-full bg-gold/30 text-gold-light";
+      } else {
+        favoriteFilterButton.className = "shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11px] font-medium border transition-all duration-200 bg-studio-deep/75 border-gold/20 text-ink-sub hover:border-gold/50 hover:text-gold-light";
+        favFilterIcon.classList.add("fill-none");
+        favFilterIcon.classList.remove("fill-gold-light");
+        favoriteCountBadge.className = "text-[10px] px-1.5 py-0.2 rounded-full bg-white/10 text-ink-sub";
+      }
+    }
+
+    favoriteFilterButton.addEventListener("click", () => {
+      showFavoritesOnly = !showFavoritesOnly;
+      updateFavoriteFilterUI();
+      renderLibrary();
+    });
+
     function renderCategories() {
       totalEffectCountBadge.textContent = `${appData.effects.length}件`;
       categoryList.innerHTML = "";
@@ -1054,21 +1139,51 @@
       showToast("選択中の演出をすべて解除しました。");
     });
 
+    function getStarSvgHtml(isFavorite) {
+      if (isFavorite) {
+        return `
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <defs>
+              <linearGradient id="goldStarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff3cc" />
+                <stop offset="50%" stop-color="#f3dfad" />
+                <stop offset="100%" stop-color="#b99b64" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#goldStarGrad)" stroke="#f3dfad" stroke-width="1" stroke-linejoin="round"
+              d="M12 2.4l2.96 6 6.62.96-4.79 4.67 1.13 6.59L12 17.51 6.08 20.62l1.13-6.59L2.42 9.36l6.62-.96L12 2.4z" />
+          </svg>
+        `;
+      }
+      return `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2.4l2.96 6 6.62.96-4.79 4.67 1.13 6.59L12 17.51 6.08 20.62l1.13-6.59L2.42 9.36l6.62-.96L12 2.4z" />
+        </svg>
+      `;
+    }
+
     function renderLibrary() {
       const kw = effectSearch.value.trim().toLowerCase();
+      updateFavoriteFilterUI();
 
       if (selectedCategory === "ALL") {
-        libraryTitle.textContent = "ALL EFFECTS";
-        libraryDescription.textContent = "すべてのカテゴリーの演出を表示中";
+        libraryTitle.textContent = showFavoritesOnly ? "★ FAVORITE EFFECTS" : "ALL EFFECTS";
+        libraryDescription.textContent = showFavoritesOnly
+          ? "お気に入り登録された演出を表示中"
+          : "すべてのカテゴリーの演出を表示中";
       } else {
         const cat = appData.categories.find((c) => c.id === selectedCategory);
-        libraryTitle.textContent = cat ? `${cat.icon || "✨"} ${cat.name}` : selectedCategory;
-        libraryDescription.textContent = cat?.nameJa || "";
+        const catLabel = cat ? `${cat.icon || "✨"} ${cat.name}` : selectedCategory;
+        libraryTitle.textContent = showFavoritesOnly ? `★ ${catLabel}` : catLabel;
+        libraryDescription.textContent = showFavoritesOnly
+          ? `${cat?.nameJa || ""}（お気に入りのみ表示中）`
+          : (cat?.nameJa || "");
       }
 
       const filtered = appData.effects.filter((eff) => {
         const sameCat = selectedCategory === "ALL" || eff.categoryId === selectedCategory;
         if (!sameCat) return false;
+        if (showFavoritesOnly && !eff.isFavorite) return false;
         if (!kw) return true;
         return (
           (eff.name || "").toLowerCase().includes(kw) ||
@@ -1082,19 +1197,41 @@
       effectLibrary.innerHTML = "";
 
       if (filtered.length === 0) {
-        effectLibrary.innerHTML = `
-          <div class="flex flex-col items-center justify-center py-16 px-6 text-center border border-dashed border-gold/20 rounded-xl bg-studio-deep/40">
-            <div class="text-3xl text-gold/70 mb-3">✧</div>
-            <h3 class="font-serif text-sm tracking-[0.14em] text-gold-light">NO EFFECTS FOUND</h3>
-            <p class="text-[11px] text-ink-muted mt-2">検索条件を変えるか、「＋ 演出を登録」「JSON読込」からデータを追加してください。</p>
-          </div>
-        `;
+        if (showFavoritesOnly) {
+          effectLibrary.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-16 px-6 text-center border border-dashed border-gold/25 rounded-xl bg-studio-deep/40">
+              <div class="text-3xl text-gold/70 mb-3">☆</div>
+              <h3 class="font-serif text-sm tracking-[0.14em] text-gold-light">NO FAVORITES FOUND</h3>
+              <p class="text-[11px] text-ink-muted mt-2">
+                お気に入りに登録された演出がありません。<br>
+                各カードの星マークを押してお気に入り登録できます。
+              </p>
+              <button type="button" id="resetFavFilterEmptyBtn" class="mt-4 px-4 py-2 text-[11px] font-medium text-gold-light bg-gold/10 hover:bg-gold/20 border border-gold/40 rounded-full transition">
+                お気に入りフィルターを解除
+              </button>
+            </div>
+          `;
+          effectLibrary.querySelector("#resetFavFilterEmptyBtn").addEventListener("click", () => {
+            showFavoritesOnly = false;
+            renderLibrary();
+          });
+        } else {
+          effectLibrary.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-16 px-6 text-center border border-dashed border-gold/20 rounded-xl bg-studio-deep/40">
+              <div class="text-3xl text-gold/70 mb-3">✧</div>
+              <h3 class="font-serif text-sm tracking-[0.14em] text-gold-light">NO EFFECTS FOUND</h3>
+              <p class="text-[11px] text-ink-muted mt-2">検索条件を変えるか、「＋ 演出を登録」「JSON読込」からデータを追加してください。</p>
+            </div>
+          `;
+        }
         return;
       }
 
       filtered.forEach((eff) => {
         const cat = appData.categories.find((c) => c.id === eff.categoryId);
         const isSelected = selectedEffects.has(eff.id);
+        const isFav = Boolean(eff.isFavorite);
+        const shouldAnimate = lastAnimatedFavId === eff.id && isFav;
 
         const card = document.createElement("article");
         card.className = `rounded-xl p-3.5 border transition cursor-pointer ${
@@ -1117,11 +1254,23 @@
             </div>
 
             <div class="flex-1 min-w-0 w-full">
-              <div class="flex flex-wrap items-center gap-2 mb-1">
-                <h3 class="font-serif text-sm sm:text-[15px] text-gold-light tracking-wide break-words">${escapeHtml(eff.name)}</h3>
-                <span class="text-[10px] px-2 py-0.5 rounded-full bg-gold/10 text-gold border border-gold/15">
-                  ${escapeHtml(cat?.icon || "")} ${escapeHtml(cat?.nameJa || cat?.name || eff.categoryId)}
-                </span>
+              <div class="flex items-start justify-between gap-2 mb-1">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <h3 class="font-serif text-sm sm:text-[15px] text-gold-light tracking-wide break-words">${escapeHtml(eff.name)}</h3>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-gold/10 text-gold border border-gold/15">
+                    ${escapeHtml(cat?.icon || "")} ${escapeHtml(cat?.nameJa || cat?.name || eff.categoryId)}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  class="fav-btn shrink-0 ${isFav ? "is-active" : ""} ${shouldAnimate ? "animate-pop" : ""}"
+                  aria-label="${isFav ? "お気に入り解除" : "お気に入り登録"}"
+                  aria-pressed="${isFav}"
+                  title="${isFav ? "お気に入りから外す" : "お気に入りに登録"}"
+                >
+                  ${getStarSvgHtml(isFav)}
+                </button>
               </div>
 
               <p class="text-[11px] text-ink-sub leading-relaxed mb-2">
@@ -1165,6 +1314,14 @@
         };
 
         card.addEventListener("click", toggleSelect);
+        card.querySelector(".fav-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          eff.isFavorite = !eff.isFavorite;
+          lastAnimatedFavId = eff.isFavorite ? eff.id : null;
+          saveAppDataToDB();
+          renderLibrary();
+          showToast(eff.isFavorite ? `「${eff.name}」をお気に入りに登録しました ★` : `「${eff.name}」をお気に入りから外しました`);
+        });
         card.querySelector(".toggle-select-btn").addEventListener("click", (e) => {
           e.stopPropagation();
           toggleSelect();
@@ -1192,25 +1349,24 @@
 
         effectLibrary.appendChild(card);
       });
+
+      // アニメーション用フラグは描画後にリセット
+      lastAnimatedFavId = null;
     }
 
     generatePromptButton.addEventListener("click", () => {
-      const scene = sceneInput.value.trim();
-      const action = actionInput.value.trim();
       const items = appData.effects.filter((e) => selectedEffects.has(e.id));
 
-      if (!scene && !action && items.length === 0) {
-        showToast("シーン・動作・演出を入力または選択してください。");
+      if (items.length === 0) {
+        showToast("演出を選択してください。");
         return;
       }
 
-      const parts = ["Create a cinematic video with the following direction."];
-      if (scene) parts.push(`Scene: ${scene}.`);
-      if (action) parts.push(`Subject action: ${action}.`);
-      if (items.length > 0) {
-        parts.push("Visual direction:\n" + items.map((e) => `- ${e.promptText || e.name}.`).join("\n"));
-      }
-      parts.push("Maintain a coherent visual style, natural motion, and cinematic composition.");
+      const parts = [
+        "Create a cinematic video with the following direction.",
+        "Visual direction:\n" + items.map((e) => `- ${e.promptText || e.name}.`).join("\n"),
+        "Maintain a coherent visual style, natural motion, and cinematic composition."
+      ];
 
       promptOutput.value = parts.join("\n\n");
       showToast("プロンプトを生成しました！");
@@ -1313,13 +1469,16 @@
         return;
       }
 
+      const prevEffect = origId ? appData.effects.find((item) => item.id === origId) : null;
+
       const record = {
         id: newId,
         categoryId: effectCategory.value,
         name,
         description: effectDescription.value.trim(),
         promptText: effectPromptText.value.trim() || name,
-        gifData: tempGifData || null
+        gifData: tempGifData || null,
+        isFavorite: Boolean(prevEffect?.isFavorite)
       };
 
       if (origId) {
@@ -1490,7 +1649,8 @@
           categoryId: e.categoryId,
           name: e.name,
           description: e.description,
-          promptText: e.promptText
+          promptText: e.promptText,
+          isFavorite: Boolean(e.isFavorite)
         }))
       };
     }
@@ -1733,6 +1893,7 @@
     effectSearch.addEventListener("input", renderLibrary);
     clearSearchButton.addEventListener("click", () => {
       effectSearch.value = "";
+      showFavoritesOnly = false;
       renderLibrary();
     });
 
