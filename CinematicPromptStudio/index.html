@@ -106,6 +106,28 @@
       background: rgba(216, 189, 130, 0.65);
     }
 
+    /* プロンプト表示欄：2行表示＆目立たない極細スクロールバー */
+    .prompt-preview {
+      max-height: 2.95em;
+      line-height: 1.45;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+    }
+    .prompt-preview::-webkit-scrollbar {
+      width: 3px;
+    }
+    .prompt-preview::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .prompt-preview::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    .prompt-preview::-webkit-scrollbar-thumb:hover {
+      background: rgba(216, 189, 130, 0.35);
+    }
+
     .btn-gold {
       background: linear-gradient(120deg, #b99b64, #f2dfb0, #b99b64);
       color: #17131a;
@@ -1236,6 +1258,7 @@
         const isSelected = selectedEffects.has(eff.id);
         const isFav = Boolean(eff.isFavorite);
         const shouldAnimate = lastAnimatedFavId === eff.id && isFav;
+        const fullPrompt = eff.promptText || eff.name;
 
         const card = document.createElement("article");
         card.className = `rounded-xl p-3.5 border transition cursor-pointer ${
@@ -1281,9 +1304,9 @@
                 ${escapeHtml(eff.description || "（説明なし）")}
               </p>
 
-              <div class="flex items-center gap-2 bg-studio-deep/80 border border-white/10 rounded-lg px-2.5 py-1.5">
-                <code class="flex-1 text-[11px] text-gold-light/90 font-mono break-all">${escapeHtml(eff.promptText || eff.name)}</code>
-                <button type="button" class="copy-prompt-btn shrink-0 px-2 py-0.5 text-[10px] rounded bg-studio-light hover:bg-gold/20 text-gold-light border border-gold/20 transition">
+              <div class="flex items-start gap-2 bg-studio-deep/80 border border-white/10 rounded-lg px-2.5 py-1.5">
+                <code class="prompt-preview flex-1 text-[11px] text-gold-light/90 font-mono break-words pr-1">${escapeHtml(fullPrompt)}</code>
+                <button type="button" class="copy-prompt-btn shrink-0 mt-0.5 px-2 py-0.5 text-[10px] rounded bg-studio-light hover:bg-gold/20 text-gold-light border border-gold/20 transition">
                   コピー
                 </button>
               </div>
@@ -1318,6 +1341,9 @@
         };
 
         card.addEventListener("click", toggleSelect);
+        card.querySelector(".prompt-preview").addEventListener("click", (e) => {
+          e.stopPropagation();
+        });
         card.querySelector(".fav-btn").addEventListener("click", (e) => {
           e.stopPropagation();
           eff.isFavorite = !eff.isFavorite;
@@ -1332,7 +1358,7 @@
         });
         card.querySelector(".copy-prompt-btn").addEventListener("click", (e) => {
           e.stopPropagation();
-          copyTextToClipboard(eff.promptText || eff.name, "promptText をコピーしました！");
+          copyTextToClipboard(fullPrompt, "promptText をコピーしました！");
         });
         card.querySelector(".edit-btn").addEventListener("click", (e) => {
           e.stopPropagation();
@@ -1932,3 +1958,4 @@
   </script>
 </body>
 </html>
+```[cite: 1]
