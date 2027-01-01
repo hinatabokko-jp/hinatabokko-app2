@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CleanSquare PNG & Photoshop-style Layers</title>
+  <title>CleanSquare Studio | Stamp & Icon Maker</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -33,8 +33,8 @@
           </svg>
         </div>
         <div>
-          <h1 class="font-bold text-lg leading-tight text-slate-100">CleanSquare PNG</h1>
-          <p class="text-xs text-slate-400">EXIF削除 & スタンプ最適化エディタ</p>
+          <h1 class="font-bold text-lg leading-tight text-slate-100">CleanSquare Studio</h1>
+          <p class="text-xs text-slate-400">透過PNG・Windowsアイコン作成エディタ</p>
         </div>
       </div>
       <div class="flex items-center space-x-2 text-xs">
@@ -80,11 +80,45 @@
           </button>
         </div>
         <select id="resolution-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none focus:border-emerald-500">
+          <option value="256">256 x 256 px (アイコン作成)</option>
           <option value="512">512 x 512 px (スタンプ最適・推奨)</option>
           <option value="line-370x320" selected>370 x 320 px (LINEスタンプ規定サイズ)</option>
           <option value="original">元の長辺サイズを保持</option>
           <option value="1080">1080 x 1080 px</option>
         </select>
+      </div>
+
+      <!-- Output Mode: Stamp PNG / Windows ICO -->
+      <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-4 space-y-3">
+        <h2 class="text-xs font-semibold text-slate-300 flex items-center gap-2">
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          出力モード
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="stamp-mode-btn" class="output-mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-emerald-500 bg-emerald-500/20 text-emerald-300 transition-all">
+            スタンプ PNG
+          </button>
+          <button type="button" id="icon-mode-btn" class="output-mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/80 text-slate-300 transition-all">
+            Windows ICO
+          </button>
+        </div>
+        <div id="ico-options" class="hidden space-y-3 pt-1">
+          <div class="text-[11px] text-slate-400 leading-relaxed">
+            選んだサイズをひとつのICOファイルにまとめます。透明部分はそのまま保持されます。
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-2"><input type="checkbox" class="ico-size accent-cyan-500" value="16" checked>16 px</label>
+            <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-2"><input type="checkbox" class="ico-size accent-cyan-500" value="24">24 px</label>
+            <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-2"><input type="checkbox" class="ico-size accent-cyan-500" value="32" checked>32 px</label>
+            <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-2"><input type="checkbox" class="ico-size accent-cyan-500" value="48" checked>48 px</label>
+            <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-2"><input type="checkbox" class="ico-size accent-cyan-500" value="64">64 px</label>
+            <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-2"><input type="checkbox" class="ico-size accent-cyan-500" value="128">128 px</label>
+            <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-2 col-span-3"><input type="checkbox" class="ico-size accent-cyan-500" value="256" checked>256 px <span class="text-slate-500">（高解像度）</span></label>
+          </div>
+          <p id="ico-size-hint" class="text-[10px] text-slate-500">16 / 32 / 48 / 256 px を出力</p>
+        </div>
       </div>
 
       <!-- Stamp Border Feature -->
@@ -348,11 +382,12 @@
   </main>
 
   <footer class="border-t border-slate-800 py-4 px-4 text-center text-xs text-slate-500 mt-auto">
-    <p>すべての処理はブラウザローカル内で完結します。</p>
+    <p>すべての処理はブラウザ内で完結します。画像データは外部サーバーへ送信されません。</p>
   </footer>
 
   <script>
     let currentMode = 'crop';
+    let outputMode = 'stamp';
     let originalImage = null;
     let originalFileName = 'image.png';
     let targetWidth = 370;
@@ -400,6 +435,48 @@
     const downloadBtn = document.getElementById('download-btn');
     const copyBtn = document.getElementById('copy-btn');
     const resolutionSelect = document.getElementById('resolution-select');
+    const stampModeBtn = document.getElementById('stamp-mode-btn');
+    const iconModeBtn = document.getElementById('icon-mode-btn');
+    const icoOptions = document.getElementById('ico-options');
+    const icoSizeHint = document.getElementById('ico-size-hint');
+
+    // 出力モード切り替え（既存のスタンプ処理は維持）
+    function setOutputMode(mode) {
+      outputMode = mode;
+      const isIcon = mode === 'icon';
+      stampModeBtn.className = isIcon
+        ? 'output-mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/80 text-slate-300 transition-all'
+        : 'output-mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-emerald-500 bg-emerald-500/20 text-emerald-300 transition-all';
+      iconModeBtn.className = isIcon
+        ? 'output-mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-cyan-500 bg-cyan-500/20 text-cyan-300 transition-all'
+        : 'output-mode-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800/80 text-slate-300 transition-all';
+      icoOptions.classList.toggle('hidden', !isIcon);
+      if (isIcon) {
+        resolutionSelect.value = '256';
+        currentMode = 'fit';
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          const selected = btn.dataset.mode === 'fit';
+          btn.className = selected
+            ? 'mode-btn px-3 py-2 rounded-xl text-xs font-medium border bg-emerald-500/20 border-emerald-500 text-emerald-300 flex items-center justify-center transition-all'
+            : 'mode-btn px-3 py-2 rounded-xl text-xs font-medium border border-slate-700 bg-slate-800/80 text-slate-300 hover:border-slate-600 flex items-center justify-center transition-all';
+        });
+        downloadBtn.textContent = 'Windowsアイコン（ICO）保存';
+        canvasTitleLabel.textContent = 'アイコン作成キャンバス (256 x 256 px)';
+      } else {
+        resolutionSelect.value = 'line-370x320';
+        downloadBtn.textContent = 'チャットスタンプ用PNG保存';
+        canvasTitleLabel.textContent = 'キャンバス';
+      }
+      if (originalImage) processAndSetupLayers();
+    }
+    stampModeBtn.addEventListener('click', () => setOutputMode('stamp'));
+    iconModeBtn.addEventListener('click', () => setOutputMode('icon'));
+
+    function updateIcoSizeHint() {
+      const sizes = [...document.querySelectorAll('.ico-size:checked')].map(el => Number(el.value)).sort((a,b) => a-b);
+      icoSizeHint.textContent = sizes.length ? sizes.join(' / ') + ' px を出力' : 'サイズを1つ以上選択してください';
+    }
+    document.querySelectorAll('.ico-size').forEach(el => el.addEventListener('change', updateIcoSizeHint));
 
     // UI Elements for Border & Shadow
     const border1SizeRange = document.getElementById('border1-size-range');
@@ -706,9 +783,9 @@
     // 画像処理とレイヤー初期配置
     function processAndSetupLayers() {
       const img = originalImage;
-      const resVal = resolutionSelect.value;
+      const resVal = outputMode === 'icon' ? '256' : resolutionSelect.value;
       const containerDiv = editCanvas.parentElement;
-      
+
       if (resVal === 'line-370x320') {
         targetWidth = 370;
         targetHeight = 320;
@@ -1072,17 +1149,101 @@
       }
     });
 
-    downloadBtn.addEventListener('click', () => {
-      const exportCanvas = createExportCanvas();
-      const dataUrl = exportCanvas.toDataURL('image/png');
-      const cleanName = originalFileName.replace(/\.[^/.]+$/, "") + "_line_stamp.png";
+    // PNG画像を内包するWindows ICOを生成（複数サイズ対応）
+    function canvasToBlob(canvas) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNGの生成に失敗しました')), 'image/png');
+      });
+    }
 
+    async function createIcoBlob(sourceCanvas, sizes) {
+      const pngBlobs = [];
+      for (const size of sizes) {
+        const iconCanvas = document.createElement('canvas');
+        iconCanvas.width = size;
+        iconCanvas.height = size;
+        const ctx = iconCanvas.getContext('2d');
+        ctx.clearRect(0, 0, size, size);
+
+        // 透過を維持しつつ正方形に収める（画像全体を表示）
+        const scale = Math.min(size / sourceCanvas.width, size / sourceCanvas.height);
+        const dw = sourceCanvas.width * scale;
+        const dh = sourceCanvas.height * scale;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(sourceCanvas, (size - dw) / 2, (size - dh) / 2, dw, dh);
+        pngBlobs.push(new Uint8Array(await (await canvasToBlob(iconCanvas)).arrayBuffer()));
+      }
+
+      const headerSize = 6;
+      const entrySize = 16;
+      const directorySize = headerSize + entrySize * sizes.length;
+      const totalSize = directorySize + pngBlobs.reduce((sum, bytes) => sum + bytes.length, 0);
+      const buffer = new ArrayBuffer(totalSize);
+      const view = new DataView(buffer);
+      const bytes = new Uint8Array(buffer);
+
+      view.setUint16(0, 0, true); // reserved
+      view.setUint16(2, 1, true); // type: icon
+      view.setUint16(4, sizes.length, true);
+
+      let offset = directorySize;
+      sizes.forEach((size, index) => {
+        const entry = headerSize + index * entrySize;
+        view.setUint8(entry, size === 256 ? 0 : size);
+        view.setUint8(entry + 1, size === 256 ? 0 : size);
+        view.setUint8(entry + 2, 0); // color count
+        view.setUint8(entry + 3, 0); // reserved
+        view.setUint16(entry + 4, 1, true); // planes
+        view.setUint16(entry + 6, 32, true); // bit count
+        view.setUint32(entry + 8, pngBlobs[index].length, true);
+        view.setUint32(entry + 12, offset, true);
+        bytes.set(pngBlobs[index], offset);
+        offset += pngBlobs[index].length;
+      });
+      return new Blob([buffer], { type: 'image/x-icon' });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = dataUrl;
-      a.download = cleanName;
+      a.href = url;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
-      document.body.removeChild(a);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    downloadBtn.addEventListener('click', async () => {
+      if (!originalImage) return;
+      const exportCanvas = createExportCanvas();
+      const baseName = originalFileName.replace(/\.[^/.]+$/, "") || 'icon';
+
+      if (outputMode === 'icon') {
+        const sizes = [...document.querySelectorAll('.ico-size:checked')]
+          .map(el => Number(el.value)).sort((a,b) => a-b);
+        if (!sizes.length) {
+          alert('ICOに含めるサイズを1つ以上選択してください。');
+          return;
+        }
+        const originalLabel = downloadBtn.textContent;
+        downloadBtn.disabled = true;
+        downloadBtn.textContent = 'ICOを作成中…';
+        try {
+          const icoBlob = await createIcoBlob(exportCanvas, sizes);
+          downloadBlob(icoBlob, baseName + '.ico');
+        } catch (error) {
+          console.error(error);
+          alert('ICOの作成に失敗しました。別の画像でお試しください。');
+        } finally {
+          downloadBtn.disabled = false;
+          downloadBtn.textContent = originalLabel;
+        }
+      } else {
+        const blob = await canvasToBlob(exportCanvas);
+        downloadBlob(blob, baseName + '_line_stamp.png');
+      }
     });
   </script>
 </body>
